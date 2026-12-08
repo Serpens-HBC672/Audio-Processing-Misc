@@ -35,3 +35,5 @@ node tests/browser-smoke.cjs http://localhost:8000/index_optimized_v6.html /tmp/
 ```
 
 浏览器验收使用 Linux Chromium（1440px 桌面、390px 触屏仿真，不是 Windows/Safari 手机真机）。既有 CDN 的版本文件在测试中从本地缓存提供；浏览器路径实际导入 WAV、MP3、MIDI，运行 WASM、编辑手别，并验证 MusicXML、PDF 和 PNG 文件头。谱面支持显式填一段反复和弱起；不自动推断。界面已接第一轮操作改进，不等同于概念稿里全部音序器功能。
+
+长输入压力试验：同一原始合成混音循环成 180 秒，在窄屏 Chromium 中取消用约 49ms（含测试点击），再次启动成功，实际分析约 2.21 秒；该次记录到一个 71ms Long Task。不是完整流畅度承诺，也不能外推到慢机；实际歌曲、冷启动、转谱高质量路线和移动真机仍需各自测。解码流程现共用一份已解码 PCM，避免波形预览重复整曲解码。

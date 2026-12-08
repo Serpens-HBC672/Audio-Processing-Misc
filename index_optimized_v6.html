@@ -1024,10 +1024,8 @@ input[type=range],.accent-indigo-500{accent-color:var(--accent)}
         });
       }
       on(ev, fn) { (this.cb[ev] = this.cb[ev] || []).push(fn); }
-      async load(url) {
-        const ab = await (await fetch(url)).arrayBuffer(), AC = window.OfflineAudioContext || window.webkitOfflineAudioContext;
-        if (!AC) throw new Error('无法解码用于波形显示');
-        const buf = await new AC(1, 1, 44100).decodeAudioData(ab), N = 1600, pk = new Float32Array(N), len = buf.length, chs = buf.numberOfChannels;
+      setDecodedBuffer(buf) {
+        const N=1600,pk=new Float32Array(N),len=buf.length,chs=buf.numberOfChannels;
         const step = Math.max(1, Math.floor(len / N / 48));
         for (let c = 0; c < chs; c++) { const d = buf.getChannelData(c); for (let i = 0; i < N; i++) { const s = Math.floor(i * len / N), e = Math.min(len, Math.floor((i + 1) * len / N)); let m = pk[i]; for (let j = s; j < e; j += step) { const v = d[j] < 0 ? -d[j] : d[j]; if (v > m) m = v; } pk[i] = m; } }
         let mx = 0; for (let i = 0; i < N; i++) if (pk[i] > mx) mx = pk[i];
@@ -4541,13 +4539,6 @@ if (typeof module !== 'undefined') module.exports = { yin: yin, hps: hps, fft: f
         console.warn('[音频元素加载警告]', e);
       }
 
-      initWaveSurfer();
-      try {
-        Promise.resolve(wavesurfer.load(originalObjectUrl)).catch(e => console.warn('[波形加载警告]', e));
-      } catch (e) {
-        console.warn('[WaveSurfer加载警告]', e);
-      }
-
       setStatus('解码音频 → PCM…', 10);
       
       // Use AudioContext for decoding (iOS more reliable after gesture, but can try regardless)
@@ -4584,6 +4575,9 @@ if (typeof module !== 'undefined') module.exports = { yin: yin, hps: hps, fft: f
         console.warn(`音频时长较长（${decodedBuffer.duration.toFixed(1)}秒），分析可能需要较长时间`);
       }
 
+      initWaveSurfer();
+      // Reuse the decoded PCM; don't fetch and decode the same song again just for peaks.
+      wavesurfer?.setDecodedBuffer(decodedBuffer);
       const dur = decodedBuffer.duration;
       setStatus(`解码完成：${dur.toFixed(2)} 秒，采样率 ${decodedBuffer.sampleRate} Hz`, 18);
 
