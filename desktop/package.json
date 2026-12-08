@@ -26,6 +26,7 @@
     "productName": "Audio Processing Misc Piano",
     "artifactName": "Audio-Processing-Misc-Piano-Windows-${arch}-Portable.${ext}",
     "asar": true,
+    "asarUnpack": ["stage/vendor/lame.min.js"],
     "directories": { "output": "dist" },
     "files": ["main.cjs", "smoke.cjs", "stage/**"],
     "win": {"target": "portable", "signAndEditExecutable": false},

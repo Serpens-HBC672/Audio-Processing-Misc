@@ -28,3 +28,13 @@ checks detected notes, a rendered score SVG, plus the signatures of the PNG
 and PDF exported by the application. This is a Windows software smoke test,
 not a reference accuracy benchmark or a physical-device performance test.
 The collaboration branch workflow does not publish a GitHub Release.
+
+## MP3 encoder source notice
+
+The download includes the unmodified `lamejs-1.2.1.tgz` package (LGPL-3.0),
+which contains the JavaScript source and upstream build scripts for the MP3
+encoder. LAME: https://lame.sourceforge.io/; lamejs upstream:
+https://github.com/zhuker/lamejs. To replace the encoder, unpack the portable
+EXE with 7-Zip, unpack its embedded x64 app archive to a persistent folder,
+replace `resources/app.asar.unpacked/stage/vendor/lame.min.js` with a
+compatible build, and start the inner app EXE from that folder.

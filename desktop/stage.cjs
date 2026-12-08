@@ -41,5 +41,7 @@ fs.writeFileSync(path.join(stage, 'index.html'), html);
 fs.writeFileSync(path.join(stage, 'ABOUT.txt'),
   'Audio Processing Misc Piano. The desktop bundle uses the built-in synthesizer.\n' +
   'The optional online Salamander samples are not distributed in this executable.\n' +
-  'Third-party browser notices are in licenses/.\n');
+  'Third-party browser notices are in licenses/.\n' +
+  'LAME (https://lame.sourceforge.io/) and lamejs 1.2.1 (https://github.com/zhuker/lamejs) provide MP3 encoding.\n' +
+  'Unmodified lamejs (LGPL-3.0) is loaded as a separately replaceable JS library.\n');
 console.log('Staged offline browser app and pinned dependencies.');

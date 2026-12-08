@@ -30,6 +30,8 @@ jobs:
           npm test
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           npm run dist:win
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          npm pack lamejs@1.2.1 --pack-destination dist
       - name: Launch the packaged EXE and exercise WAV to score and PNG/PDF
         shell: pwsh
         run: |
@@ -57,3 +59,4 @@ jobs:
             desktop/dist/Audio-Processing-Misc-Piano-Windows-x64-Portable.exe
             desktop/dist/SHA256SUMS.txt
             desktop/dist/windows-smoke.json
+            desktop/dist/lamejs-1.2.1.tgz
