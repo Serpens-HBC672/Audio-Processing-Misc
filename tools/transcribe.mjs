@@ -22,7 +22,7 @@ const temp=fs.mkdtempSync(path.join(os.tmpdir(),'piano-eval-'));
 const run=(cmd,args,over={})=>execFileSync(cmd,args,{maxBuffer:256*1024*1024,timeout:180000,...over});
 const start=performance.now();
 try{
- const html=fs.readFileSync(new URL('../index_optimized_v6.html',import.meta.url),'utf8');
+ const html=fs.readFileSync(new URL('../index_optimized_v6.html',import.meta.url),'utf8').replace(/\r\n/g,'\n');
  const ctx=vm.createContext({performance,postMessage(){},window:{}});
  const extract=re=>{const s=html.match(re)?.[1];if(!s)throw new Error('Bundled engine not found');return s;};
  vm.runInContext(extract(/<script>(window\.__BP = .*?)<\/script>/s),ctx);

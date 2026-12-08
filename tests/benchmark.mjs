@@ -3,7 +3,7 @@ import vm from 'node:vm';
 import {execFileSync} from 'node:child_process';
 import {performance} from 'node:perf_hooks';
 const [htmlPath, fixture, ...files] = process.argv.slice(2);
-const html = fs.readFileSync(htmlPath, 'utf8');
+const html = fs.readFileSync(htmlPath, 'utf8').replace(/\r\n/g,'\n');
 const ctx = vm.createContext({performance, postMessage() {}, window: {}});
 const model = html.match(/<script>(window\.__BP = .*?)<\/script>/s)?.[1];
 const worker = html.match(/const WORKER_SRC = `\n([\s\S]*?)\n`;/)?.[1];
