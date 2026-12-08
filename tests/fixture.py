@@ -44,3 +44,5 @@ b=b'\x00\xff\x51\x03\x07\xa1\x20';last=0
 for t,on,m in E:b+=vl(t-last)+bytes([0x90 if on else 0x80,m,92 if on else 0]);last=t
 b+=b'\x00\xff\x2f\x00'
 (D/'reference.mid').write_bytes(b'MThd'+struct.pack('>IHHH',6,0,1,500)+b'MTrk'+struct.pack('>I',len(b))+b)
+header=b'\x00\xff\x58\x04\x06\x03\x18\x08\x00\xff\x59\x02\x02\x01'+b[:-4]+vl(120)+b'\xff\x51\x03\x09\x27\xc0\x00\xff\x2f\x00'
+(D/'metadata.mid').write_bytes(b'MThd'+struct.pack('>IHHH',6,0,1,500)+b'MTrk'+struct.pack('>I',len(header))+header)
