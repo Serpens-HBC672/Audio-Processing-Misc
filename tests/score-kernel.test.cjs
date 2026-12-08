@@ -1,0 +1,105 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const {readMidiMeta,normalizeMeta,makeScore,exportMusicXml} = require('../src/score-kernel.js');
+
+const vlq = n => {
+  const bytes = [n & 127];
+  while ((n >>= 7) > 0) bytes.unshift((n&127)|128);
+  return bytes;
+};
+function smf(events, ppq=480){
+  const trk = events.flatMap(([delta, ...body]) => [...vlq(delta), ...body]);
+  const u32 = n => [(n>>>24)&255,(n>>>16)&255,(n>>>8)&255,n&255];
+  return Uint8Array.from([77,84,104,100,0,0,0,6,0,0,0,1,(ppq>>>8)&255,ppq&255,
+    77,84,114,107,...u32(trk.length),...trk]);
+}
+const fixture = smf([
+  [0,0xff,0x58,4,6,3,24,8], [0,0xff,0x59,2,254,1],
+  [0,0xff,0x51,3,7,161,32], // 120 quarter BPM
+  [0,0x90,60,90],[120,60,0],
+  [360,0xff,0x51,3,15,66,64], // 60 quarter BPM at tick 480
+  [960,0xff,0x58,4,3,2,24,8],[0,0xff,0x59,2,2,0],[0,0xff,0x2f,0],
+]);
+const note = (midi,start,dur,extra={})=>({midi,start,dur,...extra});
+test('parses actual signed SMF key, compound meter, tempo changes and running status',()=>{
+  const m = readMidiMeta(fixture);
+  assert.deepEqual(m.meters,[{tick:0,beats:6,unit:8,explicit:true},{tick:1440,beats:3,unit:4,explicit:true}]);
+  assert.deepEqual(m.keys,[{tick:0,fifths:-2,mode:'minor'},{tick:1440,fifths:2,mode:'major'}]);
+  assert.deepEqual(m.tempos,[{tick:0,bpm:120},{tick:480,bpm:60}]);
+});
+test('metadata extraction rejects truncated files and cannot misinterpret SMPTE as PPQ',()=>{
+  assert.throws(()=>readMidiMeta(fixture.subarray(0,fixture.length-1)),/Truncated/);
+  assert.throws(()=>readMidiMeta(smf([[0,0xff,0x2f,0]],0xe728)),/PPQ/);
+});
+test('Tone.js header shape supported; absent key is not claimed to be C major',()=>{
+  assert.deepEqual(normalizeMeta({ppq:960,keySignatures:[{ticks:0,key:'Bb',scale:'major'}]}).keys,
+    [{tick:0,mode:'major',fifths:-2}]);
+  const xml=exportMusicXml([note(60,0,.5)]);
+  assert.doesNotMatch(xml,/<key>|<repeat /);
+  assert.match(xml,/<beats>4<\/beats><beat-type>4/);
+});
+test('tempo changes map seconds to ticks, and meter and key change at a true bar',()=>{
+  const m = readMidiMeta(fixture);
+  const s = makeScore([note(70,2.5,1),note(60,0,.75)],{meta:m});
+  assert.deepEqual(s.notes.map(n=>[n.start,n.end]),[[0,600],[1440,1920]]);
+  assert.deepEqual(s.measures.map(b=>[b.start,b.end,b.meter.beats,b.meter.unit]),[[0,1440,6,8],[1440,2880,3,4]]);
+  const xml=exportMusicXml([note(70,2.5,1),note(70,0,.75)],{meta:m});
+  assert.match(xml,/<fifths>-2<\/fifths><mode>minor/);
+  assert.match(xml,/<step>B<\/step><alter>-1<\/alter>/);
+  assert.match(xml,/<offset>480<\/offset><sound tempo="60"/);
+  assert.match(xml,/<fifths>2<\/fifths><mode>major/);
+});
+test('separates simultaneous different durations and staggered overlap without altering onset',()=>{
+  const seq=[note(48,0,1),note(60,0,.5),note(64,.25,.25),note(67,1,.25)];
+  const s = makeScore(seq,{grandStaff:true});
+  assert.deepEqual(s.measures[0].groups.map(l=>[l.staff,l.portions.map(n=>[n.start,n.end])]),
+    [[1,[[0,480],[960,1200]]],[1,[[240,480]]],[2,[[0,960]]]]);
+  const xml=exportMusicXml(seq,{grandStaff:true});
+  assert.equal((xml.match(/<backup>/g)||[]).length,2);
+  assert.match(xml,/<clef number="2"><sign>F<\/sign>/);
+});
+test('genuinely simultaneous equal durations share a chord; cross-bar notes are tied',()=>{
+  const seq=[note(60,1.75,.75),note(64,1.75,.75)];
+  const s=makeScore(seq);
+  assert.deepEqual(s.measures.map(b=>b.groups[0].portions.map(g=>[g.start,g.end,g.incoming,g.outgoing,g.pitches])),
+    [[[1680,1920,false,true,[60,64]]],[[0,480,true,false,[60,64]]]]);
+  const xml=exportMusicXml(seq);
+  assert.equal((xml.match(/<chord\/>/g)||[]).length,2);
+  assert.equal((xml.match(/<tie type="start"\/>/g)||[]).length,2);
+  assert.equal((xml.match(/<tie type="stop"\/>/g)||[]).length,2);
+});
+test('pickup and repeat require explicit options rather than leading silence or repeated audio',()=>{
+  const seq=[note(60,.25,.125),note(60,.75,.125),note(60,2.25,.125)];
+  const s=makeScore(seq);
+  assert.equal(s.measures[0].number,1);
+  assert.equal(s.measures[0].implicit,false);
+  const short=makeScore(seq,{pickupTicks:240});
+  assert.equal(short.measures[0].number,0);
+  assert.equal(short.measures[0].end,240);
+  assert.equal(short.measures[0].implicit,true);
+  assert.throws(()=>makeScore(seq,{pickupTicks:1920}),/Pickup/);
+  const xml=exportMusicXml(seq,{pickupTicks:240,repeats:[{startMeasure:1,endMeasure:2}]});
+  assert.match(xml,/number="0" implicit="yes"/);
+  assert.match(xml,/<repeat direction="forward"/);
+  assert.match(xml,/<repeat direction="backward"/);
+});
+test('each voice fills the written boundary; XML chord followers consume zero time',()=>{
+  const xml=exportMusicXml([note(40,0,3.5),note(62,.25,.25),note(67,.25,.25),note(67,.375,1.75)],{grandStaff:true});
+  for (const match of xml.matchAll(/<measure[^>]*>(.*?)<\/measure>/gs)) {
+    let cursor=0;
+    for (const block of match[1].matchAll(/<(note|backup)>(.*?)<\/\1>/gs)) {
+      const n=Number(block[2].match(/<duration>(\d+)<\/duration>/)[1]);
+      assert.ok(n>0);
+      if (block[1]==='backup') { assert.equal(cursor,1920); cursor-=n; }
+      else if (!block[2].startsWith('<chord/>')) cursor+=n;
+    }
+    assert.equal(cursor,1920);
+  }
+});
+
+test('written enharmonics honor explicit extreme signatures even across octave boundaries',()=>{
+  const gb = exportMusicXml([note(59,0,.5)],{meta:{keys:[{tick:0,fifths:-7,mode:'major'}]}});
+  const cs = exportMusicXml([note(60,0,.5)],{meta:{keys:[{tick:0,fifths:7,mode:'major'}]}});
+  assert.match(gb,/<step>C<\/step><alter>-1<\/alter><octave>4/);
+  assert.match(cs,/<step>B<\/step><alter>1<\/alter><octave>3/);
+});
