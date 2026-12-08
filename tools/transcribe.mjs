@@ -1,0 +1,69 @@
+// Local CLI: uses the browser's checked-in Basic Pitch Worker and the same MIDI writer.
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import vm from 'node:vm';
+import {execFileSync} from 'node:child_process';
+import {performance} from 'node:perf_hooks';
+import {parseArgs} from 'node:util';
+const { values:v, positionals } = parseArgs({allowPositionals:true, options:{
+  mode:{type:'string',default:'direct'}, python:{type:'string',default:'python3'},
+  device:{type:'string',default:'cpu'}, 'min-ms':{type:'string',default:'128'},
+  'max-seconds':{type:'string',default:'180'}, playable:{type:'boolean'}, compare:{type:'boolean'}
+}});
+if(positionals.length!==2 || !['direct','demucs-piano'].includes(v.mode) || !['cpu','cuda'].includes(v.device)){
+  throw new Error('Usage: node tools/transcribe.mjs input.mp3 output-prefix [--mode direct|demucs-piano] [--compare] [--playable] [--python PATH] [--device cpu|cuda]');
+}
+const minMs=Number(v['min-ms']), limit=Number(v['max-seconds']);
+if(!Number.isFinite(minMs)||minMs<0||minMs>1000||!Number.isFinite(limit)||limit<1||limit>600) throw new Error('Invalid duration limits');
+const [input,destination]=positionals.map(x=>path.resolve(x));
+if(!/\.(mp3|wav)$/i.test(input))throw new Error('Expected MP3 or WAV');
+const temp=fs.mkdtempSync(path.join(os.tmpdir(),'piano-eval-'));
+const run=(cmd,args,over={})=>execFileSync(cmd,args,{maxBuffer:256*1024*1024,timeout:180000,...over});
+const start=performance.now();
+try{
+ const html=fs.readFileSync(new URL('../index_optimized_v6.html',import.meta.url),'utf8');
+ const ctx=vm.createContext({performance,postMessage(){},window:{}});
+ const extract=re=>{const s=html.match(re)?.[1];if(!s)throw new Error('Bundled engine not found');return s;};
+ vm.runInContext(extract(/<script>(window\.__BP = .*?)<\/script>/s),ctx);
+ vm.runInContext(extract(/const WORKER_SRC = `\n([\s\S]*?)\n`;/),ctx);
+ vm.runInContext(extract(/(class MiniMidi \{[\s\S]*?)\n    const Midi = MiniMidi;/)+'\nthis.Midi=MiniMidi;',ctx);
+ const model=ctx.window.__BP;
+ const read=k=>Uint8Array.from(Buffer.from(model[k],'base64')).buffer;
+ await ctx.bpPrepare({key:'cli',spec:model.spec,w:read('w'),simd:read('simd'),scalar:read('scalar')});
+ const candidates=[];
+ if(v.mode==='direct'||v.compare)candidates.push({route:'direct',input});
+ if(v.mode==='demucs-piano'){
+   const wav=path.join(temp,'input.wav'), started=performance.now();
+   run('ffmpeg',['-nostdin','-v','error','-i',input,'-t',String(limit),'-ac','2','-ar','44100',wav]);
+   run(v.python,['-m','demucs','-n','htdemucs_6s','-d',v.device,'--shifts','0','--segment','4',
+     '--float32','-o',temp,wav],{timeout:900000,stdio:'inherit',env:{...process.env,OMP_NUM_THREADS:process.env.OMP_NUM_THREADS||'3',MKL_NUM_THREADS:process.env.MKL_NUM_THREADS||'3'}});
+   const separated=path.join(temp,'htdemucs_6s','input','piano.wav');
+   if(!fs.existsSync(separated))throw new Error('Demucs did not return a piano stem');
+   candidates.push({route:'demucs-piano',input:separated,separationMs:Math.round(performance.now()-started)});
+ }
+ for(const c of candidates){
+  const started=performance.now();
+  const pcm=run('ffmpeg',['-nostdin','-v','error','-i',c.input,'-t',String(limit),'-ac','2','-ar','22050','-f','f32le','-']);
+  if(!pcm.length)throw new Error('Empty audio');
+  const left=new Float32Array(pcm.length/8), right=new Float32Array(left.length);
+  for(let i=0;i<left.length;i++){left[i]=pcm.readFloatLE(i*8);right[i]=pcm.readFloatLE(i*8+4);}
+  const prep=ctx.TASKS.prep({chs:[left,right],sr:22050,opts:{targetSr:22050,algo:'bp'}}).res;
+  const audio=prep.samples, W=ctx.bpWindowCount(audio.length);
+  const frames=ctx.TASKS.bpwin({audio,base:0,w0:0,w1:W}).res;
+  const out=ctx.TASKS.bpnotes({...frames,len:audio.length,playable:v.playable,
+    opts:{minLen:Math.round(minMs*22.05/256),melodia:true}}).res;
+  const meta={route:c.route,engine:frames.engine,windows:W,sourceAnalyzedSeconds:audio.length/22050,
+    separationMs:c.separationMs??0,transcriptionMs:Math.round(performance.now()-started),
+    totalProcessMs:Math.round(performance.now()-start),minMs,rawNoteCount:out.rawCount,droppedForPiano:out.dropped};
+  const outPath=destination+(v.compare?'.'+c.route:'');
+  fs.writeFileSync(outPath+'.json',JSON.stringify({meta,notes:out.seq},null,2)+'\n',{flag:'wx'});
+  const midi=new ctx.Midi();midi.header.setTempo(120);
+  const channels={};for(const n of out.seq){
+    const hand=n.hand||'raw';if(!channels[hand])channels[hand]=midi.addTrack();
+    channels[hand].addNote({midi:n.midi,time:n.start,duration:n.dur,velocity:n.vel});
+  }
+  fs.writeFileSync(outPath+'.mid',midi.toArray(),{flag:'wx'});
+  console.log(JSON.stringify(meta));
+ }
+} finally { fs.rmSync(temp,{recursive:true,force:true}); }

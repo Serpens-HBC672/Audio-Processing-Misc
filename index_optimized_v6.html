@@ -698,6 +698,8 @@ input[type=range],.accent-indigo-500{accent-color:var(--accent)}
         var adv = el('details', 'adv', '<summary>高级参数（采样率、帧长、频率范围…）</summary><div class="adv-body"></div>'), body = adv.lastChild;
         ['selTargetSr', 'selFrame', 'selHop', 'minFreq', 'maxFreq', 'yinThreshold', 'maxSec'].forEach(function (id) { var l = $(id) && $(id).closest('label'); if (l) body.appendChild(l); });
         algo.appendChild(adv);
+        var playable = el('label','text-sm flex items-center gap-2 py-2','<input type="checkbox" id="pianoPlayable"> 两手简化（仅 Basic Pitch）');
+        algo.appendChild(playable);
         var b = $('btnAnalyze'); b.textContent = '分析音符'; b.className = 'primary-wide bg-indigo-600 disabled:opacity-50'; algo.appendChild(b);
         var rm = $('renderMeta'); if (rm) { rm.parentElement.style.display = 'block'; rm.style.cssText = 'display:block;margin:2px 0 6px 28px'; } // 统计文字另起一行，避免把标题挤成两行
         $('btnStopPlayback').classList.add('col-span-2');
@@ -3068,6 +3070,48 @@ function bpwinTask(m) { // 对 [w0,w1) 窗口跑网络；audio 是覆盖这些�
   }
   return { res: { notes: notes, onsets: onsets, ms: performance.now() - t0, engine: net.kind }, tr: tr };
 }
+// Optional playable reduction, separate from raw transcription. It never adds pitches.
+function reduceForPiano(seq) {
+  var active = [[], []], last = [48, 72], output = [], changed = 0, i = 0;
+  var notes = seq.map(function(n) { return Object.assign({}, n); })
+    .sort(function(a, b) { return a.start-b.start || a.midi-b.midi; });
+  while (i < notes.length) {
+    var t = notes[i].start, end = i+1;
+    while (end < notes.length && notes[end].start === t) end++;
+    for (var j = 0; j < 2; j++) active[j] = active[j].filter(function(n) { return n.start+n.dur > t; });
+    var group = notes.slice(i, end), low=group[0].midi, high=low;
+    for (var g of group) { low=Math.min(low,g.midi); high=Math.max(high,g.midi); }
+    group.sort(function(a,b) {
+      var rank=function(n) {return n.midi===high ? 2 : n.midi===low ? 1 : 0;};
+      return rank(b)-rank(a) || (b.vel||0)-(a.vel||0) || a.start-b.start || a.midi-b.midi;
+    });
+    for (var note of group) {
+      if (active.some(function(side){return side.some(function(p){return p.start===note.start && p.midi===note.midi;});})) { changed++; continue; }
+      if (!Number.isInteger(note.midi)||note.midi<21||note.midi>108) { changed++; continue; }
+      for (var side of active) {
+        for (var prev of side) if (prev.midi===note.midi && prev.start<note.start && prev.start+prev.dur>note.start) {
+          prev.dur=note.start-prev.start;
+        }
+      }
+      var best=-1, cost=Infinity;
+      for (var hand=0; hand<2; hand++) {
+        var chord=active[hand].filter(function(n){return n.start+n.dur>note.start;});
+        if(chord.length>=5 || chord.some(function(n){return n.midi===note.midi;})) continue;
+        var min=note.midi,max=min;
+        for (var n of chord) {min=Math.min(min,n.midi);max=Math.max(max,n.midi);}
+        if(max-min>12) continue;
+        var move=Math.abs(note.midi-last[hand])+Math.max(0,hand===0?note.midi-60:60-note.midi)*1.25;
+        if(move<cost){best=hand;cost=move;}
+      }
+      if(best<0){changed++;continue;}
+      note.hand=best===0?'left':'right';
+      active[best].push(note);last[best]=note.midi;output.push(note);
+    }
+    i=end;
+  }
+  output.sort(function(a,b){return a.start-b.start || a.midi-b.midi;});
+  return {seq:output, dropped:changed};
+}
 function bpnotesTask(m) { // 拼接各窗口输出 → 音符事件 → 页面使用的 {midi,start,dur,vel}
   var N = bpUnwrap(m.notes, m.len), O = bpUnwrap(m.onsets, m.len), ev = bpNotes(N.d, O.d, N.T, m.opts), tm = bpFramesToTime(N.T), seq = [];
   for (var i = 0; i < ev.length; i++) {
@@ -3075,7 +3119,8 @@ function bpnotesTask(m) { // 拼接各窗口输出 → 音符事件 → 页面�
     seq.push({ midi: ev[i].midi, start: st, dur: Math.max(0.04, en - st), vel: clamp(ev[i].amp, 0.06, 1) });
   }
   seq.sort(function (a, b) { return a.start - b.start || a.midi - b.midi; });
-  return { res: { seq: seq, frames: N.T }, tr: [] };
+  var piano = m.playable ? reduceForPiano(seq) : {seq:seq,dropped:0};
+  return { res: { seq:piano.seq, rawCount:seq.length, dropped:piano.dropped, frames:N.T }, tr: [] };
 }
 
 var TASKS = { bpwin: bpwinTask, bpnotes: bpnotesTask, prep: prepTask, pitch: pitchTask, post: postTask, chord: chordTask, wav: wavTask, mp3: mp3Task, bench: benchTask };
@@ -3591,6 +3636,7 @@ if (typeof module !== 'undefined') module.exports = { yin: yin, hps: hps, fft: f
         chordFftSize: Number($('selChordFft').value),
         chordPeaks: Number($('chordPeaks').value),
         chordConfidence: Number($('chordConfidence').value),
+        pianoPlayable: !!$('pianoPlayable')?.checked,
         bpOnset: Number($('bpOnset')?.value ?? 0.5), bpFrame: Number($('bpFrame')?.value ?? 0.3), bpMinLenMs: Number($('bpMinLen')?.value ?? 127.7),
       };
     }
@@ -4666,7 +4712,9 @@ if (typeof module !== 'undefined') module.exports = { yin: yin, hps: hps, fft: f
       const n22 = prep.samples.length, W = Math.max(1, Math.ceil((n22 + PAD) / STRIDE)), net = bpNetPayload();
       const cap = analyzerPool.size * 2, nChunks = clamp(W, 1, Math.max(1, cap)), per = Math.ceil(W / nChunks);
       const done = new Float64Array(nChunks), tStart = performance.now(); let chordDone = 0, chordTotal = 1, engine = '';
+      let lastReport = -Infinity;
       const report = () => {
+        const now=performance.now(); if(now-lastReport<100)return; lastReport=now;
         let d = 0; for (let i = 0; i < nChunks; i++) d += done[i];
         const p = d / W, el = (performance.now() - tStart) / 1000, eta = p > 0.05 ? Math.max(0, el / p - el) : null;
         setStatus(`${'Worker ' + analyzerPool.size + ' 线程'} · Basic Pitch${engine ? '（' + engine + '）' : ''} 推理 ${Math.round(100 * p)}%${eta != null ? '，剩余约 ' + Math.ceil(eta) + ' 秒' : ''}`, 20 + 50 * p + 10 * (chordDone / chordTotal));
@@ -4685,10 +4733,10 @@ if (typeof module !== 'undefined') module.exports = { yin: yin, hps: hps, fft: f
       const { chords } = await chordJob; alive();
       setStatus('Worker：合并音符…', 92);
       const minLen = Math.max(0, Math.round((opts.bpMinLenMs ?? 127.7) / 1000 * (SR / 256)));
-      const { seq } = await run('bpnotes', { notes: parts, onsets: parts2, len: n22, opts: { onset: opts.bpOnset ?? 0.5, frame: opts.bpFrame ?? 0.3, minLen, melodia: true } },
+      const { seq, rawCount, dropped } = await run('bpnotes', { notes: parts, onsets: parts2, len: n22, playable: opts.pianoPlayable, opts: { onset: opts.bpOnset ?? 0.5, frame: opts.bpFrame ?? 0.3, minLen, melodia: true } },
         [...parts.map(x => x.buffer), ...parts2.map(x => x.buffer)]); alive();
       const meta = { durationSec: Number((n22 / SR).toFixed(3)), sampleRate: SR, sourceSampleRate: srcSr, frameSize: 0, hopSize: 256, algo: 'bp', channelMode: prep.channelMode, minFreq: 27.5, maxFreq: 4186,
-        rmsMedian: 0, rmsThreshold: 0, notes: seq.length, chords: chords.length, workers: Math.min(analyzerPool.size, jobs.length), chunks: jobs.length, windows: W, engine, ms: Math.round(performance.now() - t0) };
+        rmsMedian: 0, rmsThreshold: 0, notes: seq.length, rawNotes:rawCount, droppedForPiano:dropped, chords: chords.length, workers: Math.min(analyzerPool.size, jobs.length), chunks: jobs.length, windows: W, engine, ms: Math.round(performance.now() - t0) };
       return { seq, chords, meta };
     }
 
