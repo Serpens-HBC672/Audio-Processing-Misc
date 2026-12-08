@@ -1,0 +1,59 @@
+name: Windows portable piano
+on:
+  push:
+    branches: [collab/transcription-pipeline]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  windows-x64:
+    runs-on: windows-2025
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: desktop/package-lock.json
+      - name: Source regression tests
+        run: node --test tests/*.test.cjs
+      - name: Install pinned desktop dependencies and package
+        working-directory: desktop
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: "false"
+        run: |
+          npm ci --no-audit --no-fund
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          npm test
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          npm run dist:win
+      - name: Launch the packaged EXE and exercise WAV to score and PNG/PDF
+        shell: pwsh
+        run: |
+          $exe = Get-Item desktop/dist/Audio-Processing-Misc-Piano-Windows-x64-Portable.exe
+          $result = Join-Path $env:RUNNER_TEMP "piano-smoke-result.json"
+          $process = Start-Process -FilePath $exe.FullName -ArgumentList "--piano-smoke-result=`"$result`"" -PassThru
+          $deadline = (Get-Date).AddSeconds(140)
+          while (!(Test-Path $result) -and (Get-Date) -lt $deadline) { Start-Sleep -Seconds 1 }
+          if (!(Test-Path $result)) {
+            if (!$process.HasExited) { Stop-Process -Id $process.Id -Force }
+            throw "Packaged application returned no smoke result."
+          }
+          $details = Get-Content $result -Raw
+          Write-Host $details
+          if (!(($details | ConvertFrom-Json).ok)) { throw "Packaged application failed smoke test." }
+          Copy-Item $result desktop/dist/windows-smoke.json
+          $hash = (Get-FileHash -Algorithm SHA256 $exe.FullName).Hash.ToLowerInvariant()
+          "$hash  $($exe.Name)" | Set-Content -Encoding ascii -Path "desktop/dist/SHA256SUMS.txt"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Audio-Processing-Misc-Windows-x64
+          if-no-files-found: error
+          retention-days: 30
+          path: |
+            desktop/dist/Audio-Processing-Misc-Piano-Windows-x64-Portable.exe
+            desktop/dist/SHA256SUMS.txt
+            desktop/dist/windows-smoke.json
