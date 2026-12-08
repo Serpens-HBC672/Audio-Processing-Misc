@@ -397,7 +397,7 @@ input[type=range],.accent-indigo-500{accent-color:var(--accent)}
         <section class="glass rounded-2xl p-4">
           <div class="flex flex-col md:flex-row md:items-end md:justify-between gap-3">
             <div>
-              <h2 class="text-lg font-semibold">上传 MP3 → Worker 分析 → 钢琴音符</h2>
+              <h2 class="text-lg font-semibold">上传 MP3/WAV → Worker 分析 → 钢琴音符</h2>
               <div class="mt-1 text-xs text-slate-300">修复：FFT/YIN 计算移至 Web Worker，避免主线程卡顿；并提供更准确的 YIN 低音检测。</div>
             </div>
             <div class="text-xs text-slate-400">首次输入延迟目标：&lt; 100ms</div>
@@ -406,7 +406,7 @@ input[type=range],.accent-indigo-500{accent-color:var(--accent)}
           <div class="mt-4 grid grid-cols-1 md:grid-cols-2 gap-3">
             <div class="rounded-xl border border-white/10 bg-slate-950/30 p-3">
               <div class="text-sm font-medium">1) 选择 MP3 文件</div>
-              <input id="fileInput" type="file" accept="audio/mpeg,audio/mp3" class="mt-2 block w-full text-sm file:mr-3 file:rounded-lg file:border-0 file:bg-indigo-600 file:px-3 file:py-2 file:text-sm file:font-medium file:text-white hover:file:bg-indigo-500" />
+              <input id="fileInput" type="file" accept=".mp3,.wav,audio/mpeg,audio/mp3,audio/wav,audio/x-wav" class="mt-2 block w-full text-sm file:mr-3 file:rounded-lg file:border-0 file:bg-indigo-600 file:px-3 file:py-2 file:text-sm file:font-medium file:text-white hover:file:bg-indigo-500" />
               <div id="fileMeta" class="mt-2 text-xs text-slate-400">未选择文件</div>
               <div class="mt-3 flex gap-2">
                 <button id="btnDecode" disabled class="px-3 py-2 rounded-xl bg-indigo-600/60 text-sm font-medium disabled:opacity-50 disabled:cursor-not-allowed hover:bg-indigo-500">解码音频</button>
@@ -644,9 +644,9 @@ input[type=range],.accent-indigo-500{accent-color:var(--accent)}
       step(function () {
         var fileCard = $('fileInput').closest('.rounded-xl'), midiCard = $('btnLoadMidi').parentElement.closest('.rounded-xl'), step1 = el('div', 'step'); // 先查找再移动：游离节点 getElementById 查不到
         step1.innerHTML = '<h2 class="step-h"><span class="stepno">1</span>导入</h2>' +
-          '<div id="dropzone" class="dropzone"><div class="dz-title">拖入 MP3 或 MIDI 文件</div>' +
+          '<div id="dropzone" class="dropzone"><div class="dz-title">拖入 MP3、WAV 或 MIDI 文件</div>' +
           '<div class="dz-sub">自动识别类型，选好后直接开始处理</div>' +
-          '<div class="dz-actions"><label for="fileInput" class="btn-solid">选择 MP3</label><label for="midiInput" class="btn-line">选择 MIDI</label></div>' +
+          '<div class="dz-actions"><label for="fileInput" class="btn-solid">选择 MP3 / WAV</label><label for="midiInput" class="btn-line">选择 MIDI</label></div>' +
           '<div id="dzMsg" class="dz-sub" role="status" style="margin:10px 0 0"></div></div>' +
           '<details id="fileAdvanced" class="adv"><summary>解码、试听与 MIDI 轨道</summary></details>';
         var dz = step1.querySelector('#dropzone'), box = el('span', 'sr-only-in');
@@ -672,15 +672,15 @@ input[type=range],.accent-indigo-500{accent-color:var(--accent)}
             var u = new Uint8Array(b);
             if (u[0] === 0x4D && u[1] === 0x54 && u[2] === 0x68 && u[3] === 0x64) return 'midi';
             if ((u[0] === 0x49 && u[1] === 0x44 && u[2] === 0x33) || (u[0] === 0xFF && (u[1] & 0xE0) === 0xE0)) return 'mp3';
-            var n = file.name.toLowerCase(); return /\.midi?$/.test(n) ? 'midi' : /\.mp3$/.test(n) ? 'mp3' : '';
+            var n = file.name.toLowerCase(); return /\.midi?$/.test(n) ? 'midi' : /\.wav$/.test(n) ? 'wav' : /\.mp3$/.test(n) ? 'mp3' : '';
           });
         }
         function deliver(file) {
           kindOf(file).then(function (kind) {
-            if (!kind) { msg('不支持的文件：请选择 MP3 或 MIDI（.mid / .midi）'); return; }
-            var inp = $(kind === 'mp3' ? 'fileInput' : 'midiInput');
+            if (!kind) { msg('不支持的文件：请选择 MP3、WAV 或 MIDI（.mid / .midi）'); return; }
+            var inp = $(kind === 'midi' ? 'midiInput' : 'fileInput');
             try { var dt = new DataTransfer(); dt.items.add(file); inp.files = dt.files; }
-            catch (e) { msg('此浏览器不支持拖放，请点“选择 MP3 / 选择 MIDI”'); return; }
+            catch (e) { msg('此浏览器不支持拖放，请点“选择音频 / 选择 MIDI”'); return; }
             msg(''); inp.dispatchEvent(new Event('change', { bubbles: true }));
           });
         }
@@ -753,7 +753,7 @@ input[type=range],.accent-indigo-500{accent-color:var(--accent)}
 
       // 6) 交互打磨：全页拖放遮罩 / 快捷键 / 分析忙碌态 / 空状态 / 钢琴滚动条
       step(function () {
-        var ov = el('div', '', '<div>松开以导入<small>MP3 或 MIDI（.mid / .midi）</small></div>'); ov.id = 'dropOverlay'; document.body.appendChild(ov);
+        var ov = el('div', '', '<div>松开以导入<small>MP3、WAV 或 MIDI（.mid / .midi）</small></div>'); ov.id = 'dropOverlay'; document.body.appendChild(ov);
         var depth = 0, hasFiles = function (e) { return e.dataTransfer && [].indexOf.call(e.dataTransfer.types || [], 'Files') >= 0; }, off = function () { depth = 0; ov.classList.remove('on'); };
         document.addEventListener('dragenter', function (e) { if (hasFiles(e)) { depth++; ov.classList.add('on'); } });
         document.addEventListener('dragleave', function (e) { if (hasFiles(e) && --depth <= 0) off(); });
@@ -1440,6 +1440,7 @@ input[type=range],.accent-indigo-500{accent-color:var(--accent)}
         const head = await readFileHeadBytes(file, 16);
         const sig4 = bytesToAscii(head, 0, 4);
         if (sig4 === 'MThd') return 'midi';
+        if ((sig4 === 'RIFF' || sig4 === 'RF64') && bytesToAscii(head, 8, 4) === 'WAVE') return 'wav';
         const sig3 = bytesToAscii(head, 0, 3);
         if (sig3 === 'ID3') return 'mp3';
         // MPEG frame sync (11111111 111xxxxx)
@@ -1450,10 +1451,12 @@ input[type=range],.accent-indigo-500{accent-color:var(--accent)}
 
       if (extMidi) return 'midi';
       if (extMp3) return 'mp3';
+      if (/\.wav$/i.test(name)) return 'wav';
 
       // best-effort fallback by mime
       const t = String(file.type || '').toLowerCase();
       if (t.includes('midi')) return 'midi';
+      if (t.includes('wav')) return 'wav';
       if (t.includes('mpeg') || t.includes('mp3')) return 'mp3';
 
       return 'unknown';
@@ -1481,7 +1484,8 @@ input[type=range],.accent-indigo-500{accent-color:var(--accent)}
     }
 
     function setStatus(text, pct=null) {
-      $('status').textContent = text;
+      const status = $('status');
+      if (status.textContent !== text) status.textContent = text;
       if (pct == null) return;
       $('progress').style.width = `${clamp(pct, 0, 100)}%`;
     }
@@ -2568,13 +2572,29 @@ function resample(x, inSr, outSr) {
 // ---------- 任务：预处理（混音 + 重采样 + 分块 RMS） ----------
 function prepTask(m) {
   var chs = m.chs, o = m.opts, n = chs[0].length, mono, i, c;
+  var channelMode = 'mono';
   if (chs.length === 1) mono = chs[0];
   else {
     mono = new Float32Array(n);
     for (c = 0; c < chs.length; c++) { var d = chs[c]; for (i = 0; i < n; i++) mono[i] += d[i]; }
     var inv = 1 / chs.length; for (i = 0; i < n; i++) mono[i] *= inv;
+    channelMode = 'mix';
+    // Sparse energy probe: only override a downmix that nearly silences active channels.
+    // Keep normal stereo behavior, don't treat ordinary cross-channel separation as a source separator.
+    var step = Math.max(1, Math.floor(n / 8192)), mixed = 0, energies = new Float64Array(chs.length);
+    for (i = 0; i < n; i += step) {
+      mixed += mono[i] * mono[i];
+      for (c = 0; c < chs.length; c++) energies[c] += chs[c][i] * chs[c][i];
+    }
+    var strongest = 0;
+    for (c = 1; c < energies.length; c++) if (energies[c] > energies[strongest]) strongest = c;
+    if (energies[strongest] > 0 && mixed < energies[strongest] * 0.02) {
+      mono = chs[strongest]; channelMode = 'channel-' + (strongest + 1);
+    }
   }
   var x = resample(mono, m.sr, o.targetSr), fs = o.frameSize, hop = o.hopSize;
+  // The polyphonic model has no RMS gate. Avoid sorting/allocating that data for it.
+  if (o.algo === 'bp') return { res: { samples: x, channelMode: channelMode }, tr: [x.buffer] };
   var fc = Math.max(0, Math.floor((x.length - fs) / hop) + 1), rms = new Float32Array(fc);
   if (fs % hop === 0) { // 按 hop 分块求和，帧和 = 相邻块和，O(N)
     var nb = fc + fs / hop - 1, bs = new Float64Array(nb), bq = new Float64Array(nb), per = fs / hop, b, f;
@@ -3077,25 +3097,11 @@ if (typeof module !== 'undefined') module.exports = { yin: yin, hps: hps, fft: f
     //  3) 工作量太小就不拆（线程唤醒+数据拷贝有固定成本），用校准得到的单核速度估算耗时再决定块数；
     //  4) 每次并行后用"并行效率"自适应调整线程上限：效率低（被其他标签页/降频抢占）就减一，效率高再加回去。
     const LAME_URL = 'https://cdn.jsdelivr.net/npm/lamejs@1.2.1/lame.min.js';
-    // 兜底：Worker 被环境禁用（CSP/沙箱/无 Worker）或启动无响应时，在主线程内联执行同一套任务代码，消息协议完全一致
-    class InlineWorker {
-      constructor(src) {
-        const me = this; me.onmessage = null; me.onerror = null;
-        me._self = { postMessage: function (m) { setTimeout(function () { if (me.onmessage) me.onmessage({ data: m }); }, 0); } };
-        new Function('self', 'postMessage', 'importScripts', src)(me._self, me._self.postMessage,
-          function () { throw new Error('内联模式不支持 importScripts'); });
-      }
-      postMessage(m) {
-        const me = this;
-        setTimeout(function () { try { me._self.onmessage({ data: m }); } catch (e) { if (me.onerror) me.onerror({ message: e.message }); } }, 0);
-      }
-      terminate() { this.onmessage = null; }
-    }
     class WorkerPool {
       constructor(src) {
-        this.src = src; this.inline = false; this.url = null;
-        try { this.url = URL.createObjectURL(new Blob([src], { type: 'application/javascript' })); } catch (e) { this.inline = true; }
-        this.maxN = this.inline ? 1 : this.detectSize();
+        this.url = null;
+        try { this.url = URL.createObjectURL(new Blob([src], { type: 'application/javascript' })); } catch (e) {}
+        this.maxN = this.detectSize();
         this.limit = this.maxN;
         this.workers = []; this.queue = []; this.nextId = 1;
         this.macsPerMs = 2e5; this._calib = null;
@@ -3106,26 +3112,22 @@ if (typeof module !== 'undefined') module.exports = { yin: yin, hps: hps, fft: f
         const mem = navigator.deviceMemory;
         if (mem && mem <= 2) n = Math.min(n, 2); else if (mem && mem <= 4) n = Math.min(n, 3);
         if (/Android|iPhone|iPad|Mobile/i.test(navigator.userAgent)) n = Math.min(n, 3);
-        return Math.max(1, Math.min(n, 8));
+        return Math.max(1, Math.min(n, 4));
       }
       get size() { return this.limit; }
-      _goInline() {
-        this.inline = true; this.maxN = 1; this.limit = 1;
-        for (const rec of this.workers.slice()) this._drop(rec);
-      }
-      // 启动探测：先让一个 Worker 跑一个小任务；创建失败、报错或 4 秒无响应就切到内联模式
       calibrate() {
-        if (!this._calib) this._calib = (async () => {
-          const bench = () => this.run('bench', {}, [], { group: 'calib' }).then(r => { if (r.macsPerMs > 0) this.macsPerMs = r.macsPerMs; });
-          if (typeof Worker === 'undefined' || !this.url) this._goInline();
-          try {
-            if (this.inline) await bench();
-            else await Promise.race([bench(), new Promise((_, rej) => setTimeout(() => rej(new Error('Worker 启动超时')), 4000))]);
-          } catch (e) {
-            console.warn('[Worker 不可用，改用主线程内联执行]', e); this._goInline();
-            try { await bench(); } catch (e2) {}
-          }
-        })();
+        if (!this._calib) {
+          let timeout;
+          const bench = this.run('bench', {}, [], { group: 'calib' })
+            .then(r => { if (r.macsPerMs > 0) this.macsPerMs = r.macsPerMs; });
+          const deadline = new Promise((_, reject) => { timeout = setTimeout(() =>
+            reject(new Error('后台 Worker 启动超时；未改用主线程。')), 4000); });
+          this._calib = Promise.race([bench, deadline]).catch(err => {
+            this.cancel('calib', err.message);
+            this._calib = null;
+            throw err;
+          }).finally(() => clearTimeout(timeout));
+        }
         return this._calib;
       }
       adapt(sumMs, wallMs, chunks) {
@@ -3135,9 +3137,8 @@ if (typeof module !== 'undefined') module.exports = { yin: yin, hps: hps, fft: f
         else if (eff > 0.85 && this.limit < this.maxN) this.limit++;
       }
       _spawn() {
-        let w;
-        if (this.inline) w = new InlineWorker(this.src);
-        else { try { w = new Worker(this.url); } catch (e) { this._goInline(); w = new InlineWorker(this.src); } }
+        if (!this.url || typeof Worker === 'undefined') throw new Error('此浏览器不支持后台分析；请换支持 Web Worker 的浏览器。');
+        const w = new Worker(this.url);
         const rec = { w, task: null };
         rec.w.onmessage = (e) => {
           const m = e.data, t = rec.task; if (!t || m.id !== t.id) return;
@@ -3158,7 +3159,13 @@ if (typeof module !== 'undefined') module.exports = { yin: yin, hps: hps, fft: f
         while (this.workers.length > this.limit) { const idle = this.workers.find(r => !r.task); if (!idle) break; this._drop(idle); }
         while (this.queue.length) {
           let rec = this.workers.find(r => !r.task);
-          if (!rec && this.workers.length < Math.max(1, this.limit)) rec = this._spawn();
+          if (!rec && this.workers.length < Math.max(1, this.limit)) {
+            try { rec = this._spawn(); }
+            catch (error) {
+              for (const t of this.queue.splice(0)) t.reject(new Error('后台 Worker 不可用：' + error.message));
+              return;
+            }
+          }
           if (!rec) break;
           const t = this.queue.shift(); rec.task = t;
           try { rec.w.postMessage(Object.assign({}, t.payload, { id: t.id, type: t.type }), t.transfer); }
@@ -3209,7 +3216,6 @@ if (typeof module !== 'undefined') module.exports = { yin: yin, hps: hps, fft: f
     }
 
     // ---------- Decode + WaveSurfer + Spectrum ----------
-    let originalArrayBuffer = null;
     let decodedBuffer = null;
     let noteSeq = [];
     let chordSeq = [];
@@ -4555,7 +4561,10 @@ if (typeof module !== 'undefined') module.exports = { yin: yin, hps: hps, fft: f
     }
 
     // ---------- Decode ----------
+    let audioLoadId = 0;
     async function decodeSelectedFile(file) {
+      const myLoad = ++audioLoadId;
+      const checkLoad = () => { if (myLoad !== audioLoadId) throw new Error('已切换到另一音频'); };
       setStatus('读取文件中…', 2);
       resetDownloads();
       noteSeq = [];
@@ -4566,19 +4575,11 @@ if (typeof module !== 'undefined') module.exports = { yin: yin, hps: hps, fft: f
       // important: fully reset media chain for 2nd/3rd upload stability
       resetOriginalMedia();
 
-      try {
-        originalArrayBuffer = await file.arrayBuffer();
-      } catch (e) {
-        throw new Error(`文件读取失败: ${e.message}`);
-      }
-
-      // 验证文件大小（防止浏览器崩溃）
-      const MAX_FILE_SIZE = 200 * 1024 * 1024; // 200MB
-      if (originalArrayBuffer.byteLength > MAX_FILE_SIZE) {
-        throw new Error(`文件过大（${(originalArrayBuffer.byteLength/1024/1024).toFixed(1)}MB）。请使用小于200MB的文件。`);
-      }
-
-      originalObjectUrl = URL.createObjectURL(new Blob([originalArrayBuffer], { type: file.type || 'audio/mpeg' }));
+      const MAX_FILE_SIZE = 200 * 1024 * 1024;
+      if (!file.size || file.size > MAX_FILE_SIZE) throw new Error('请选择大于 0 字节且不超过 200 MB 的文件。');
+      const audioBytes = await file.arrayBuffer();
+      checkLoad();
+      originalObjectUrl = URL.createObjectURL(file);
       const a = $('audioOriginal');
       a.src = originalObjectUrl;
       try { a.load(); } catch (e) {
@@ -4592,7 +4593,7 @@ if (typeof module !== 'undefined') module.exports = { yin: yin, hps: hps, fft: f
         console.warn('[WaveSurfer加载警告]', e);
       }
 
-      setStatus('解码 MP3 → PCM…', 10);
+      setStatus('解码音频 → PCM…', 10);
       
       // Use AudioContext for decoding (iOS more reliable after gesture, but can try regardless)
       audioHost.ensure();
@@ -4606,9 +4607,10 @@ if (typeof module !== 'undefined') module.exports = { yin: yin, hps: hps, fft: f
 
       // ========== 解码超时保护 ==========
       const DECODE_TIMEOUT = 60000; // 60秒超时
-      decodedBuffer = await Promise.race([
+      let deadline;
+      const result = await Promise.race([
         new Promise((resolve, reject) => {
-          const ab = originalArrayBuffer.slice(0);
+          const ab = audioBytes;
           if (!ab.byteLength) return reject(new Error('文件为空（0 字节），请重新选择。'));
           const fail = () => reject(new Error('无法解码此音频文件：它可能已损坏，或不是浏览器支持的 MP3/音频格式。'));
           // 新版浏览器的 decodeAudioData 既返回 Promise 又调用回调；不接住返回的 Promise 会变成“未处理的 Promise 拒绝”
@@ -4616,9 +4618,11 @@ if (typeof module !== 'undefined') module.exports = { yin: yin, hps: hps, fft: f
           if (pr && typeof pr.catch === 'function') pr.catch(() => { });
         }),
         new Promise((_, reject) => 
-          setTimeout(() => reject(new Error('音频解码超时（60秒）。文件可能损坏或格式不支持。')), DECODE_TIMEOUT)
+          { deadline = setTimeout(() => reject(new Error('音频解码超时（60秒）。文件可能损坏或格式不支持。')), DECODE_TIMEOUT); }
         )
-      ]);
+      ]).finally(() => clearTimeout(deadline));
+      checkLoad();
+      decodedBuffer = result;
 
       // 验证解码结果
       if (!decodedBuffer || decodedBuffer.length === 0) {
@@ -4660,12 +4664,12 @@ if (typeof module !== 'undefined') module.exports = { yin: yin, hps: hps, fft: f
     async function analyzeBasicPitch(prep, opts, srcSr, maxSec, run, alive, t0) {
       const SR = 22050, N = 43844, STRIDE = 36164, PAD = 3840;
       const n22 = prep.samples.length, W = Math.max(1, Math.ceil((n22 + PAD) / STRIDE)), net = bpNetPayload();
-      const cap = analyzerPool.inline ? W : analyzerPool.size * 2, nChunks = clamp(W, 1, Math.max(1, cap)), per = Math.ceil(W / nChunks);
+      const cap = analyzerPool.size * 2, nChunks = clamp(W, 1, Math.max(1, cap)), per = Math.ceil(W / nChunks);
       const done = new Float64Array(nChunks), tStart = performance.now(); let chordDone = 0, chordTotal = 1, engine = '';
       const report = () => {
         let d = 0; for (let i = 0; i < nChunks; i++) d += done[i];
         const p = d / W, el = (performance.now() - tStart) / 1000, eta = p > 0.05 ? Math.max(0, el / p - el) : null;
-        setStatus(`${analyzerPool.inline ? '主线程内联模式' : 'Worker ' + analyzerPool.size + ' 线程'} · Basic Pitch${engine ? '（' + engine + '）' : ''} 推理 ${Math.round(100 * p)}%${eta != null ? '，剩余约 ' + Math.ceil(eta) + ' 秒' : ''}`, 20 + 50 * p + 10 * (chordDone / chordTotal));
+        setStatus(`${'Worker ' + analyzerPool.size + ' 线程'} · Basic Pitch${engine ? '（' + engine + '）' : ''} 推理 ${Math.round(100 * p)}%${eta != null ? '，剩余约 ' + Math.ceil(eta) + ' 秒' : ''}`, 20 + 50 * p + 10 * (chordDone / chordTotal));
       };
       const parts = new Array(W), parts2 = new Array(W), jobs = [];
       for (let c = 0; c < nChunks; c++) {
@@ -4683,8 +4687,8 @@ if (typeof module !== 'undefined') module.exports = { yin: yin, hps: hps, fft: f
       const minLen = Math.max(0, Math.round((opts.bpMinLenMs ?? 127.7) / 1000 * (SR / 256)));
       const { seq } = await run('bpnotes', { notes: parts, onsets: parts2, len: n22, opts: { onset: opts.bpOnset ?? 0.5, frame: opts.bpFrame ?? 0.3, minLen, melodia: true } },
         [...parts.map(x => x.buffer), ...parts2.map(x => x.buffer)]); alive();
-      const meta = { durationSec: Number((n22 / SR).toFixed(3)), sampleRate: SR, sourceSampleRate: srcSr, frameSize: 0, hopSize: 256, algo: 'bp', minFreq: 27.5, maxFreq: 4186,
-        rmsMedian: 0, rmsThreshold: 0, notes: seq.length, chords: chords.length, workers: analyzerPool.inline ? 1 : Math.min(analyzerPool.size, jobs.length), chunks: jobs.length, windows: W, engine, ms: Math.round(performance.now() - t0) };
+      const meta = { durationSec: Number((n22 / SR).toFixed(3)), sampleRate: SR, sourceSampleRate: srcSr, frameSize: 0, hopSize: 256, algo: 'bp', channelMode: prep.channelMode, minFreq: 27.5, maxFreq: 4186,
+        rmsMedian: 0, rmsThreshold: 0, notes: seq.length, chords: chords.length, workers: Math.min(analyzerPool.size, jobs.length), chunks: jobs.length, windows: W, engine, ms: Math.round(performance.now() - t0) };
       return { seq, chords, meta };
     }
 
@@ -4729,8 +4733,8 @@ if (typeof module !== 'undefined') module.exports = { yin: yin, hps: hps, fft: f
         const estMs = work / Math.max(1e4, analyzerPool.macsPerMs);
         // 每块至少约 120ms 的估算工作量，否则线程唤醒与数据拷贝的固定成本会吃掉并行收益
         // 内联模式没有并行收益，但把任务切碎能让界面在块与块之间刷新
-        const cap = analyzerPool.inline ? 32 : analyzerPool.size * 2;
-        const nChunks = clamp(Math.round(estMs / (analyzerPool.inline ? 80 : 120)), 1, Math.max(1, Math.min(cap, F >> 7)));
+        const cap = analyzerPool.size * 2;
+        const nChunks = clamp(Math.round(estMs / 120), 1, Math.max(1, Math.min(cap, F >> 7)));
         const per = Math.ceil(F / nChunks);
 
         const midi = new Int16Array(F), conf = new Float32Array(F);
@@ -4739,7 +4743,7 @@ if (typeof module !== 'undefined') module.exports = { yin: yin, hps: hps, fft: f
         const report = () => {
           let d = 0; for (let i = 0; i < nChunks; i++) d += done[i];
           const p = Math.min(1, d / Math.max(1, F));
-          setStatus(`${analyzerPool.inline ? '主线程内联模式' : 'Worker ' + analyzerPool.size + ' 线程'} 分析中… ${Math.round(100 * p)}%`, 20 + 35 * p + 15 * (chordDone / chordTotal));
+          setStatus(`${'Worker ' + analyzerPool.size + ' 线程'} 分析中… ${Math.round(100 * p)}%`, 20 + 35 * p + 15 * (chordDone / chordTotal));
         };
         const base = { frameSize: fs, hop, sr, algo: o.algo, minFreq: o.minFreq, maxFreq: o.maxFreq, yinThr: o.yinThr,
                        preEmph: o.algo === 'yin' ? 0 : 0.97, thr: prep.thr }; // YIN 不做预加重（会压低低音基频）
@@ -4893,15 +4897,19 @@ if (typeof module !== 'undefined') module.exports = { yin: yin, hps: hps, fft: f
       const file = e.target.files?.[0];
       if (!file) return;
 
-      // Guard: prevent MIDI misupload into MP3 slot
+      const selection = ++audioLoadId;
+      ++analyzeSeq;
+      resetWorker();
+      // Guard: prevent MIDI misupload into audio slot
       const kind = await detectFileKind(file);
+      if (selection !== audioLoadId) return;
       if (kind === 'midi') {
         rejectFileSelection($('fileInput'), $('fileMeta'), `检测到 MIDI 文件：${file.name}。请使用下方 “上传 MIDI” 区域加载。`);
         $('btnDecode').disabled = true;
         return;
       }
-      if (kind !== 'mp3') {
-        rejectFileSelection($('fileInput'), $('fileMeta'), `文件不是 MP3：${file.name}。请上传 .mp3（或使用 MIDI 上传）。`);
+      if (kind !== 'mp3' && kind !== 'wav') {
+        rejectFileSelection($('fileInput'), $('fileMeta'), `文件不是 MP3 或 WAV：${file.name}。请上传 .mp3 或 .wav（或使用 MIDI 上传）。`);
         $('btnDecode').disabled = true;
         return;
       }
@@ -4916,7 +4924,7 @@ if (typeof module !== 'undefined') module.exports = { yin: yin, hps: hps, fft: f
       resetDownloads();
       refreshResultPanels();
       redrawTimeline();
-      setStatus('已选择 MP3 文件，点击“解码音频”', 0);
+      setStatus('已选择音频文件，点击“解码音频”', 0);
     });
 
     // ---------- MIDI import + sheet music ----------
@@ -5094,8 +5102,8 @@ if (typeof module !== 'undefined') module.exports = { yin: yin, hps: hps, fft: f
       if (!file) return;
 
       const kind = await detectFileKind(file);
-      if (kind !== 'mp3') {
-        setStatus(`无法解码：文件不是 MP3（检测为 ${kind}）。请重新选择 .mp3。`, 0);
+      if (kind !== 'mp3' && kind !== 'wav') {
+        setStatus(`无法解码：文件不是 MP3 或 WAV（检测为 ${kind}）。请重新选择 .mp3 或 .wav。`, 0);
         return;
       }
 
@@ -5298,7 +5306,7 @@ if (typeof module !== 'undefined') module.exports = { yin: yin, hps: hps, fft: f
     const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
     if (isIOS) showGestureGate();
 
-    setStatus('就绪：拖入 MP3 或 MIDI 文件开始。', 0);
+    setStatus('就绪：拖入 MP3、WAV 或 MIDI 文件开始。', 0);
     window.__appReady = true; if (window.__flushPicks) window.__flushPicks();
   </script>
 </body>
