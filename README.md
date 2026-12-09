@@ -1,0 +1,39 @@
+# Audio Processing Misc
+
+把 MP3、WAV 试听和转写成可编辑的钢琴音符，也可以直接导入 MIDI、查看双谱表并导出。以下说明适用于 `collab/transcription-pipeline` 协作分支。
+
+## Windows x64：下载即用
+
+1. 登录 GitHub，打开[已验证的 Windows 构建](https://github.com/Serpens-HBC672/Audio-Processing-Misc/actions/runs/48095597612)。如果该次下载已过期，在 [Windows portable piano 工作流](https://github.com/Serpens-HBC672/Audio-Processing-Misc/actions/workflows/windows-portable.yml?query=branch%3Acollab%2Ftranscription-pipeline)里选择最近一次成功运行。
+2. 滑到 **Artifacts**，下载 **Audio-Processing-Misc-Windows-x64**，解压 ZIP。
+3. 双击 `Audio-Processing-Misc-Piano-Windows-x64-Portable.exe`。不需安装 Node.js、Python 或浏览器。EXE 未签名，运行前可按[打包说明](docs/windows-release.md)核对随包附带的 `SHA256SUMS.txt`。
+
+这是 GitHub Actions 构建产物，保留 30 天，不是 GitHub Release。当前没有 Android APK。便携版可离线转写、试听和导出，不附带 Python/Demucs。
+
+## 从音频到琴谱
+
+1. **导入**：选择 MP3/WAV，点击「分析音符」；已有 `.mid` / `.midi` 时，直接导入并点击「加载 MIDI」。
+2. **试听和修正**：点击「播放结果」，在音符时间轴上检查节奏、漏音和误报，可逐音指定左手、右手或保留未分配。需要更容易弹的版本时，可勾选「两手简化（仅 Basic Pitch）」，原始识别结果仍可保留。钢琴落音按音高配色，触键时有发光、粒子和薄雾，动效可关闭。
+3. **出谱**：在「琴谱视图」检查双谱表、节奏和小节，修改后点「重新渲染琴谱」。已有 MIDI 的调号、拍号、速度变化会保留；弱起和反复可按需填写，不会自动推断。
+4. **导出**：用 MIDI / MusicXML 继续编辑，用 PNG 或多页 PDF 分享、打印。
+
+## 适用范围
+
+- 直接转写优先用 Basic Pitch；YIN / FFT-HPS 更适合单主旋律。识别在后台执行，可取消，音频不会上传到模型服务。
+- 有人声和伴奏的混音更容易多报、漏报。可在命令行用可选的 Demucs 钢琴分轨做对照；分轨用于寻找已有钢琴，不能把任意歌曲自动编成双手谱。
+- 双手简化限制每手同时音数和跨度，不保证指法或演奏难度。已在 Windows Actions 用合成 WAV 验证 EXE 启动、识别、出谱及 PNG/PDF 导出；真实复杂歌曲的准确率、移动真机的性能仍待验收。
+
+## 本地开发
+
+在仓库根目录启动静态服务器，再打开 `http://localhost:8000/index_optimized_v6.html`。网页版部分依赖通过 CDN 加载，离线使用优先选 Windows 便携版。
+
+```sh
+python3 -m http.server 8000
+# 在另一终端，从仓库根目录运行回归测试
+node --test tests/*.test.cjs
+```
+
+- [音频模型取舍、基准和复测命令](docs/transcription-refactor.md)
+- [制谱内核、已支持的谱面信息和限制](docs/score-roadmap.md)
+- [落音特效、性能策略和开源来源](docs/piano-impact.md)
+- [Windows 构建、验证和第三方许可说明](docs/windows-release.md)
