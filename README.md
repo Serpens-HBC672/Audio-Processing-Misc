@@ -40,3 +40,4 @@ node --test tests/*.test.cjs
 - [真人录音混音对照与评分工具](docs/real-audio-benchmark.md)
 - [可选的音符时值修正实验](docs/piano-duration-eval.md)
 - [双手钢琴编配试验：单旋律＋明确和弦](docs/piano-arrangement.md)
+- [音频和弦草稿：先试听校对，再生成双手编配](docs/chord-draft.md)

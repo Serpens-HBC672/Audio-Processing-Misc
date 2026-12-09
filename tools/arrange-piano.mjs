@@ -10,6 +10,7 @@ const args=process.argv.slice(2);
 if(args.length!==3)throw Error('Usage: node tools/arrange-piano.mjs melody.json|melody.mid chord-chart.json output-prefix');
 const [input,chartPath,out]=args;
 const chart=JSON.parse(fs.readFileSync(chartPath,'utf8'));
+if(chart.reviewed===false)throw Error('Review the suggested bars and set reviewed to true before arranging');
 const html=fs.readFileSync(new URL('../index_optimized_v6.html',import.meta.url),'utf8').replace(/\r\n/g,'\n');
 const source=html.match(/(class MiniMidi \{[\s\S]*?)\n    const Midi = MiniMidi;/)?.[1];
 if(!source)throw Error('Bundled MIDI codec not found');
