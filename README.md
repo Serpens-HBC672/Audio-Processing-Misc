@@ -39,3 +39,4 @@ node --test tests/*.test.cjs
 - [Windows 构建、验证和第三方许可说明](docs/windows-release.md)
 - [真人录音混音对照与评分工具](docs/real-audio-benchmark.md)
 - [可选的音符时值修正实验](docs/piano-duration-eval.md)
+- [双手钢琴编配试验：单旋律＋明确和弦](docs/piano-arrangement.md)
