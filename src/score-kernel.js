@@ -168,29 +168,36 @@
       if (measures.length >= 5000) throw new RangeError('Score exceeds 5000 measures');
       while (meters[meterIndex+1]?.at <= s) meterIndex++;
       while (keys[keyIndex]?.at <= s) activeKey = keys[keyIndex++];
-      const meter = meters[meterIndex], nextMeter = meters[meterIndex+1], nextKey = keys[keyIndex];
+      const meter = meters[meterIndex], nextMeter = meters[meterIndex+1];
       const normal = meter.beats*divisions*4/meter.unit;
       let end = s + (s === 0 && pickup !== null ? pickup : normal);
-      // A mid-bar meter/key event forces a new bar rather than shifting note timing.
+      // A time signature can change the bar grid. A key signature cannot.
       if (nextMeter?.at < end) end = nextMeter.at;
-      if (nextKey?.at < end) end = nextKey.at;
+
       if (end <= s) throw new RangeError('Invalid measure length');
+      const openingKey = activeKey, keyChanges = [];
+      while (keys[keyIndex]?.at < end) {
+        activeKey = keys[keyIndex++];
+        keyChanges.push(activeKey);
+      }
       measures.push({
         start:s,end,number:measures.length+(pickup === null ? 1 : 0),
-        implicit:end-s !== normal,meter,key:activeKey,groups:[],
+        implicit:end-s !== normal,meter,key:openingKey,keyChanges,groups:[],
       });
       s = end;
     } while (s < lastTime);
     const staffCount = options.grandStaff ? 2 : 1;
     const lanes = Array.from({length:staffCount},() => []);
+    let spellingKey = 0;
     for (const n of notes.sort((a,b) => a.start-b.start || a.end-b.end || a.midi-b.midi)) {
+      while (keys[spellingKey]?.at <= n.start) spellingKey++;
       const pool = lanes[n.staff-1];
       const chord = pool.find(l => l.last.start === n.start && l.last.end === n.end &&
         !l.last.pitches.includes(n.midi));
       if (chord) { chord.last.pitches.push(n.midi); continue; }
       let lane = pool.find(l => l.last.end <= n.start);
       if (!lane) { lane = {voice:pool.length+1,groups:[]}; pool.push(lane); }
-      const g = {start:n.start, end:n.end, pitches:[n.midi]};
+      const g = {start:n.start, end:n.end, pitches:[n.midi], fifths:keys[spellingKey-1]?.fifths};
       lane.groups.push(g); lane.last = g;
     }
     for (let staff = 1; staff <= staffCount; staff++) {
@@ -204,7 +211,7 @@
           for (let j = i; lane.groups[j]?.start < bar.end; j++) {
             const g = lane.groups[j];
             portions.push({start:Math.max(bar.start,g.start)-bar.start,
-              end:Math.min(bar.end,g.end)-bar.start,pitches:g.pitches,
+              end:Math.min(bar.end,g.end)-bar.start,pitches:g.pitches,fifths:g.fifths,
               incoming:g.start < bar.start, outgoing:g.end > bar.end});
           }
           if (portions.length || lane.voice === 1) bar.groups.push({voice:lane.voice+(staff-1)*100,
@@ -247,23 +254,54 @@
       '<octave>'+octave+'</octave></pitch>';
   }
 
+  // Only unambiguous simple eighth-note groups in the usual compound meters.
+  // Other rhythms keep their existing notation; no beams across rests or rebar.
+  function compoundEighthBeams(lane,bar,divisions) {
+    const labels = new Map(), {beats,unit} = bar.meter;
+    if (unit !== 8 || ![6,9,12].includes(beats)) return labels;
+    const eighth = divisions / 2, beat = 3 * eighth;
+    const phase = bar.number === 0 ? beats*eighth-(bar.end-bar.start) : 0;
+    let group = [], priorEnd = -1, priorBeat = -1;
+    function flush() {
+      if (group.length >= 2) group.forEach((g,i) =>
+        labels.set(g,i === 0 ? 'begin' : i === group.length-1 ? 'end' : 'continue'));
+      group = [];
+    }
+    // A key change on a group boundary also breaks this conservative beam run.
+    let keyIndex = 0;
+    for (const g of lane.portions) {
+      const start = g.start+phase, index = Math.floor(start / beat);
+      while (bar.keyChanges[keyIndex]?.at < bar.start+g.start) keyIndex++;
+      const changeAt = bar.keyChanges[keyIndex]?.at;
+      if (priorEnd !== g.start || priorBeat !== index || changeAt === bar.start+g.start) flush();
+      if (changeAt === bar.start+g.start) keyIndex++;
+      if (g.end-g.start === eighth && start%eighth === 0 && !g.incoming && !g.outgoing &&
+          !(bar.keyChanges[keyIndex]?.at < bar.start+g.end)) group.push(g);
+      else flush();
+      priorEnd = g.end; priorBeat = index;
+    }
+    flush(); return labels;
+  }
+  const keyXml = k => '<key><fifths>'+k.fifths+'</fifths><mode>'+k.mode+'</mode></key>';
+
   function exportMusicXml(seq, options = {}) {
     const s = makeScore(seq,options);
     const title = escape(options.title || 'Piano');
     const tempoXml = e => '<direction placement="above"><direction-type><metronome><beat-unit>quarter</beat-unit><per-minute>'+
       e.bpm.toFixed(4).replace(/\.?0+$/,'')+'</per-minute></metronome></direction-type>'+
       (e.offset ? '<offset>'+e.offset+'</offset>' : '')+'<sound tempo="'+e.bpm+'"/></direction>';
-    function segment(length, pitches, lane, key, tiesIn = false, tiesOut = false) {
+    function segment(length, pitches, lane, fifths, tiesIn = false, tiesOut = false, beam = null) {
       return durationParts(length).map((part,j,parts) => {
         const sound = pitches || [null];
         return sound.map((midi,i) => {
           const incoming = midi !== null && (tiesIn || j > 0);
           const outgoing = midi !== null && (tiesOut || j < parts.length-1);
           const ties = (tag)=> (incoming ? '<'+tag+' type="stop"/>' : '')+(outgoing ? '<'+tag+' type="start"/>' : '');
-          return '<note>'+(i ? '<chord/>' : '')+(midi === null ? '<rest/>' : pitchXml(midi,key?.fifths))+
+          return '<note>'+(i ? '<chord/>' : '')+(midi === null ? '<rest/>' : pitchXml(midi,fifths))+
             '<duration>'+part.len+'</duration>'+ties('tie')+'<voice>'+lane.voice+'</voice>'+
             (part.type ? '<type>'+part.type+'</type>' : '')+(part.dot ? '<dot/>' : '')+
-            '<staff>'+lane.staff+'</staff>'+(incoming||outgoing ? '<notations>'+ties('tied')+'</notations>' : '')+
+            '<staff>'+lane.staff+'</staff>'+(beam && !i ? '<beam number="1">'+beam+'</beam>' : '')+
+            (incoming||outgoing ? '<notations>'+ties('tied')+'</notations>' : '')+
             '</note>';
         }).join('');
       }).join('');
@@ -277,12 +315,12 @@
       const cap = bar.end-bar.start;
       let x = '<measure number="'+bar.number+'"'+(bar.implicit ? ' implicit="yes"' : '')+'>';
       let attrs = index === 0 ? '<divisions>'+s.divisions+'</divisions>' : '';
-      if (bar.key !== priorKey && bar.key) attrs += '<key><fifths>'+bar.key.fifths+'</fifths><mode>'+bar.key.mode+'</mode></key>';
+      if (bar.key !== priorKey && bar.key) attrs += keyXml(bar.key);
       if (bar.meter !== priorMeter) attrs += '<time><beats>'+bar.meter.beats+'</beats><beat-type>'+bar.meter.unit+'</beat-type></time>';
       if (index === 0) attrs += '<staves>'+s.staffCount+'</staves><clef number="1"><sign>G</sign><line>2</line></clef>'+
         (s.staffCount === 2 ? '<clef number="2"><sign>F</sign><line>4</line></clef>' : '');
       if (attrs) x += '<attributes>'+attrs+'</attributes>';
-      priorKey = bar.key; priorMeter = bar.meter;
+      priorKey = bar.keyChanges.at(-1) || bar.key; priorMeter = bar.meter;
       if (repeats.some(r => r.startMeasure === bar.number)) x += '<barline location="left"><repeat direction="forward"/></barline>';
       while (s.tempos[tempoIndex]?.at < bar.end) {
         const e = s.tempos[tempoIndex++];
@@ -290,13 +328,26 @@
       }
       for (const [i,lane] of bar.groups.entries()) {
         if (i) x += '<backup><duration>'+cap+'</duration></backup>';
-        let cursor = 0;
-        for (const g of lane.portions) {
-          if (g.start > cursor) x += segment(g.start-cursor,null,lane,bar.key);
-          x += segment(g.end-g.start,g.pitches,lane,bar.key,g.incoming,g.outgoing);
-          cursor = g.end;
+        const beams = compoundEighthBeams(lane,bar,s.divisions);
+        // Attributes apply in score order to all voices. Place each change just
+        // once at the first voice's actual timed cursor; split only as needed.
+        const changes = i === 0 ? bar.keyChanges : [];
+        let cursor = 0, ki = 0;
+        function writeUntil(end,g) {
+          let tieIn = g?.incoming || false;
+          while (cursor < end) {
+            while (changes[ki]?.at === bar.start+cursor) x += '<attributes>'+keyXml(changes[ki++])+'</attributes>';
+            const stop = Math.min(end,(changes[ki]?.at ?? Infinity)-bar.start);
+            x += segment(stop-cursor,g?.pitches,lane,g?.fifths,tieIn,
+              !!g && (stop < end || g.outgoing),beams.get(g));
+            cursor = stop; tieIn = !!g;
+          }
         }
-        if (cursor < cap) x += segment(cap-cursor,null,lane,bar.key);
+        for (const g of lane.portions) {
+          if (g.start > cursor) writeUntil(g.start);
+          writeUntil(g.end,g);
+        }
+        if (cursor < cap) writeUntil(cap);
       }
       if (repeats.some(r => r.endMeasure === bar.number)) x += '<barline location="right"><repeat direction="backward"/></barline>';
       return x+'</measure>';

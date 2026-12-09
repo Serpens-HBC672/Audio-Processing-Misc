@@ -103,3 +103,73 @@ test('written enharmonics honor explicit extreme signatures even across octave b
   assert.match(gb,/<step>C<\/step><alter>-1<\/alter><octave>4/);
   assert.match(cs,/<step>B<\/step><alter>1<\/alter><octave>3/);
 });
+
+function xmlTimeline(xml){
+  return [...xml.matchAll(/<measure\b([^>]*)>([\s\S]*?)<\/measure>/g)].map(m=>{
+    let cursor=0,lastOnset=0;
+    const keys=[],notes=[],backupAt=[];
+    for(const [,tag,inside] of m[2].matchAll(/<(attributes|note|backup)>([\s\S]*?)<\/\1>/g)){
+      if(tag==='attributes'){
+        const fifths=inside.match(/<fifths>(-?\d+)<\/fifths>/);
+        if(fifths) keys.push([cursor,Number(fifths[1])]);
+        continue;
+      }
+      const len=Number(inside.match(/<duration>(\d+)<\/duration>/)[1]);
+      if(tag==='backup'){backupAt.push(cursor); cursor-=len;continue;}
+      const chord=inside.includes('<chord/>');
+      if(!chord)lastOnset=cursor;
+      notes.push({at:lastOnset,len,chord,xml:inside,staff:Number(inside.match(/<staff>(\d+)<\/staff>/)[1]),
+        pitch:inside.match(/<pitch>(.*?)<\/pitch>/)?.[1],beam:inside.match(/<beam number="1">(\w+)<\/beam>/)?.[1]});
+      if(!chord)cursor+=len;
+    }
+    return {number:Number(m[1].match(/number="(\d+)"/)[1]),cursor,keys,notes,backupAt,body:m[2]};
+  });
+}
+test('mid-bar SMF key changes do not invent bars; attributes use a single timed cursor and tied spellings survive changes',()=>{
+  const data=smf([[0,0xff,0x59,2,1,0],[960,0xff,0x59,2,252,0],[0,0xff,0x2f,0]]);
+  const seq=[note(61,0,2.5),note(49,0,2.5),note(61,2.5,.5),note(49,2.5,.5)];
+  const xml=exportMusicXml(seq,{meta:readMidiMeta(data),grandStaff:true,repeats:[{startMeasure:1,endMeasure:2}]});
+  const bars=xmlTimeline(xml);
+  assert.deepEqual(bars.map(b=>[b.number,b.cursor,b.backupAt]),[[1,1920,[1920]],[2,1920,[1920]]]);
+  assert.deepEqual(bars.map(b=>b.keys),[[[0,1],[960,-4]],[]]);
+  assert.match(bars[1].body,/repeat direction="backward"/);
+  const first=bars[0].notes.filter(n=>n.staff===1);
+  assert.deepEqual(first.map(n=>[n.at,n.len]),[[0,960],[960,960]]);
+  assert.match(first[0].xml,/<tie type="start"\/>/);
+  assert.match(first[1].xml,/<tie type="stop"\/>/);
+  for(const staff of [1,2]){
+    const sounding=bars[1].notes.filter(n=>n.staff===staff&&n.pitch);
+    assert.match(sounding[0].pitch,/<step>C<\/step><alter>1<\/alter>/);
+    assert.match(sounding[0].xml,/<tie type="stop"\/>/);
+    assert.match(sounding[1].pitch,/<step>D<\/step><alter>-1<\/alter>/);
+  }
+});
+test('two mid-bar key changes while upper staff rests do not corrupt lower-staff note times',()=>{
+  const meta={keys:[{tick:600,fifths:1,mode:'major'},{tick:1320,fifths:-2,mode:'minor'}]};
+  const [bar]=xmlTimeline(exportMusicXml([note(53,.625,.375,{hand:'left'}),note(54,1.375,.25,{hand:'left'})],{meta,grandStaff:true}));
+  assert.deepEqual(bar.keys,[[600,1],[1320,-2]]);
+  assert.deepEqual(bar.notes.filter(n=>n.pitch).map(n=>[n.at,n.len,n.staff]),[[600,360,2],[1320,240,2]]);
+  assert.equal(bar.cursor,1920);
+});
+test('6/8, 9/8 and 12/8 eighth notes beam in threes; chords receive one stem beam',()=>{
+  for(const beats of [6,9,12]){
+    const meta={meters:[{tick:0,beats,unit:8}]};
+    const seq=Array.from({length:beats},(_,i)=>note(60+i,i*.25,.25));
+    seq.push(note(76,0,.25));
+    const [bar]=xmlTimeline(exportMusicXml(seq,{meta}));
+    assert.deepEqual(bar.notes.filter(n=>!n.chord).map(n=>n.beam),Array.from({length:beats/3},()=>['begin','continue','end']).flat());
+    assert.equal(bar.notes.find(n=>n.chord)?.beam,undefined);
+    assert.equal(bar.cursor,beats*240);
+  }
+});
+test('beam runs stop at rests, key changes and compound beat boundaries in a pickup',()=>{
+  const m={meters:[{tick:0,beats:6,unit:8}]};
+  const seq=[0,1,2,3].map(i=>note(60+i,i*.25,.25));
+  const [pickup]=xmlTimeline(exportMusicXml(seq,{meta:m,pickupTicks:960}));
+  assert.deepEqual(pickup.notes.map(n=>n.beam),[undefined,'begin','continue','end']);
+  const [bar]=xmlTimeline(exportMusicXml([0,2,3,4,5].map(i=>note(60+i,i*.25,.25)),
+    {meta:{...m,keys:[{tick:960,fifths:1,mode:'minor'}]}}));
+  assert.deepEqual(bar.notes.filter(n=>n.pitch).map(n=>n.beam),[undefined,undefined,undefined,'begin','end']);
+  const [simple]=xmlTimeline(exportMusicXml(seq));
+  assert.equal(simple.notes.some(n=>n.beam),false);
+});

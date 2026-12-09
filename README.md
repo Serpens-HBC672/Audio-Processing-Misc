@@ -4,7 +4,7 @@
 
 ## Windows x64：下载即用
 
-1. 登录 GitHub，打开[已验证的 Windows 构建](https://github.com/Serpens-HBC672/Audio-Processing-Misc/actions/runs/48095597612)。如果该次下载已过期，在 [Windows portable piano 工作流](https://github.com/Serpens-HBC672/Audio-Processing-Misc/actions/workflows/windows-portable.yml?query=branch%3Acollab%2Ftranscription-pipeline)里选择最近一次成功运行。
+1. 登录 GitHub，在 [Windows portable piano 工作流](https://github.com/Serpens-HBC672/Audio-Processing-Misc/actions/workflows/windows-portable.yml?query=branch%3Acollab%2Ftranscription-pipeline)中打开最近一次成功运行。
 2. 滑到 **Artifacts**，下载 **Audio-Processing-Misc-Windows-x64**，解压 ZIP。
 3. 双击 `Audio-Processing-Misc-Piano-Windows-x64-Portable.exe`。不需安装 Node.js、Python 或浏览器。EXE 未签名，运行前可按[打包说明](docs/windows-release.md)核对随包附带的 `SHA256SUMS.txt`。
 
@@ -13,8 +13,8 @@
 ## 从音频到琴谱
 
 1. **导入**：选择 MP3/WAV，点击「分析音符」；已有 `.mid` / `.midi` 时，直接导入并点击「加载 MIDI」。
-2. **试听和修正**：点击「播放结果」，在音符时间轴上检查节奏、漏音和误报，可逐音指定左手、右手或保留未分配。需要更容易弹的版本时，可勾选「两手简化（仅 Basic Pitch）」，原始识别结果仍可保留。钢琴落音按音高配色，触键时有发光、粒子和薄雾，动效可关闭。
-3. **出谱**：在「琴谱视图」检查双谱表、节奏和小节，修改后点「重新渲染琴谱」。已有 MIDI 的调号、拍号、速度变化会保留；弱起和反复可按需填写，不会自动推断。
+2. **试听和修正**：点击「播放结果」，在音符时间轴上检查节奏、漏音和误报；可用「新增音符」「删除所选音符」校对，也可逐音指定左手、右手或保留未分配。需要更容易弹的版本时，可勾选「两手简化（仅 Basic Pitch）」，原始识别结果仍可保留。钢琴落音按音高配色，触键时有发光、粒子和薄雾，动效可关闭。
+3. **出谱**：在「琴谱视图」检查双谱表、节奏和小节，修改后点「重新渲染琴谱」。已有 MIDI 的调号、拍号、速度变化会保留；弱起和反复可按需填写，不会自动推断。如果有小节中途转调，MusicXML 保存准确位置；图像预览和 PNG/PDF 可能把调号画在小节开头，界面会提示。
 4. **导出**：用 MIDI / MusicXML 继续编辑，用 PNG 或多页 PDF 分享、打印。
 
 ## 适用范围
@@ -38,3 +38,4 @@ node --test tests/*.test.cjs
 - [落音特效、性能策略和开源来源](docs/piano-impact.md)
 - [Windows 构建、验证和第三方许可说明](docs/windows-release.md)
 - [真人录音混音对照与评分工具](docs/real-audio-benchmark.md)
+- [可选的音符时值修正实验](docs/piano-duration-eval.md)
