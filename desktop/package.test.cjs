@@ -17,3 +17,10 @@ test('desktop stage is offline, retains worker/audio dependencies, and defaults 
     assert(fs.statSync(path.join(staging, 'vendor', asset)).size > 1000);
   }
 });
+
+test('portable smoke includes a local synthetic MP4 fixture', () => {
+  const manifest = require('./package.json');
+  const fixture = 'fixtures/smoke-tone.mp4';
+  assert(manifest.build.files.includes(fixture));
+  assert.equal(fs.readFileSync(path.join(__dirname, fixture)).toString('ascii', 4, 8), 'ftyp');
+});

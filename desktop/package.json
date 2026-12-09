@@ -28,7 +28,7 @@
     "asar": true,
     "asarUnpack": ["stage/vendor/lame.min.js"],
     "directories": { "output": "dist" },
-    "files": ["main.cjs", "smoke.cjs", "stage/**"],
+    "files": ["main.cjs", "smoke.cjs", "fixtures/smoke-tone.mp4", "stage/**"],
     "win": {"target": "portable", "signAndEditExecutable": false},
     "portable": {"requestExecutionLevel": "user"}
   }

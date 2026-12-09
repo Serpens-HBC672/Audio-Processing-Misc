@@ -194,7 +194,7 @@ input[type=range],.accent-indigo-500{accent-color:var(--accent)}
     <div class="flex flex-col gap-2">
       <h1 class="text-2xl md:text-3xl font-semibold tracking-tight">钢琴转写与校谱</h1>
       <p class="text-slate-300 text-sm md:text-base">
-        从 MP3 / WAV 转写录音中的音符，或导入 MIDI 校对与制谱。
+        从录音或视频的音轨转写音符，或导入 MIDI 校对与制谱。
       </p>
     </div>
   </header>
@@ -426,7 +426,7 @@ input[type=range],.accent-indigo-500{accent-color:var(--accent)}
         <section class="glass rounded-2xl p-4">
           <div class="flex flex-col md:flex-row md:items-end md:justify-between gap-3">
             <div>
-              <h2 class="text-lg font-semibold">上传 MP3/WAV → Worker 分析 → 钢琴音符</h2>
+              <h2 class="text-lg font-semibold">导入录音或视频音轨 → Worker 分析 → 钢琴音符</h2>
               <div class="mt-1 text-xs text-slate-300">修复：FFT/YIN 计算移至 Web Worker，避免主线程卡顿；并提供更准确的 YIN 低音检测。</div>
             </div>
             <div class="text-xs text-slate-400">首次输入延迟目标：&lt; 100ms</div>
@@ -434,8 +434,8 @@ input[type=range],.accent-indigo-500{accent-color:var(--accent)}
 
           <div class="mt-4 grid grid-cols-1 md:grid-cols-2 gap-3">
             <div class="rounded-xl border border-white/10 bg-slate-950/30 p-3">
-              <div class="text-sm font-medium">1) 选择 MP3 文件</div>
-              <input id="fileInput" type="file" accept=".mp3,.wav,audio/mpeg,audio/mp3,audio/wav,audio/x-wav" class="mt-2 block w-full text-sm file:mr-3 file:rounded-lg file:border-0 file:bg-indigo-600 file:px-3 file:py-2 file:text-sm file:font-medium file:text-white hover:file:bg-indigo-500" />
+              <div class="text-sm font-medium">1) 选择音频或视频</div>
+              <input id="fileInput" type="file" accept=".mp3,.wav,.flac,.ogg,.oga,.opus,.mp4,.m4a,.webm,audio/mpeg,audio/mp3,audio/wav,audio/x-wav,audio/flac,audio/ogg,audio/mp4,video/mp4,audio/webm,video/webm" class="mt-2 block w-full text-sm file:mr-3 file:rounded-lg file:border-0 file:bg-indigo-600 file:px-3 file:py-2 file:text-sm file:font-medium file:text-white hover:file:bg-indigo-500" />
               <div id="fileMeta" class="mt-2 text-xs text-slate-400">未选择文件</div>
               <div class="mt-3 flex gap-2">
                 <button id="btnDecode" disabled class="px-3 py-2 rounded-xl bg-indigo-600/60 text-sm font-medium disabled:opacity-50 disabled:cursor-not-allowed hover:bg-indigo-500">解码音频</button>
@@ -685,6 +685,26 @@ input[type=range],.accent-indigo-500{accent-color:var(--accent)}
     })();
   </script>
   <script>
+    // Shared by drag-and-drop and both native pickers; read only the first 16 bytes.
+    window.pianoFileKind = async function(file) {
+      if (!file) return 'unknown';
+      const ext=(String(file.name||'').toLowerCase().match(/\.([a-z0-9]+)$/)||[])[1];
+      const byExt={mp3:'mp3',wav:'wav',flac:'flac',ogg:'ogg',oga:'ogg',opus:'ogg',mp4:'mp4',m4a:'mp4',webm:'webm',mid:'midi',midi:'midi'};
+      const mime=String(file.type||'').toLowerCase().split(';')[0].trim();
+      const byMime={'audio/midi':'midi','audio/x-midi':'midi','audio/mpeg':'mp3','audio/mp3':'mp3','audio/wav':'wav','audio/x-wav':'wav','audio/wave':'wav','audio/flac':'flac','audio/x-flac':'flac','audio/ogg':'ogg','audio/opus':'ogg','video/mp4':'mp4','audio/mp4':'mp4','audio/x-m4a':'mp4','video/webm':'webm','audio/webm':'webm'};
+      try {
+        const u=new Uint8Array(await file.slice(0,16).arrayBuffer());
+        const txt=(start,n)=>String.fromCharCode(...u.subarray(start,start+n));
+        if(txt(0,4)==='MThd')return 'midi';
+        if(['RIFF','RF64'].includes(txt(0,4))&&txt(8,4)==='WAVE')return 'wav';
+        if(txt(0,4)==='fLaC')return 'flac';
+        if(txt(0,4)==='OggS')return 'ogg';
+        if(txt(4,4)==='ftyp')return 'mp4';
+        if(u[0]===0x1a&&u[1]===0x45&&u[2]===0xdf&&u[3]===0xa3 && (ext==='webm'||byMime[mime]==='webm'))return 'webm';
+        if(txt(0,3)==='ID3'||(u[0]===0xff&&(u[1]&0xe0)===0xe0&&(u[1]&6)!==0))return 'mp3';
+      } catch { /* native decode will report damaged or unreadable media */ }
+      return byExt[ext] || byMime[mime] || 'unknown';
+    };
     // ===== UI v3 布局层：只做 DOM 移动与外观，原有 id 与事件绑定保持不变；每步独立 try，失败不影响页面 =====
     (function () {
       var $ = function (i) { return document.getElementById(i); };
@@ -705,9 +725,9 @@ input[type=range],.accent-indigo-500{accent-color:var(--accent)}
       step(function () {
         var fileCard = $('fileInput').closest('.rounded-xl'), midiCard = $('btnLoadMidi').parentElement.closest('.rounded-xl'), step1 = el('div', 'step'); // 先查找再移动：游离节点 getElementById 查不到
         step1.innerHTML = '<h2 class="step-h"><span class="stepno">1</span>导入</h2>' +
-          '<div id="dropzone" class="dropzone"><div class="dz-title">拖入 MP3、WAV 或 MIDI 文件</div>' +
-          '<div class="dz-sub">MP3 / WAV 先解码再转写；MIDI 直接载入。混音可能把人声和其他乐器认成音符，暂不支持整首歌自动改编。</div>' +
-          '<div class="dz-actions"><label for="fileInput" class="btn-solid">选择 MP3 / WAV</label><label for="midiInput" class="btn-line">选择 MIDI</label></div>' +
+          '<div id="dropzone" class="dropzone"><div class="dz-title">拖入歌曲、带音轨的视频或 MIDI</div>' +
+          '<div class="dz-sub">MP3、WAV、FLAC、Ogg，或带可解码音轨的 MP4/M4A、WebM。文件在本机读取，上限 200 MiB；MIDI 直接载入。混音识别后需要校对，暂不支持整首歌自动改编。</div>' +
+          '<div class="dz-actions"><label for="fileInput" class="btn-solid">选择音频或视频</label><label for="midiInput" class="btn-line">选择 MIDI</label></div>' +
           '<div id="dzMsg" class="dz-sub" role="status" style="margin:10px 0 0"></div></div>' +
           '<details id="fileAdvanced" class="adv"><summary>解码、试听与 MIDI 轨道</summary></details>';
         var dz = step1.querySelector('#dropzone'), box = el('span', 'sr-only-in');
@@ -719,26 +739,27 @@ input[type=range],.accent-indigo-500{accent-color:var(--accent)}
         [].forEach.call(fileCard.querySelectorAll('.text-sm.font-medium'), function (d) { d.textContent = d.textContent.replace(/^1b?\)\s*/, ''); });
 
         function msg(t) { $('dzMsg').textContent = t || ''; }
-        function auto(btn) { var n = 0, t = setInterval(function () { if (!btn.disabled) { clearInterval(t); btn.click(); } else if (++n > 40) clearInterval(t); }, 100); }
-        function ready(inp, go) { // 原生选择：app 就绪后自动执行下一步；未就绪则重放 change
+        var pickSerial = 0, autoTimer = 0;
+        function ready(inp, go) {
           inp.addEventListener('change', function () {
-            if (!inp.files || !inp.files[0]) return;
-            if (!window.__appReady) window.__flushPicks = function () { inp.dispatchEvent(new Event('change', { bubbles: true })); auto(go); };
-            else auto(go);
+            clearInterval(autoTimer); var serial=++pickSerial, tries=0;
+            const file=inp.files && inp.files[0]; if (!file) return;
+            msg('');
+            if (!window.__appReady) {
+              window.__flushPicks=function(){if(serial===pickSerial)inp.dispatchEvent(new Event('change',{bubbles:true}));};
+              return;
+            }
+            autoTimer=setInterval(function(){
+              if(serial!==pickSerial||inp.files[0]!==file||++tries>40){clearInterval(autoTimer);return;}
+              if(!go.disabled){clearInterval(autoTimer);go.click();}
+            },100);
           });
         }
         ready($('fileInput'), $('btnDecode')); ready($('midiInput'), $('btnLoadMidi'));
-        function kindOf(file) {
-          return file.slice(0, 12).arrayBuffer().then(function (b) {
-            var u = new Uint8Array(b);
-            if (u[0] === 0x4D && u[1] === 0x54 && u[2] === 0x68 && u[3] === 0x64) return 'midi';
-            if ((u[0] === 0x49 && u[1] === 0x44 && u[2] === 0x33) || (u[0] === 0xFF && (u[1] & 0xE0) === 0xE0)) return 'mp3';
-            var n = file.name.toLowerCase(); return /\.midi?$/.test(n) ? 'midi' : /\.wav$/.test(n) ? 'wav' : /\.mp3$/.test(n) ? 'mp3' : '';
-          });
-        }
         function deliver(file) {
-          kindOf(file).then(function (kind) {
-            if (!kind) { msg('不支持的文件：请选择 MP3、WAV 或 MIDI（.mid / .midi）'); return; }
+          const serial=++pickSerial;clearInterval(autoTimer);
+          window.pianoFileKind(file).then(function (kind) {
+            if(serial!==pickSerial) return;
             var inp = $(kind === 'midi' ? 'midiInput' : 'fileInput');
             try { var dt = new DataTransfer(); dt.items.add(file); inp.files = dt.files; }
             catch (e) { msg('此浏览器不支持拖放，请点“选择音频 / 选择 MIDI”'); return; }
@@ -818,7 +839,7 @@ input[type=range],.accent-indigo-500{accent-color:var(--accent)}
 
       // 6) 交互打磨：全页拖放遮罩 / 快捷键 / 分析忙碌态 / 空状态 / 钢琴滚动条
       step(function () {
-        var ov = el('div', '', '<div>松开以导入<small>MP3、WAV 或 MIDI（.mid / .midi）</small></div>'); ov.id = 'dropOverlay'; document.body.appendChild(ov);
+        var ov = el('div', '', '<div>松开以导入<small>音乐、带音轨的视频或 MIDI</small></div>'); ov.id = 'dropOverlay'; document.body.appendChild(ov);
         var depth = 0, hasFiles = function (e) { return e.dataTransfer && [].indexOf.call(e.dataTransfer.types || [], 'Files') >= 0; }, off = function () { depth = 0; ov.classList.remove('on'); };
         document.addEventListener('dragenter', function (e) { if (hasFiles(e)) { depth++; ov.classList.add('on'); } });
         document.addEventListener('dragleave', function (e) { if (hasFiles(e) && --depth <= 0) off(); });
@@ -1103,7 +1124,7 @@ input[type=range],.accent-indigo-500{accent-color:var(--accent)}
 
     function deriveTitleFromFilename(name) {
       if (!name) return 'Untitled';
-      return String(name).replace(/\.(mid|midi|mp3|wav)$/i, '').trim() || 'Untitled';
+      return String(name).replace(/\.(mid|midi|mp3|wav|flac|ogg|oga|opus|mp4|m4a|webm)$/i, '').trim() || 'Untitled';
     }
 
     function escapeXml(s) {
@@ -1514,47 +1535,42 @@ input[type=range],.accent-indigo-500{accent-color:var(--accent)}
     const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
     // ---------- File type guard (prevent MP3/MIDI misupload) ----------
-    async function readFileHeadBytes(file, n = 16) {
-      const ab = await file.slice(0, n).arrayBuffer();
-      return new Uint8Array(ab);
-    }
+    const detectFileKind = window.pianoFileKind;
+    const isMediaKind = k => ['mp3','wav','mp4','webm','ogg','flac'].includes(k);
 
-    function bytesToAscii(bytes, start = 0, len = 4) {
-      let s = '';
-      for (let i = 0; i < len; i++) s += String.fromCharCode(bytes[start + i] || 0);
-      return s;
-    }
-
-    async function detectFileKind(file) {
-      if (!file) return 'unknown';
-      const name = String(file.name || '');
-      const extMidi = /\.(mid|midi)$/i.test(name);
-      const extMp3 = /\.mp3$/i.test(name);
-
-      try {
-        const head = await readFileHeadBytes(file, 16);
-        const sig4 = bytesToAscii(head, 0, 4);
-        if (sig4 === 'MThd') return 'midi';
-        if ((sig4 === 'RIFF' || sig4 === 'RF64') && bytesToAscii(head, 8, 4) === 'WAVE') return 'wav';
-        const sig3 = bytesToAscii(head, 0, 3);
-        if (sig3 === 'ID3') return 'mp3';
-        // MPEG frame sync (11111111 111xxxxx)
-        if (head[0] === 0xFF && (head[1] & 0xE0) === 0xE0) return 'mp3';
-      } catch (e) {
-        // ignore sniff failure
+    // Inspect ISO-BMFF box headers without reading the (possibly large) video payload.
+    // null means inconclusive (fragments, malformed index, unusual structure); always let the native decoder try.
+    async function mp4HasAudio(file) {
+      let budget=160, complete=true;
+      async function scan(start,end,path) {
+        let found=false;
+        for(let p=start;p<end;) {
+          if (end-p<8 || --budget<0) {complete=false;break;}
+          const u=new Uint8Array(await file.slice(p,Math.min(end,p+24)).arrayBuffer());
+          const v=new DataView(u.buffer,u.byteOffset,u.byteLength);
+          let size=v.getUint32(0), head=8;
+          const type=String.fromCharCode(...u.subarray(4,8));
+          if (size===1) {if(u.length<16){complete=false;break;}size=v.getUint32(8)*4294967296+v.getUint32(12);head=16;}
+          if (!size) size=end-p;
+          if (!Number.isSafeInteger(size)||size<head||size>end-p){complete=false;break;}
+          if(type===path[0]) {
+            if(path.length>1) {
+              const child=await scan(p+head,p+size,path.slice(1));
+              if(child===true)return true;
+              if(child===false)found=true;
+            } else {
+              if(size<head+12){complete=false;break;}
+              const field=await file.slice(p+head+8,p+head+12).text();
+              if(field==='soun')return true;
+              found=true;
+            }
+          }
+          p+=size;
+        }
+        return found ? false : null;
       }
-
-      if (extMidi) return 'midi';
-      if (extMp3) return 'mp3';
-      if (/\.wav$/i.test(name)) return 'wav';
-
-      // best-effort fallback by mime
-      const t = String(file.type || '').toLowerCase();
-      if (t.includes('midi')) return 'midi';
-      if (t.includes('wav')) return 'wav';
-      if (t.includes('mpeg') || t.includes('mp3')) return 'mp3';
-
-      return 'unknown';
+      try {const result=await scan(0,file.size,['moov','trak','mdia','hdlr']);return complete?result:null;}
+      catch {return null;}
     }
 
     function rejectFileSelection(inputEl, metaEl, reasonText) {
@@ -1608,7 +1624,7 @@ input[type=range],.accent-indigo-500{accent-color:var(--accent)}
         if (this._disposed) return null;
         if (this.ctx) return this.ctx;
         const Ctx = window.AudioContext || window.webkitAudioContext;
-        if (!Ctx) throw new Error('当前环境不支持 Web Audio（AudioContext），无法解码 MP3 或播放声音。仍可导入 MIDI、查看琴谱并导出。');
+        if (!Ctx) throw new Error('当前环境不支持 Web Audio（AudioContext），无法解码音轨或播放声音。仍可导入 MIDI、查看琴谱并导出。');
         this.ctx = new Ctx({ latencyHint: 'interactive' });
         this.master = this.ctx.createGain();
         this.master.gain.value = 0.95;
@@ -4590,11 +4606,11 @@ if (typeof module !== 'undefined') module.exports = { yin: yin, hps: hps, fft: f
 
     // ---------- Decode ----------
     let audioLoadId = 0;
-    async function decodeSelectedFile(file) {
+    async function decodeSelectedFile(file, kind) {
       activeScoreMeta = null;
       for(const id of ['scorePickup','scoreRepeatFrom','scoreRepeatTo']) $(id).value='';
       scoreTitle = deriveTitleFromFilename(file.name);
-      const myLoad = ++audioLoadId;
+      const myLoad = audioLoadId;
       const checkLoad = () => { if (myLoad !== audioLoadId) throw new Error('已切换到另一音频'); };
       setStatus('读取文件中…', 2);
       resetDownloads();
@@ -4607,16 +4623,11 @@ if (typeof module !== 'undefined') module.exports = { yin: yin, hps: hps, fft: f
       resetOriginalMedia();
 
       const MAX_FILE_SIZE = 200 * 1024 * 1024;
-      if (!file.size || file.size > MAX_FILE_SIZE) throw new Error('请选择大于 0 字节且不超过 200 MB 的文件。');
+      if (!file.size || file.size > MAX_FILE_SIZE) throw new Error('请选择大于 0 字节且不超过 200 MiB 的文件；较大视频可先单独导出音轨。');
+      if (kind==='mp4' && (await mp4HasAudio(file))===false) throw new Error('该 MP4/M4A 只有视频或其他轨道，没有音轨可转写。请选带声音的文件。');
+      checkLoad();
       const audioBytes = await file.arrayBuffer();
       checkLoad();
-      originalObjectUrl = URL.createObjectURL(file);
-      const a = $('audioOriginal');
-      a.src = originalObjectUrl;
-      try { a.load(); } catch (e) {
-        console.warn('[音频元素加载警告]', e);
-      }
-
       setStatus('解码音频 → PCM…', 10);
       
       // Use AudioContext for decoding (iOS more reliable after gesture, but can try regardless)
@@ -4633,7 +4644,9 @@ if (typeof module !== 'undefined') module.exports = { yin: yin, hps: hps, fft: f
         new Promise((resolve, reject) => {
           const ab = audioBytes;
           if (!ab.byteLength) return reject(new Error('文件为空（0 字节），请重新选择。'));
-          const fail = () => reject(new Error('无法解码此音频文件：它可能已损坏，或不是浏览器支持的 MP3/音频格式。'));
+          const fail = () => reject(new Error(kind==='mp4'||kind==='webm'
+            ? '此设备无法读取该媒体的音轨：可能不支持其编码、文件损坏或没有音轨。可先导出 WAV 或 MP3 再导入。'
+            : '无法解码此音频：文件可能损坏，或此设备不支持其编码。可转换成 WAV 或 MP3 再导入。'));
           // 新版浏览器的 decodeAudioData 既返回 Promise 又调用回调；不接住返回的 Promise 会变成“未处理的 Promise 拒绝”
           const pr = ctx.decodeAudioData(ab, resolve, fail);
           if (pr && typeof pr.catch === 'function') pr.catch(() => { });
@@ -4651,6 +4664,14 @@ if (typeof module !== 'undefined') module.exports = { yin: yin, hps: hps, fft: f
       }
       if (decodedBuffer.duration > 600) {
         console.warn(`音频时长较长（${decodedBuffer.duration.toFixed(1)}秒），分析可能需要较长时间`);
+      }
+
+      originalObjectUrl = URL.createObjectURL(file);
+      const a = $('audioOriginal');
+      a.preload = 'metadata';
+      a.src = originalObjectUrl;
+      try { a.load(); } catch (e) {
+        console.warn('[音频元素加载警告]', e);
       }
 
       initWaveSurfer();
@@ -4926,6 +4947,12 @@ if (typeof module !== 'undefined') module.exports = { yin: yin, hps: hps, fft: f
       const selection = ++audioLoadId;
       ++analyzeSeq;
       resetWorker();
+      // Invalidate the previous audio synchronously, even when this selection is later rejected.
+      decodedBuffer=null;
+      $('btnDecode').disabled=true;
+      $('btnAnalyze').disabled=true;
+      $('btnPlayOriginal').disabled=true;
+      try { $('audioOriginal').pause(); } catch {}
       // Guard: prevent MIDI misupload into audio slot
       const kind = await detectFileKind(file);
       if (selection !== audioLoadId) return;
@@ -4934,8 +4961,8 @@ if (typeof module !== 'undefined') module.exports = { yin: yin, hps: hps, fft: f
         $('btnDecode').disabled = true;
         return;
       }
-      if (kind !== 'mp3' && kind !== 'wav') {
-        rejectFileSelection($('fileInput'), $('fileMeta'), `文件不是 MP3 或 WAV：${file.name}。请上传 .mp3 或 .wav（或使用 MIDI 上传）。`);
+      if (!isMediaKind(kind)) {
+        rejectFileSelection($('fileInput'), $('fileMeta'), `不支持该文件类型：${file.name}。请选择 MP3、WAV、FLAC、Ogg、MP4/M4A 或 WebM。`);
         $('btnDecode').disabled = true;
         return;
       }
@@ -4958,10 +4985,15 @@ if (typeof module !== 'undefined') module.exports = { yin: yin, hps: hps, fft: f
       const file = e.target.files?.[0];
       if (!file) return;
 
-      // Guard: prevent MP3 misupload into MIDI slot
+      const selection=++audioLoadId;
+      ++analyzeSeq;resetWorker();
+      decodedBuffer=null;$('btnAnalyze').disabled=true;$('btnDecode').disabled=true;
+      $('btnPlayOriginal').disabled=true;$('btnLoadMidi').disabled=true;
+      // Guard: accept MIDI only in its picker.
       const kind = await detectFileKind(file);
-      if (kind === 'mp3' || kind === 'wav') {
-        rejectFileSelection($('midiInput'), $('midiMeta'), `检测到 MP3 文件：${file.name}。请使用上方 “选择 MP3 文件” 区域解码/分析。`);
+      if(selection!==audioLoadId)return;
+      if (isMediaKind(kind)) {
+        rejectFileSelection($('midiInput'), $('midiMeta'), `这是音频或视频：${file.name}。请使用「选择音频或视频」，不是「选择 MIDI」。`);
         $('btnLoadMidi').disabled = true;
         return;
       }
@@ -5132,18 +5164,19 @@ if (typeof module !== 'undefined') module.exports = { yin: yin, hps: hps, fft: f
       const file = $('fileInput').files?.[0];
       if (!file) return;
 
-      const kind = await detectFileKind(file);
-      if (kind !== 'mp3' && kind !== 'wav') {
-        setStatus(`无法解码：文件不是 MP3 或 WAV（检测为 ${kind}）。请重新选择 .mp3 或 .wav。`, 0);
-        return;
-      }
-
+      const selection=audioLoadId;
+      const current=()=>selection===audioLoadId && $('fileInput').files?.[0]===file;
+      $('btnDecode').disabled=true;
       try {
-        $('btnDecode').disabled = true;
-        await decodeSelectedFile(file);
-        $('btnAnalyze').disabled = false;
+        const kind=await detectFileKind(file);
+        if(!current())return;
+        if (!isMediaKind(kind)) {setStatus('无法解码该文件类型，请改选本机可解码的音频或视频。',0);return;}
+        await decodeSelectedFile(file, kind);
+        if(current()) $('btnAnalyze').disabled=false;
+      } catch(error) {
+        if(current()) throw error;
       } finally {
-        $('btnDecode').disabled = false;
+        if(current()) $('btnDecode').disabled=false;
       }
     }, '解码'));
 
@@ -5342,7 +5375,7 @@ if (typeof module !== 'undefined') module.exports = { yin: yin, hps: hps, fft: f
     const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
     // iOS playback unlock is requested on Play, never before editing or analysis.
 
-    setStatus('就绪：拖入 MP3、WAV 或 MIDI 文件开始。', 0);
+    setStatus('就绪：拖入歌曲、带音轨的视频或 MIDI开始。', 0);
     window.__appReady = true; if (window.__flushPicks) window.__flushPicks();
   </script>
 </body>

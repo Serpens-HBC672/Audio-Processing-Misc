@@ -10,7 +10,8 @@ const args=process.argv.slice(2);
 if(args.length!==3)throw Error('Usage: node tools/arrange-piano.mjs melody.json|melody.mid chord-chart.json output-prefix');
 const [input,chartPath,out]=args;
 const chart=JSON.parse(fs.readFileSync(chartPath,'utf8'));
-if(chart.reviewed===false)throw Error('Review the suggested bars and set reviewed to true before arranging');
+if(!chart||typeof chart!=='object')throw Error('Invalid chord chart');
+if((Object.hasOwn(chart,'reviewed')||chart.kind==='piano-harmony-draft-v1')&&chart.reviewed!==true)throw Error('Review the suggested bars and set reviewed to true before arranging');
 const html=fs.readFileSync(new URL('../index_optimized_v6.html',import.meta.url),'utf8').replace(/\r\n/g,'\n');
 const source=html.match(/(class MiniMidi \{[\s\S]*?)\n    const Midi = MiniMidi;/)?.[1];
 if(!source)throw Error('Bundled MIDI codec not found');
@@ -26,7 +27,16 @@ if(/\.midi?$/i.test(input)){
   if(tracks.length!==1)throw Error('Provide one melody track, not a full mix or accompaniment MIDI');
   notes=tracks[0].notes.map(n=>({midi:n.midi,start:n.time,dur:n.duration,vel:n.velocity}));
 }else{
-  const raw=JSON.parse(fs.readFileSync(input,'utf8'));notes=Array.isArray(raw)?raw:raw.notes;
+  const raw=JSON.parse(fs.readFileSync(input,'utf8'));
+  if(raw&&!Array.isArray(raw)){
+    if((Object.hasOwn(raw,'reviewed')||raw.kind==='piano-melody-draft-v1')&&raw.reviewed!==true)
+      throw Error('Review the suggested melody and set reviewed to true before arranging');
+    if(raw.kind==='piano-melody-draft-v1'&&chart.kind==='piano-harmony-draft-v1'&&
+       (!raw.draftId||raw.draftId!==chart.draftId||raw.audioOffsetSeconds!==chart.audioOffsetSeconds
+          ||raw.bpm!==chart.bpm||raw.beatsPerBar!==chart.beatsPerBar||raw.barCount!==chart.bars?.length||raw.barCount!==chart.barCount))
+      throw Error('Melody and chord drafts do not describe the same recording excerpt and grid');
+  }
+  notes=Array.isArray(raw)?raw:raw?.notes;
 }
 const result=arrangePiano(notes,chart),midi=new MiniMidi();
 const meta={ppq:960,tempos:[{tick:0,bpm:result.bpm}],meters:[{tick:0,beats:result.beatsPerBar,unit:4}],keys:[]};

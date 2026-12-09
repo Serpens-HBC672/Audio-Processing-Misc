@@ -6,20 +6,20 @@ import vm from 'node:vm';
 import {execFileSync} from 'node:child_process';
 import {performance} from 'node:perf_hooks';
 import {parseArgs} from 'node:util';
+import {checkMediaPath,extractAudio} from './local-media.mjs';
 const { values:v, positionals } = parseArgs({allowPositionals:true, options:{
   mode:{type:'string',default:'direct'}, python:{type:'string',default:'python3'},
   device:{type:'string',default:'cpu'}, 'min-ms':{type:'string',default:'128'}, onset:{type:'string',default:'0.50'}, frame:{type:'string',default:'0.30'},
   'max-seconds':{type:'string',default:'180'}, playable:{type:'boolean'}, compare:{type:'boolean'}
 }});
 if(positionals.length!==2 || !['direct','demucs-piano','demucs-vocals'].includes(v.mode) || !['cpu','cuda'].includes(v.device)){
-  throw new Error('Usage: node tools/transcribe.mjs input.mp3 output-prefix [--mode direct|demucs-piano|demucs-vocals] [--compare] [--playable] [--python PATH] [--device cpu|cuda] [--min-ms N] [--onset 0..1] [--frame 0..1]');
+  throw new Error('Usage: node tools/transcribe.mjs media-file output-prefix [--mode direct|demucs-piano|demucs-vocals] [--compare] [--playable] [--python PATH] [--device cpu|cuda] [--min-ms N] [--onset 0..1] [--frame 0..1]');
 }
 const minMs=Number(v['min-ms']), limit=Number(v['max-seconds']);
 if(!Number.isFinite(minMs)||minMs<0||minMs>1000||!Number.isFinite(limit)||limit<1||limit>600) throw new Error('Invalid duration limits');
 const [onset,frame]=[v.onset,v.frame].map(Number);
 if([v.onset,v.frame].some(s=>!s.trim())||![onset,frame].every(n=>Number.isFinite(n)&&n>=0&&n<=1)) throw new Error('Thresholds must be between 0 and 1');
-const [input,destination]=positionals.map(x=>path.resolve(x));
-if(!/\.(mp3|wav)$/i.test(input))throw new Error('Expected MP3 or WAV');
+const input=checkMediaPath(positionals[0]), destination=path.resolve(positionals[1]);
 const temp=fs.mkdtempSync(path.join(os.tmpdir(),'piano-eval-'));
 const run=(cmd,args,over={})=>execFileSync(cmd,args,{maxBuffer:256*1024*1024,timeout:180000,...over});
 const start=performance.now();
@@ -38,7 +38,7 @@ try{
  if(v.mode!=='direct'){
    const stem=v.mode==='demucs-vocals'?'vocals':'piano';
    const wav=path.join(temp,'input.wav'), started=performance.now();
-   run('ffmpeg',['-nostdin','-v','error','-i',input,'-t',String(limit),'-ac','2','-ar','44100',wav]);
+   extractAudio(input,{seconds:limit,sampleRate:44100,output:wav});
    run(v.python,['-m','demucs','-n','htdemucs_6s','-d',v.device,'--shifts','0','--segment','4',
      ...(stem==='vocals'?['--two-stems','vocals']:[]),'--float32','-o',temp,wav],{timeout:900000,stdio:'inherit',env:{...process.env,OMP_NUM_THREADS:process.env.OMP_NUM_THREADS||'3',MKL_NUM_THREADS:process.env.MKL_NUM_THREADS||'3'}});
    const separated=path.join(temp,'htdemucs_6s','input',stem+'.wav');
@@ -47,8 +47,7 @@ try{
  }
  for(const c of candidates){
   const started=performance.now();
-  const pcm=run('ffmpeg',['-nostdin','-v','error','-i',c.input,'-t',String(limit),'-ac','2','-ar','22050','-f','f32le','-']);
-  if(!pcm.length)throw new Error('Empty audio');
+  const pcm=extractAudio(c.input,{seconds:limit});
   const left=new Float32Array(pcm.length/8), right=new Float32Array(left.length);
   for(let i=0;i<left.length;i++){left[i]=pcm.readFloatLE(i*8);right[i]=pcm.readFloatLE(i*8+4);}
   const prep=ctx.TASKS.prep({chs:[left,right],sr:22050,opts:{targetSr:22050,algo:'bp'}}).res;

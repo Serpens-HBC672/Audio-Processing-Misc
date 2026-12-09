@@ -21,6 +21,7 @@ async function run(win, resultPath) {
   const wc = win.webContents;
   const prefs = wc.getLastWebPreferences();
   assert(prefs.sandbox && prefs.contextIsolation && !prefs.nodeIntegration);
+  const mp4 = (await fs.readFile(path.join(__dirname, 'fixtures', 'smoke-tone.mp4'))).toString('base64');
   const result = await wc.executeJavaScript(`(async () => {
     const get = id => document.getElementById(id);
     const wait = async (condition, label) => {
@@ -31,27 +32,33 @@ async function run(win, resultPath) {
     if (!window.opensheetmusicdisplay || !window.jspdf || !window.JSZip || !window.lamejs || !window.saveAs)
       throw Error('one or more bundled browser dependencies failed');
     if (typeof window.require !== 'undefined') throw Error('renderer unexpectedly exposes Node');
-    const data = new DataTransfer();
-    data.items.add(new File([Uint8Array.from(atob('${wav()}'), c => c.charCodeAt(0))], 'smoke-440.wav', { type: 'audio/wav' }));
-    get('fileInput').files = data.files;
-    get('fileInput').dispatchEvent(new Event('change', { bubbles: true }));
-    await wait(() => !get('btnDecode').disabled, 'WAV selected');
-    if (get('btnAnalyze').disabled) get('btnDecode').click();
-    await wait(() => !get('btnAnalyze').disabled, 'WAV decode');
-    get('selPitchAlgo').value = 'yin';
-    get('selPitchAlgo').dispatchEvent(new Event('change', { bubbles: true }));
-    get('btnAnalyze').click();
-    let stats;
-    await wait(() => {
-      try { stats = JSON.parse(get('stats').textContent); }
-      catch { return false; }
-      return stats.algo === 'yin' && Number.isInteger(stats.notes) && stats.notes > 0;
-    }, 'YIN result for 440 Hz WAV');
+    const transcribe = async (file, type, encoded) => {
+      const data = new DataTransfer();
+      data.items.add(new File([Uint8Array.from(atob(encoded), c => c.charCodeAt(0))], file, { type }));
+      get('fileInput').files = data.files;
+      get('fileInput').dispatchEvent(new Event('change', { bubbles: true }));
+      await wait(() => get('fileMeta').textContent.includes(file), file + ' selected');
+      await wait(() => !get('btnAnalyze').disabled, file + ' decode');
+      get('selPitchAlgo').value = 'yin';
+      get('selPitchAlgo').dispatchEvent(new Event('change', { bubbles: true }));
+      get('btnAnalyze').click();
+      let stats;
+      await wait(() => {
+        try { stats = JSON.parse(get('stats').textContent); }
+        catch { return false; }
+        return stats.algo === 'yin' && Number.isInteger(stats.notes) && stats.notes > 0;
+      }, 'YIN of ' + file);
+      return stats;
+    };
+    const importedMp4 = await transcribe('smoke-tone.mp4', 'video/mp4', '${mp4}');
+    if (get('currentNoteCount').textContent !== '当前 ' + importedMp4.notes + ' 音')
+      throw Error('MP4 note count differs from visible count');
+    const stats = await transcribe('smoke-440.wav', 'audio/wav', '${wav()}');
     if (get('currentNoteCount').textContent !== '当前 ' + stats.notes + ' 音')
       throw Error('visible note count differs from transcription stats');
     get('btnScoreRender').click();
     await wait(() => document.querySelector('#scoreContainer svg') && !get('btnExportScorePdf').disabled, 'score SVG');
-    return { notes: stats.notes, liveCountVerified: true, scoreSvg: true };
+    return { notes: stats.notes, mp4Notes: importedMp4.notes, liveCountVerified: true, scoreSvg: true };
   })()`, true);
 
   const exported = {};

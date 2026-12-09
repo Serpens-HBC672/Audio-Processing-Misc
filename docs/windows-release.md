@@ -18,12 +18,12 @@ npm run dist:win
 Use a Windows x64 runner for the reproducible build and verification. For a
 local Electron developer session, run `npm start` from `desktop/`. Desktop
 copies the web app and its local source files into staging, replacing the
-documented CDN browser dependencies with pinned npm assets. Packaged WAV/MP3
+documented CDN browser dependencies with pinned npm assets. Packaged audio-track decoding and WAV/MP3
 processing and score generation need no external service; the optional
 Salamander network piano samples are not bundled, and built-in synth voices
 remain available. This is a Windows x64 artifact, not an Android APK.
 
-CI runs the actual packaged executable with a synthesized 440 Hz WAV and
+CI runs the actual packaged executable with synthetic MP4 (AAC audio plus video) and WAV inputs and
 checks detected notes, a rendered score SVG, plus the signatures of the PNG
 and PDF exported by the application. This is a Windows software smoke test,
 not a reference accuracy benchmark or a physical-device performance test.
