@@ -36,11 +36,19 @@ async function main() {
         const id=name=>page.locator('#'+name);
         const activate=async name=>{const el=id(name);if(label==='touch') await el.tap();else{await el.focus();await el.press('Enter');}};
         const tab=async name=>{const el=page.getByRole('tab',{name});if(label==='touch') await el.tap();else{await el.focus();await el.press('Enter');}};
-        const count=async()=>{const stats=await id('stats').textContent();return stats==='—'?0:JSON.parse(stats).notes;};
+        const count=async()=>{
+          const stats=await id('stats').textContent(), n=stats==='—'?0:JSON.parse(stats).notes;
+          if(!baseline) {
+            assert.equal(await id('currentNoteCount').innerText(), '当前 '+n+' 音');
+            assert(await id('currentNoteCount').isVisible(), 'live counter is hidden');
+          }
+          return n;
+        };
         const change=async(name,value)=>{await id(name).fill(value);await id(name).press('Tab');};
         const load=async(name,bytes)=>{await id('midiInput').setInputFiles({name,mimeType:'audio/midi',buffer:bytes});
           await page.waitForFunction(()=>document.querySelector('#status').textContent.includes('MIDI 已加载'));};
         if(!baseline) {
+          assert.match(await id('dropzone').innerText(), /暂不支持整首歌自动改编/);
           await tab(/时间轴/);assert(await id('noteRemove').isDisabled());
           await activate('noteAdd');assert.equal(await count(),1);assert.equal(await id('noteMidi').inputValue(),'60');
           assert(!(await id('btnUndo').isDisabled()),'first manual note must be undoable');
@@ -56,6 +64,7 @@ async function main() {
           await tab(/琴谱/);await page.keyboard.press('Delete');assert.equal(await count(),1);
           console.log(JSON.stringify({label,before:2,afterDeleteOnScoreTab:1,nativeAddRemove:false}));continue;
         }
+        assert.match(await id('status').innerText(), /导入 2 音/);
         const canvas=id('timelineCanvas');
         if (label==='touch') {
           await canvas.scrollIntoViewIfNeeded();const rect=await canvas.boundingBox(),x=rect.x+rect.width*.7,y=rect.y+rect.height*.7;
@@ -77,6 +86,12 @@ async function main() {
         const dl=await pending, stream=await dl.createReadStream(), chunks=[];for await(const chunk of stream)chunks.push(chunk);
         const edited=Buffer.concat(chunks);assert.equal(edited.toString('ascii',0,4),'MThd');
         await tab(/琴谱/);await page.keyboard.press('Delete');await page.keyboard.press('Backspace');assert.equal(await count(),3);
+        const xmlEvent=page.waitForEvent('download');await activate('btnExportScoreXml');
+        const xmlFile=await xmlEvent;assert.equal(xmlFile.suggestedFilename(),'piano.musicxml');
+        const xmlStream=await xmlFile.createReadStream(), xmlChunks=[];
+        for await(const chunk of xmlStream)xmlChunks.push(chunk);
+        assert.match(Buffer.concat(xmlChunks).toString(), /<score-partwise/);
+        assert.match(Buffer.concat(xmlChunks).toString(), /<step>F<\/step><octave>5<\/octave>/);
         await tab(/时间轴/);await id('noteMidi').focus();await page.keyboard.press('Delete');assert.equal(await count(),3);
         // Restore the field text if the browser edited its value; do not commit a change.
         await id('noteMidi').fill('77');await id('noteMidi').press('Tab');

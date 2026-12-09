@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>音频转钢琴谱</title>
+  <title>钢琴转写与校谱</title>
   <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
   <!-- MP3 encoder (fix: avoid ESM bundling issues like MPEGMode undefined) -->
   <script src="https://cdn.jsdelivr.net/npm/lamejs@1.2.1/lame.min.js"></script>
@@ -96,7 +96,8 @@ input[type=range],.accent-indigo-500{accent-color:var(--accent)}
 #topbar h1{font-size:18px!important;font-weight:650;margin:0;white-space:nowrap;letter-spacing:.01em}
 #topbar p{display:none}
 .top-status{flex:1;min-width:0}.top-status #status{margin:0 0 4px;font-size:12px;color:var(--dim);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.top-status>div:not(#status){height:3px;background:#222B34;border-radius:2px}
+.top-status .top-meter{height:3px;background:#222B34;border-radius:2px}
+#currentNoteCount{display:block;font-size:12px;font-weight:600;color:var(--ink,#e5e7eb);line-height:1.25;white-space:nowrap;font-variant-numeric:tabular-nums}
 #topbar .flex{gap:6px}
 /* 左栏 */
 @media(min-width:1024px){#sidebar{position:sticky;top:64px;align-self:start;max-height:calc(100vh - 76px);overflow:auto}}
@@ -191,9 +192,9 @@ input[type=range],.accent-indigo-500{accent-color:var(--accent)}
 
   <header class="max-w-7xl mx-auto px-4 pt-6">
     <div class="flex flex-col gap-2">
-      <h1 class="text-2xl md:text-3xl font-semibold tracking-tight">音频转钢琴谱</h1>
+      <h1 class="text-2xl md:text-3xl font-semibold tracking-tight">钢琴转写与校谱</h1>
       <p class="text-slate-300 text-sm md:text-base">
-        上传 MP3 或 MIDI，得到可编辑的钢琴音符与琴谱。
+        从 MP3 / WAV 转写录音中的音符，或导入 MIDI 校对与制谱。
       </p>
     </div>
   </header>
@@ -540,13 +541,14 @@ input[type=range],.accent-indigo-500{accent-color:var(--accent)}
                 <option value="first" selected>PNG：当前页</option>
                 <option value="all">PNG：全部页（可能被浏览器拦截）</option>
               </select>
+              <button id="btnExportScoreXml" type="button" class="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs disabled:opacity-50" disabled>导出 MusicXML</button>
               <button id="btnExportScorePng" class="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs" disabled>导出 PNG</button>
               <button id="btnExportScorePdf" class="px-3 py-2 rounded-xl bg-indigo-600/70 hover:bg-indigo-500 text-xs font-medium" disabled>导出多页 PDF</button>
               <div id="scoreMeta" class="text-xs text-slate-400">—</div>
             </div>
           </div>
 
-          <p id="scoreKeyWarning" role="status" class="mt-2 text-sm text-amber-200" hidden>这份谱有小节中途转调。预览、PNG 和 PDF 可能把调号画在小节开头；需要准确位置时请导出 MusicXML。</p>
+          <p id="scoreKeyWarning" role="status" class="mt-2 text-sm text-amber-200" hidden>这份谱有小节中途转调。预览、PNG 和 PDF 可能把调号画在小节开头；需要准确位置时，请使用上方「导出 MusicXML」。</p>
 
           <details class="adv mt-2"><summary>谱面设置（弱起、反复）</summary>
             <div class="note-toolbar">
@@ -694,7 +696,9 @@ input[type=range],.accent-indigo-500{accent-color:var(--accent)}
       // 1) 顶栏：把状态文字与进度条放进吸顶栏
       step(function () {
         var top = document.querySelector('header'); top.id = 'topbar';
-        var st = el('div', 'top-status'); st.appendChild($('status')); st.appendChild($('progress').parentElement); top.appendChild(st);
+        var st = el('div', 'top-status'), meter = $('progress').parentElement;
+        var count = el('output', '', '当前 0 音'); count.id = 'currentNoteCount'; count.setAttribute('aria-live', 'off');
+        meter.classList.add('top-meter'); st.append(count, $('status'), meter); top.appendChild(st);
       });
 
       // 2) 导入区：一个拖放区 + 原生 <label for> 回退；两个 <input> 移入其中（不依赖任何脚本也能选文件）
@@ -702,7 +706,7 @@ input[type=range],.accent-indigo-500{accent-color:var(--accent)}
         var fileCard = $('fileInput').closest('.rounded-xl'), midiCard = $('btnLoadMidi').parentElement.closest('.rounded-xl'), step1 = el('div', 'step'); // 先查找再移动：游离节点 getElementById 查不到
         step1.innerHTML = '<h2 class="step-h"><span class="stepno">1</span>导入</h2>' +
           '<div id="dropzone" class="dropzone"><div class="dz-title">拖入 MP3、WAV 或 MIDI 文件</div>' +
-          '<div class="dz-sub">自动识别类型，选好后直接开始处理</div>' +
+          '<div class="dz-sub">MP3 / WAV 先解码再转写；MIDI 直接载入。混音可能把人声和其他乐器认成音符，暂不支持整首歌自动改编。</div>' +
           '<div class="dz-actions"><label for="fileInput" class="btn-solid">选择 MP3 / WAV</label><label for="midiInput" class="btn-line">选择 MIDI</label></div>' +
           '<div id="dzMsg" class="dz-sub" role="status" style="margin:10px 0 0"></div></div>' +
           '<details id="fileAdvanced" class="adv"><summary>解码、试听与 MIDI 轨道</summary></details>';
@@ -751,7 +755,7 @@ input[type=range],.accent-indigo-500{accent-color:var(--accent)}
       // 3) 分析区：基础参数 + 主按钮；高级参数折叠；操作改名
       step(function () {
         var algo = $('selPitchAlgo').closest('.rounded-xl'), act = $('btnAnalyze').parentElement.closest('.rounded-xl'); // 注意：按钮自身也带 rounded-xl，须从父级找起
-        algo.firstElementChild.innerHTML = '<span class="step-h" style="margin:0"><span class="stepno">2</span>分析</span>'; algo.firstElementChild.className = '';
+        algo.firstElementChild.innerHTML = '<span class="step-h" style="margin:0"><span class="stepno">2</span>转写录音</span>'; algo.firstElementChild.className = '';
         var adv = el('details', 'adv', '<summary>高级参数（采样率、帧长、频率范围…）</summary><div class="adv-body"></div>'), body = adv.lastChild;
         ['selTargetSr', 'selFrame', 'selHop', 'minFreq', 'maxFreq', 'yinThreshold', 'maxSec'].forEach(function (id) { var l = $(id) && $(id).closest('label'); if (l) body.appendChild(l); });
         algo.appendChild(adv);
@@ -1161,9 +1165,9 @@ input[type=range],.accent-indigo-500{accent-color:var(--accent)}
         try { inst.Zoom = z; } catch (e) { try { inst.setZoom(z); } catch (e2) {} }
         inst.render();
         updateScoreMeta();
-        setStatus(`琴谱已生成（缩放 ${z.toFixed(2)}，可导出 PNG/PDF）`, 70);
+        setStatus(`琴谱已生成（缩放 ${z.toFixed(2)}，可导出 PNG/PDF）`, 100);
       } catch (e) {
-        setStatus('琴谱渲染失败：' + (e?.message || e), null);
+        setStatus('琴谱渲染失败：' + (e?.message || e), 0);
       }
     }
 
@@ -3412,7 +3416,7 @@ if (typeof module !== 'undefined') module.exports = { yin: yin, hps: hps, fft: f
       updateScoreMeta();
     }
     for (const [id,extension,encode] of [
-      ['downloadMidi','mid',exportMidi], ['downloadXml','musicxml',exportMusicXML]
+      ['downloadMidi','mid',exportMidi], ['downloadXml','musicxml',exportMusicXML], ['btnExportScoreXml','musicxml',exportMusicXML]
     ]) $(id).addEventListener('click', (e) => {
       e.preventDefault();
       if (!noteSeq?.length) return;
@@ -3803,6 +3807,10 @@ if (typeof module !== 'undefined') module.exports = { yin: yin, hps: hps, fft: f
         notes: noteSeq?.length ?? 0,
         chords: chordSeq?.length ?? 0,
       };
+      const liveCount = $('currentNoteCount');
+      const countLabel = `当前 ${stats.notes} 音`;
+      if (liveCount && liveCount.textContent !== countLabel) liveCount.textContent = countLabel;
+      $('btnExportScoreXml').disabled = stats.notes === 0;
       $('stats').textContent = (noteSeq?.length ? JSON.stringify(stats, null, 2) : '—');
 
       const head = (noteSeq || []).slice(0, 60).map(n => {
@@ -5016,7 +5024,7 @@ if (typeof module !== 'undefined') module.exports = { yin: yin, hps: hps, fft: f
 
         pushHistory('加载 MIDI');
         history.current.meta = meta;
-        $('renderMeta').textContent = `MIDI：音符 ${noteSeq.length} / tempo ${meta.tempoBpm} BPM`;
+        $('renderMeta').textContent = `MIDI：导入 ${noteSeq.length} 音 / tempo ${meta.tempoBpm} BPM`;
 
         refreshResultPanels(meta);
         redrawTimeline();
@@ -5025,7 +5033,7 @@ if (typeof module !== 'undefined') module.exports = { yin: yin, hps: hps, fft: f
         await renderScoreFromCurrentSeq();
 
         $('btnScoreRender').disabled = false;
-        setStatus(`MIDI 已加载：音符 ${noteSeq.length}（可播放/编辑/导出/导出琴谱）`, 100);
+        setStatus(`MIDI 已加载：导入 ${meta.notes} 音`, 100);
       } catch (e) {
         setStatus('加载 MIDI 失败：' + (e?.message || e), 0);
       } finally {
@@ -5199,7 +5207,7 @@ if (typeof module !== 'undefined') module.exports = { yin: yin, hps: hps, fft: f
         chordSeq = chords || [];
         noteSeq = meta.algo === 'bp' ? (seq || []) : enrichWithChordsIfSparse((seq || []), chordSeq, meta); // Basic Pitch 已是复音，不再补和声
         const enriched = (noteSeq.length > (seq || []).length);
-        $('renderMeta').textContent = `音符: ${noteSeq.length}${enriched ? '（含和声补全）' : ''} / 和弦: ${chordSeq.length} / 耗时: ${meta.ms}ms`;
+        $('renderMeta').textContent = `识别: ${noteSeq.length} 音${enriched ? '（含和声补全）' : ''} / 和弦: ${chordSeq.length} / 耗时: ${meta.ms}ms`;
 
         // Save history snapshot
         pushHistory('分析音符');
@@ -5209,7 +5217,7 @@ if (typeof module !== 'undefined') module.exports = { yin: yin, hps: hps, fft: f
         refreshResultPanels(meta);
         redrawTimeline();
         updateActionButtons();
-        setStatus(`分析完成：音符 ${noteSeq.length}，和弦 ${chordSeq.length}，耗时 ${meta.ms}ms${meta.engine ? '（' + meta.engine + '）' : ''}`, 100);
+        setStatus(`分析完成：识别 ${noteSeq.length} 音，和弦 ${chordSeq.length}，耗时 ${meta.ms}ms${meta.engine ? '（' + meta.engine + '）' : ''}`, 100);
       } catch (e) {
         if(expectedRun===analyzeSeq) setStatus('分析失败：' + (e?.message || e), 0);
       } finally {
