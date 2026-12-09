@@ -41,16 +41,22 @@ async function run(win, resultPath) {
     get('selPitchAlgo').value = 'yin';
     get('selPitchAlgo').dispatchEvent(new Event('change', { bubbles: true }));
     get('btnAnalyze').click();
-    await wait(() => /分析完成/.test(get('status').textContent), 'YIN analysis');
-    const match = get('status').textContent.match(/音符 ([0-9]+)/);
-    if (!match || +match[1] < 1) throw Error('no notes detected on 440 Hz fixture');
+    let stats;
+    await wait(() => {
+      try { stats = JSON.parse(get('stats').textContent); }
+      catch { return false; }
+      return stats.algo === 'yin' && Number.isInteger(stats.notes) && stats.notes > 0;
+    }, 'YIN result for 440 Hz WAV');
+    if (get('currentNoteCount').textContent !== '当前 ' + stats.notes + ' 音')
+      throw Error('visible note count differs from transcription stats');
     get('btnScoreRender').click();
     await wait(() => document.querySelector('#scoreContainer svg') && !get('btnExportScorePdf').disabled, 'score SVG');
-    return { notes: +match[1], scoreSvg: true };
+    return { notes: stats.notes, liveCountVerified: true, scoreSvg: true };
   })()`, true);
 
   const exported = {};
   for (const [id, ext, magic] of [
+    ['btnExportScoreXml', 'musicxml', '3c3f786d6c'],
     ['btnExportScorePng', 'png', '89504e470d0a1a0a'],
     ['btnExportScorePdf', 'pdf', '255044462d'],
   ]) {
