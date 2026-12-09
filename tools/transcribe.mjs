@@ -8,14 +8,16 @@ import {performance} from 'node:perf_hooks';
 import {parseArgs} from 'node:util';
 const { values:v, positionals } = parseArgs({allowPositionals:true, options:{
   mode:{type:'string',default:'direct'}, python:{type:'string',default:'python3'},
-  device:{type:'string',default:'cpu'}, 'min-ms':{type:'string',default:'128'},
+  device:{type:'string',default:'cpu'}, 'min-ms':{type:'string',default:'128'}, onset:{type:'string',default:'0.50'}, frame:{type:'string',default:'0.30'},
   'max-seconds':{type:'string',default:'180'}, playable:{type:'boolean'}, compare:{type:'boolean'}
 }});
 if(positionals.length!==2 || !['direct','demucs-piano'].includes(v.mode) || !['cpu','cuda'].includes(v.device)){
-  throw new Error('Usage: node tools/transcribe.mjs input.mp3 output-prefix [--mode direct|demucs-piano] [--compare] [--playable] [--python PATH] [--device cpu|cuda]');
+  throw new Error('Usage: node tools/transcribe.mjs input.mp3 output-prefix [--mode direct|demucs-piano] [--compare] [--playable] [--python PATH] [--device cpu|cuda] [--min-ms N] [--onset 0..1] [--frame 0..1]');
 }
 const minMs=Number(v['min-ms']), limit=Number(v['max-seconds']);
 if(!Number.isFinite(minMs)||minMs<0||minMs>1000||!Number.isFinite(limit)||limit<1||limit>600) throw new Error('Invalid duration limits');
+const [onset,frame]=[v.onset,v.frame].map(Number);
+if([v.onset,v.frame].some(s=>!s.trim())||![onset,frame].every(n=>Number.isFinite(n)&&n>=0&&n<=1)) throw new Error('Thresholds must be between 0 and 1');
 const [input,destination]=positionals.map(x=>path.resolve(x));
 if(!/\.(mp3|wav)$/i.test(input))throw new Error('Expected MP3 or WAV');
 const temp=fs.mkdtempSync(path.join(os.tmpdir(),'piano-eval-'));
@@ -52,10 +54,10 @@ try{
   const audio=prep.samples, W=ctx.bpWindowCount(audio.length);
   const frames=ctx.TASKS.bpwin({audio,base:0,w0:0,w1:W}).res;
   const out=ctx.TASKS.bpnotes({...frames,len:audio.length,playable:v.playable,
-    opts:{minLen:Math.round(minMs*22.05/256),melodia:true}}).res;
+    opts:{onset,frame,minLen:Math.round(minMs*22.05/256),melodia:true}}).res;
   const meta={route:c.route,engine:frames.engine,windows:W,sourceAnalyzedSeconds:audio.length/22050,
     separationMs:c.separationMs??0,transcriptionMs:Math.round(performance.now()-started),
-    totalProcessMs:Math.round(performance.now()-start),minMs,rawNoteCount:out.rawCount,droppedForPiano:out.dropped};
+    totalProcessMs:Math.round(performance.now()-start),minMs,onset,frame,rawNoteCount:out.rawCount,droppedForPiano:out.dropped};
   const outPath=destination+(v.compare?'.'+c.route:'');
   fs.writeFileSync(outPath+'.json',JSON.stringify({meta,notes:out.seq},null,2)+'\n',{flag:'wx'});
   const midi=new ctx.Midi();midi.header.setTempo(120);

@@ -37,3 +37,4 @@ node --test tests/*.test.cjs
 - [制谱内核、已支持的谱面信息和限制](docs/score-roadmap.md)
 - [落音特效、性能策略和开源来源](docs/piano-impact.md)
 - [Windows 构建、验证和第三方许可说明](docs/windows-release.md)
+- [真人录音混音对照与评分工具](docs/real-audio-benchmark.md)
