@@ -28,7 +28,7 @@ def guess(label):
     low = root(label)
     return (low, re.sub(r"^[A-G][#b]?", "", label)) if low is not None else None
 
-def evaluate(archive, wav, out):
+def evaluate(archive, wav, out, engine="fft"):
     name = wav.name.removesuffix("_mic.wav")
     jam = json.loads(archive.read(name + ".jams"))
     tracks = jam["annotations"]
@@ -43,14 +43,26 @@ def evaluate(archive, wav, out):
             any(abs(x-downs[0]-i*width) > .05 for i, x in enumerate(downs))):
         raise ValueError(f"{name}: not a constant quarter-note grid")
     start = time.perf_counter()
-    subprocess.run(["node", str(REPO/"tools/draft-chords.mjs"), str(wav), str(out),
-                    "--bpm", str(bpm), "--bars", str(len(downs)), "--meter", str(meter),
-                    "--audio-offset", str(downs[0])], check=True, stdout=subprocess.DEVNULL)
+    grid_args = ["--bpm", str(bpm), "--bars", str(len(downs)), "--meter", str(meter),
+                 "--audio-offset", str(downs[0])]
+    if engine == "bp":
+        note_prefix = out.with_suffix(".notes")
+        subprocess.run(["node", str(REPO/"tools/transcribe.mjs"), str(wav), str(note_prefix),
+                        "--max-seconds", str(min(600, max(1, downs[0]+len(downs)*width)))],
+                       check=True, stdout=subprocess.DEVNULL)
+        split = time.perf_counter()
+        cmd = [str(REPO/"tools/draft-chords-from-notes.mjs"), str(note_prefix)+".json"]
+    else:
+        split = start
+        cmd = [str(REPO/"tools/draft-chords.mjs"), str(wav)]
+    subprocess.run(["node", *cmd, str(out), *grid_args], check=True, stdout=subprocess.DEVNULL)
     draft = json.loads(out.read_text())
     result = dict(name=name, seconds=round(width*len(downs), 3),
                   runtimeMs=round((time.perf_counter()-start)*1000), bars=len(downs),
                   suggested=0, flagged=0, rootHit=0, rootTop3=0,
                   exactEligible=0, exactHit=0, unflagged=0, unflaggedRootHit=0)
+    if engine == "bp":
+        result["transcribeMs"] = round((split-start)*1000)
     def label_during_bar(labels, begin):
         overlaps = [(min(begin+width, x["time"]+x["duration"])-max(begin, x["time"]), x["value"])
                     for x in labels]
@@ -80,13 +92,14 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("annotation_zip", type=pathlib.Path)
     parser.add_argument("mic_wav", type=pathlib.Path, nargs="+")
+    parser.add_argument("--engine", choices=["fft","bp"], default="fft")
     args = parser.parse_args()
     rows = []
     with zipfile.ZipFile(args.annotation_zip) as archive, tempfile.TemporaryDirectory() as tmp:
         for i, wav in enumerate(args.mic_wav):
             if not wav.name.endswith("_mic.wav"):
                 parser.error(f"Expected GuitarSet *_mic.wav: {wav}")
-            rows.append(evaluate(archive, wav, pathlib.Path(tmp)/f"{i}.json"))
+            rows.append(evaluate(archive, wav, pathlib.Path(tmp)/f"{i}.json", args.engine))
     totals = {k: round(sum(row[k] for row in rows), 3) for k in rows[0] if k != "name"}
     print(json.dumps({"totals":totals, "recordings":rows}, indent=2))
 

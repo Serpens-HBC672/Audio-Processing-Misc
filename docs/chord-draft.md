@@ -13,7 +13,7 @@ node tools/arrange-piano.mjs melody.json draft.json piano-sketch
 ```
 
 - 每小节用一个和弦。草稿列出候选、最多三个备选和检查提示。证据不足时标为 `N.C.` **占位**，不等于确定没有和弦；校对后仍保留 `N.C.` 才会留空左手。
-- `possible-change-within-bar` 提示同小节不同拍的候选不一致，不是确认转和弦。当前编配一小节只能一个符号；不适合需要保留小节内换和弦的片段。
+- `possible-change-within-bar` 提示同小节不同拍的候选不一致，不是确认转和弦。草稿仍只给每小节一个候选。4/4 确认存在半小节换和弦时，可以把对应元素手动改为两个符号的数组，例如 `["C", "G/B"]`；见[编配输入格式](piano-arrangement.md)。
 - 可用 `--audio-offset 1.5` 把音频 1.5 秒处当第一小节开头（允许截取前奏后的片段）。草稿和对应旋律都从这个边界重新计时，旋律需要另外确认、裁切并对齐。旋律不得有重叠音符，右手不会被和弦推断改写。
 - 选错速度、首拍，或原曲有变速，会把音频窗口和乐句对错位置。慢速不足 45 BPM、快速高于 160 BPM、超过 600 秒或非 3/4、4/4 的固定网格都不适用。命令拒绝覆盖已有文件。
 - 带 `reviewed: false` 的草稿不能直接进入编配；既有手写和弦表无需新增该字段。
@@ -41,3 +41,34 @@ node --test tests/*.test.cjs
 ```
 
 复现表格时只传测试记录中的样本；WAV 从 GuitarSet 的 `audio_mono-mic.zip` 获取。自动测试覆盖 WAV／MP3、直接使用未审草稿被拒、编辑和弦后编配与导出、小节内候选冲突、缺失音频和无信号。没有将数据集原始音频重新发布。
+
+## 已有 Basic Pitch 音符时，复用一次识别
+
+独立命令行增加另一条**需人工确认**的路线。不加载第二个模型，不改变 FFT、网页或 Windows 默认设置。先用现有 Basic Pitch 默认参数直接识别，再按每个音与每拍的重叠时长、力度和当时最低音汇总；同时发声的同音级不重复加票。只听到孤立单音或不足三种音级不会硬凑和弦。两条路线用相同的模板和候选排序，不自动投票。
+
+```sh
+node tools/transcribe.mjs song.wav source-notes --mode direct --max-seconds 180
+node tools/draft-chords-from-notes.mjs source-notes.json draft.json --bpm 96 --bars 8
+# 单独确认旋律，听原曲校对 draft.json 的 bars，再设 reviewed: true
+node tools/arrange-piano.mjs melody.json draft.json piano-sketch
+```
+
+已有同一音频的直接转写 JSON 可以从第二步开始。不要使用 `--playable` 或分离后的钢琴声部替代完整音符证据。可传 `--meter 3` 和 `--audio-offset 1.5`；偏移相对于原录音，草稿仍从 0 秒计时。输入识别时长必须覆盖选定段落。来源不同的文件请勿混用。
+
+### 同样本对照
+
+复用前述两组共 30 段真人原声吉他、同一小节网格和目标标注；无候选按漏报计。两条路线分别从同一麦克风 WAV 运行；下表为一次云端 CPU 实测（含启动、音频解码和读写，无硬件加速结论）。本次 FFT 的逐段计数与原报告完全相同。
+
+| 路线 | 小节有候选 | 候选中根音正确 | 全部小节根音命中 | 完整符号命中／可比 | 冷启动 CLI 累计用时 |
+|---|---:|---:|---:|---:|---:|
+| FFT 草稿 | 190/420 | 182/190 (95.8%) | 182/420 | 74/220 | 11.45 秒 |
+| Basic Pitch 音符草稿 | 401/420 | 362/401 (90.3%) | 362/420 | 185/220 | 40.42 秒 |
+
+Basic Pitch 在这组录音中少留空 211 小节，同时给出了 39 个错误根音（FFT 为 8 个）。若已有音符，草稿阶段连同 30 次进程启动只用 2.61 秒；没有的话还需要单独转写，不能把 2.61 秒当完整耗时。候选不是成谱，尤其不能把两个方法的分歧自动数票当作正确答案。
+
+数据来自 [Q. Xi 等，GuitarSet 1.1.0](https://zenodo.org/records/3371780)。这里只对已有编配/演奏标注评审，没有实测人工校对耗时。[Basic Pitch 论文表 1](https://arxiv.org/pdf/2203.09893) 的训练集也使用了 GuitarSet；这 30 段没有核定为模型训练外数据，更不是有人声的商业歌曲。勿据此宣称陌生歌曲或多乐器混音的准确率。两组具体文件及每段计数见[逐段对照](chord-evidence-comparison.json)。没有重新分发音频或标注。
+
+```sh
+python3 tools/evaluate-chord-draft.py annotation.zip SELECTED_FILES/*_mic.wav --engine bp
+python3 tools/evaluate-chord-draft.py annotation.zip SELECTED_FILES/*_mic.wav --engine fft
+```

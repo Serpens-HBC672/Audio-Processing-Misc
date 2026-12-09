@@ -20,8 +20,8 @@
 ## 适用范围
 
 - 直接转写优先用 Basic Pitch；YIN / FFT-HPS 更适合单主旋律。识别在后台执行，可取消，音频不会上传到模型服务。
-- 有人声和伴奏的混音更容易多报、漏报。可在命令行用可选的 Demucs 钢琴分轨做对照；分轨用于寻找已有钢琴，不能把任意歌曲自动编成双手谱。
-- 双手简化限制每手同时音数和跨度，不保证指法或演奏难度。已在 Windows Actions 用合成 WAV 验证 EXE 启动、识别、出谱及 PNG/PDF 导出；真实复杂歌曲的准确率、移动真机的性能仍待验收。
+- 有人声和伴奏的混音更容易多报、漏报。可在命令行用可选的 Demucs 钢琴／人声分轨做对照；分轨只能帮助定位原声部，不能把任意歌曲自动编成双手谱。
+- 双手简化限制每手同时音数和跨度，不保证指法或演奏难度。已在 Windows Actions 用合成 WAV 验证 EXE 启动、识别、出谱及 PNG/PDF 导出；已抽测一首真实人声混音的主唱音高；真实复杂歌曲的端到端成谱、移动真机的性能仍待验收。
 
 ## 本地开发
 
@@ -41,3 +41,5 @@ node --test tests/*.test.cjs
 - [可选的音符时值修正实验](docs/piano-duration-eval.md)
 - [双手钢琴编配试验：单旋律＋明确和弦](docs/piano-arrangement.md)
 - [音频和弦草稿：先试听校对，再生成双手编配](docs/chord-draft.md)
+- [真实人声混音的旋律基准与分轨对照](docs/vocal-mix-benchmark.md)
+- [人工确认的和声变化如何进入双手编配](docs/arrangement-annotation-check.md)

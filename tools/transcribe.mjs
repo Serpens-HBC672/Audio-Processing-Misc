@@ -11,8 +11,8 @@ const { values:v, positionals } = parseArgs({allowPositionals:true, options:{
   device:{type:'string',default:'cpu'}, 'min-ms':{type:'string',default:'128'}, onset:{type:'string',default:'0.50'}, frame:{type:'string',default:'0.30'},
   'max-seconds':{type:'string',default:'180'}, playable:{type:'boolean'}, compare:{type:'boolean'}
 }});
-if(positionals.length!==2 || !['direct','demucs-piano'].includes(v.mode) || !['cpu','cuda'].includes(v.device)){
-  throw new Error('Usage: node tools/transcribe.mjs input.mp3 output-prefix [--mode direct|demucs-piano] [--compare] [--playable] [--python PATH] [--device cpu|cuda] [--min-ms N] [--onset 0..1] [--frame 0..1]');
+if(positionals.length!==2 || !['direct','demucs-piano','demucs-vocals'].includes(v.mode) || !['cpu','cuda'].includes(v.device)){
+  throw new Error('Usage: node tools/transcribe.mjs input.mp3 output-prefix [--mode direct|demucs-piano|demucs-vocals] [--compare] [--playable] [--python PATH] [--device cpu|cuda] [--min-ms N] [--onset 0..1] [--frame 0..1]');
 }
 const minMs=Number(v['min-ms']), limit=Number(v['max-seconds']);
 if(!Number.isFinite(minMs)||minMs<0||minMs>1000||!Number.isFinite(limit)||limit<1||limit>600) throw new Error('Invalid duration limits');
@@ -35,14 +35,15 @@ try{
  await ctx.bpPrepare({key:'cli',spec:model.spec,w:read('w'),simd:read('simd'),scalar:read('scalar')});
  const candidates=[];
  if(v.mode==='direct'||v.compare)candidates.push({route:'direct',input});
- if(v.mode==='demucs-piano'){
+ if(v.mode!=='direct'){
+   const stem=v.mode==='demucs-vocals'?'vocals':'piano';
    const wav=path.join(temp,'input.wav'), started=performance.now();
    run('ffmpeg',['-nostdin','-v','error','-i',input,'-t',String(limit),'-ac','2','-ar','44100',wav]);
    run(v.python,['-m','demucs','-n','htdemucs_6s','-d',v.device,'--shifts','0','--segment','4',
-     '--float32','-o',temp,wav],{timeout:900000,stdio:'inherit',env:{...process.env,OMP_NUM_THREADS:process.env.OMP_NUM_THREADS||'3',MKL_NUM_THREADS:process.env.MKL_NUM_THREADS||'3'}});
-   const separated=path.join(temp,'htdemucs_6s','input','piano.wav');
-   if(!fs.existsSync(separated))throw new Error('Demucs did not return a piano stem');
-   candidates.push({route:'demucs-piano',input:separated,separationMs:Math.round(performance.now()-started)});
+     ...(stem==='vocals'?['--two-stems','vocals']:[]),'--float32','-o',temp,wav],{timeout:900000,stdio:'inherit',env:{...process.env,OMP_NUM_THREADS:process.env.OMP_NUM_THREADS||'3',MKL_NUM_THREADS:process.env.MKL_NUM_THREADS||'3'}});
+   const separated=path.join(temp,'htdemucs_6s','input',stem+'.wav');
+   if(!fs.existsSync(separated))throw new Error('Demucs did not return the '+stem+' stem');
+   candidates.push({route:v.mode,input:separated,separationMs:Math.round(performance.now()-started)});
  }
  for(const c of candidates){
   const started=performance.now();
@@ -57,7 +58,7 @@ try{
     opts:{onset,frame,minLen:Math.round(minMs*22.05/256),melodia:true}}).res;
   const meta={route:c.route,engine:frames.engine,windows:W,sourceAnalyzedSeconds:audio.length/22050,
     separationMs:c.separationMs??0,transcriptionMs:Math.round(performance.now()-started),
-    totalProcessMs:Math.round(performance.now()-start),minMs,onset,frame,rawNoteCount:out.rawCount,droppedForPiano:out.dropped};
+    totalProcessMs:Math.round(performance.now()-start),minMs,onset,frame,playable:!!v.playable,rawNoteCount:out.rawCount,droppedForPiano:out.dropped};
   const outPath=destination+(v.compare?'.'+c.route:'');
   fs.writeFileSync(outPath+'.json',JSON.stringify({meta,notes:out.seq},null,2)+'\n',{flag:'wx'});
   const midi=new ctx.Midi();midi.header.setTempo(120);

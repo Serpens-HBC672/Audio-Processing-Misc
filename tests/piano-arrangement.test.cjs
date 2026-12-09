@@ -87,3 +87,51 @@ test('CLI accepts a mono MIDI matching the chart and rejects meter or tempo conf
    assert.throws(()=>execFileSync(process.execPath,[cli,mid,chart,prefix+'2'],{stdio:'pipe'}),/tempo matching/);
  }finally{fs.rmSync(out,{recursive:true,force:true});}
 });
+
+test('explicit pairs in 4/4 change on beat 3 and preserve the right hand',async()=>{
+ const {arrangePiano,readChord}=await lib;
+ const melody=[n(72,0,1.75),n(74,2,.75),n(69,3,.75)];
+ const arr=arrangePiano(melody,{bpm:120,beatsPerBar:4,bars:[['C','G/B'],['N.C.','Dm']]});
+ assert.deepEqual(arr.melody.map(({hand,...z})=>z),melody);
+ for(const event of arr.left){
+   const slot=Math.floor(event.start), symbol=['C','G/B','N.C.','Dm'][slot];
+   assert.notEqual(symbol,'N.C.');assert.ok(readChord(symbol).priority.includes(event.midi%12));
+   assert.ok(event.start+event.dur<=slot+1); // never hold the old harmony across the change
+ }
+ assert.deepEqual([0,1,3].map(t=>arr.left.find(e=>e.start===t).midi%12),[0,11,2]);
+ assert.ok(arr.left.some(n=>n.start===3.5));assert.ok(!arr.left.some(n=>n.start>=2&&n.start<3));
+ const skipped=arrangePiano([n(30,1,1)],{bpm:120,beatsPerBar:4,bars:[['N.C.','C']]});
+ assert.deepEqual(skipped.skipped.map(x=>x.beat),[3,4]);
+});
+test('rejects ambiguous split charts instead of rounding a change',async()=>{
+ const {arrangePiano}=await lib;
+ for(const [beats,bar] of [[3,['C','G']],[4,['C']],[4,['C','G','F']],[4,['C',null]],[4,[['C','F'],'G']]]){
+   assert.throws(()=>arrangePiano([n(69,0,.25)],{bpm:120,beatsPerBar:beats,bars:[bar]}));
+ }
+});
+test('CLI emits the new third-beat bass in the actual MIDI and the correct MusicXML staff and time',()=>{
+ const root=path.join(__dirname,'..'), temp=fs.mkdtempSync(path.join(os.tmpdir(),'piano-pair-'));
+ try{
+   const out=path.join(temp,'demo'),mel=path.join(temp,'mel.json'),chart=path.join(temp,'chart.json');
+   fs.writeFileSync(mel,JSON.stringify([n(72,0,2)]));
+   fs.writeFileSync(chart,JSON.stringify({bpm:120,beatsPerBar:4,reviewed:true,bars:[['C','D']]}));
+   execFileSync(process.execPath,[path.join(root,'tools/arrange-piano.mjs'),mel,chart,out]);
+   const html=fs.readFileSync(path.join(root,'index_optimized_v6.html'),'utf8').replace(/\r\n/g,'\n');
+   const source=html.match(/(class MiniMidi \{[\s\S]*?)\n    const Midi = MiniMidi;/)[1];
+   const Midi=vm.runInNewContext(source+'\nMiniMidi',{TextDecoder});
+   const midi=new Midi(Uint8Array.from(fs.readFileSync(out+'.mid'))), left=midi.tracks.find(t=>t.name==='Left - Accompaniment');
+   assert.equal(left.notes.filter(z=>Math.abs(z.time-1)<.001&&z.midi%12===2).length,1);
+   const xml=fs.readFileSync(out+'.musicxml','utf8'), divisions=+xml.match(/<divisions>(\d+)<\/divisions>/)[1];
+   let cursor=0,last=0;const bass=[];
+   for(const [evt,tag] of xml.matchAll(/<(note|backup|forward)>([\s\S]*?)<\/\1>/g)){
+     const dur=+evt.match(/<duration>(\d+)<\/duration>/)[1];
+     if(tag==='backup'){cursor-=dur;continue;}
+     if(tag==='forward'){cursor+=dur;continue;}
+     const isChord=evt.includes('<chord/>'),at=isChord?last:cursor;
+     if(evt.includes('<staff>2</staff>')&&evt.includes('<pitch>'))bass.push([at,evt.match(/<step>([A-G])<\/step>/)[1]]);
+     if(!isChord){last=cursor;cursor+=dur;}
+   }
+   assert.deepEqual(bass.filter(([at])=>at===2*divisions),[[2*divisions,'D']]);
+   assert.deepEqual(bass.filter(([at])=>at===0),[[0,'C']]);
+ }finally{fs.rmSync(temp,{recursive:true,force:true});}
+});
