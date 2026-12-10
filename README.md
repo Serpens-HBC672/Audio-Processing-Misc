@@ -1,0 +1,46 @@
+# Audio Processing Misc
+
+从歌曲或视频的音轨转写可编辑的音符，或直接导入 MIDI、查看双谱表并导出。这里的转写不是把整首歌曲自动改编成双手钢琴谱。以下说明适用于 `collab/transcription-pipeline` 协作分支。
+
+## Windows x64：下载即用
+
+1. 登录 GitHub，在 [Windows portable piano 工作流](https://github.com/Serpens-HBC672/Audio-Processing-Misc/actions/workflows/windows-portable.yml?query=branch%3Acollab%2Ftranscription-pipeline)中打开最近一次成功运行。
+2. 滑到 **Artifacts**，下载 **Audio-Processing-Misc-Windows-x64**，解压 ZIP。
+3. 双击 `Audio-Processing-Misc-Piano-Windows-x64-Portable.exe`。不需安装 Node.js、Python 或浏览器。EXE 未签名，运行前可按[打包说明](docs/windows-release.md)核对随包附带的 `SHA256SUMS.txt`。
+
+这是 GitHub Actions 构建产物，保留 30 天，不是 GitHub Release。当前没有 Android APK。便携版可离线转写、试听和导出，不附带 Python/Demucs。
+
+## 从音频到琴谱
+
+1. **导入**：选择 MP3、WAV、FLAC、Ogg/Opus、M4A、带音轨的 MP4 或 WebM，解码后点击「分析音符」；已有 `.mid` / `.midi` 时，直接导入并点击「加载 MIDI」。
+2. **试听和修正**：点击「播放结果」，在音符时间轴上检查节奏、漏音和误报；可用「新增音符」「删除所选音符」校对，也可逐音指定左手、右手或保留未分配。顶部「当前 N 音」随编辑、撤销和重做更新；「导入 N 音」指最初载入的数量。需要更容易弹的版本时，可勾选「两手简化（仅 Basic Pitch）」，原始识别结果仍可保留。钢琴落音按音高配色，触键时有发光、粒子和薄雾，动效可关闭。
+3. **出谱**：在「琴谱视图」检查双谱表、节奏和小节，修改后点「重新渲染琴谱」。已有 MIDI 的调号、拍号、速度变化会保留；弱起和反复可按需填写，不会自动推断。如果有小节中途转调，MusicXML 保存准确位置；图像预览和 PNG/PDF 可能把调号画在小节开头，界面会提示。
+4. **导出**：用 MIDI / MusicXML 继续编辑；「琴谱」页可直接导出 MusicXML，也可导出 PNG 或多页 PDF。
+
+## 适用范围
+
+- 直接转写优先用 Basic Pitch；YIN / FFT-HPS 更适合单主旋律。识别在后台执行，可取消，音频不会上传到模型服务。
+- 有人声和伴奏的混音更容易多报、漏报。可在命令行用可选的 Demucs 钢琴／人声分轨做对照；分轨只能帮助定位原声部，不能把任意歌曲自动编成双手谱。
+- 双手简化限制每手同时音数和跨度，不保证指法或演奏难度。已在 Windows Actions 用合成 WAV 验证 EXE 启动、识别、出谱及 PNG/PDF 导出；已抽测一首真实人声混音的主唱音高；真实复杂歌曲的端到端成谱、移动真机的性能仍待验收。
+
+## 本地开发
+
+在仓库根目录启动静态服务器，再打开 `http://localhost:8000/index_optimized_v6.html`。网页版部分依赖通过 CDN 加载，离线使用优先选 Windows 便携版。
+
+```sh
+python3 -m http.server 8000
+# 在另一终端，从仓库根目录运行回归测试
+node --test tests/*.test.cjs
+```
+
+- [音频模型取舍、基准和复测命令](docs/transcription-refactor.md)
+- [制谱内核、已支持的谱面信息和限制](docs/score-roadmap.md)
+- [落音特效、性能策略和开源来源](docs/piano-impact.md)
+- [Windows 构建、验证和第三方许可说明](docs/windows-release.md)
+- [真人录音混音对照与评分工具](docs/real-audio-benchmark.md)
+- [可选的音符时值修正实验](docs/piano-duration-eval.md)
+- [双手钢琴编配试验：单旋律＋明确和弦](docs/piano-arrangement.md)
+- [音频和弦草稿：先试听校对，再生成双手编配](docs/chord-draft.md)
+- [真实人声混音的旋律基准与分轨对照](docs/vocal-mix-benchmark.md)
+- [人工确认的和声变化如何进入双手编配](docs/arrangement-annotation-check.md)
+- [从歌曲或视频生成可审核的双手编配草稿](docs/song-to-piano.md)
