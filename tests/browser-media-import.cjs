@@ -25,9 +25,9 @@ const root=path.resolve(__dirname,'..');
       b=await chromium.connectOverCDP(process.env.ELECTRON_CDP);ctx=b.contexts()[0];page=ctx.pages().find(p=>p.url().startsWith('piano://'));
       assert(page,'staged Electron window must already be open');
     } else {
-      const routes=new Map(['/app','/src/keyboard-layout.js','/src/piano-impact.js','/src/score-kernel.js'].map(n=>[n,n==='/app'?path.join(root,'index_optimized_v6.html'):path.join(root,n)]));
+      const routes=new Map(['/app','/src/keyboard-layout.js','/src/piano-impact.js','/src/score-kernel.js','/src/studio.js','/src/studio.css'].map(n=>[n,n==='/app'?path.join(root,'index_optimized_v6.html'):path.join(root,n)]));
       srv=http.createServer(async(req,res)=>{if(!routes.has(req.url)||req.method!=='GET'){res.writeHead(404).end();return;}
-        try{res.setHeader('content-type',req.url==='/app'?'text/html; charset=utf-8':'application/javascript');res.end(await fs.readFile(routes.get(req.url)));}catch{res.writeHead(500).end();}});
+        try{res.setHeader('content-type',req.url==='/app'?'text/html; charset=utf-8':req.url.endsWith('.css')?'text/css':'application/javascript');res.end(await fs.readFile(routes.get(req.url)));}catch{res.writeHead(500).end();}});
       await new Promise(r=>srv.listen(0,'127.0.0.1',r));
       b=await chromium.launch({executablePath:process.env.CHROMIUM||undefined,args:['--no-sandbox','--disable-dev-shm-usage']});
       ctx=await b.newContext({ignoreHTTPSErrors:true});page=await ctx.newPage();

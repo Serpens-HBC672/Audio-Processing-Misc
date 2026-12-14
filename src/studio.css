@@ -1,0 +1,62 @@
+/* Slate controls; paper remains white and the live piano keeps its dark stage. */
+:root { --faint:#a2adbd; --rule2:#506070; --focus:#94f5d9; scroll-padding-top:84px }
+:root[data-theme=light] {
+  color-scheme:light; --bg:#edf1f6; --panel:#fff; --inset:#f5f7fb; --well:#101923;
+  --raise:#e7ecf5; --raise2:#d9e2ed; --rule:#ccd5e2; --rule2:#8896aa;
+  --ink:#162137; --dim:#344761; --faint:#465a76; --accent:#3d49b6;
+  --accent-hi:#313b94; --accent-ink:#fff; --focus:#0055b6;
+}
+[data-theme=light] #topbar {background:#fffffff7}
+[data-theme=light] .text-slate-200, [data-theme=light] .note-toolbar {color:var(--ink)}
+[data-theme=light] .text-amber-200 {color:#8b3e00}
+[data-theme=light] .kbd {background:var(--raise)}
+[data-theme=light] button:disabled {background:#e6eaf1!important;color:#576782!important}
+[data-theme=light] .note-toolbar :is(button,input,select), [data-theme=light] .piano-fx-controls select {
+  color:var(--ink); background:var(--inset); border-color:var(--rule2)
+}
+[data-theme=light] .dropzone {border-color:#8293ac}
+[data-theme=light] #dropOverlay {color:white}
+.empty-hint {color:#bbc8d7}
+#scoreContainer {color:#000}
+#scoreContainer svg {box-shadow:0 3px 15px #152e4d1a}
+#topbar h1 {letter-spacing:.04em}
+#topbar .theme {order:4; padding:.35rem .65rem; font-size:.8rem; min-height:34px; white-space:nowrap}
+:focus-visible, .dz-actions label:focus-visible {outline:3px solid var(--focus)!important;outline-offset:2px}
+.tab:focus-visible {outline-offset:-3px}
+[hidden] {display:none!important}
+summary {min-height:26px}
+input[type=checkbox] {min-width:17px;min-height:17px}
+.studio-label,.particulars label,.movie-controls label {
+  color:var(--dim);font-weight:550;font-size:13px;display:grid;gap:.35rem;min-width:0
+}
+.particulars input,.studio-label select,.movie-controls select {
+  width:100%;min-width:0;background:var(--inset);border:1px solid var(--rule2);
+  color:var(--ink);border-radius:8px;padding:.5rem .65rem; font-size:14px;font-weight:400
+}
+.particulars input::placeholder {color:var(--faint);opacity:1}
+.particulars,.movie-controls {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:12px 0}
+#studioBox {margin:10px 0}
+.studio-hint {font-size:12px;line-height:1.65;color:var(--faint);margin-top:6px}
+#moviePanel {margin-top:14px;border-top:1px solid var(--rule);padding-top:12px}
+#moviePanel .btn-solid {width:100%;min-height:38px}
+#moviePanel h3 {font-weight:650;font-size:14px}
+#moviePanel h3 span {font-size:12px;color:var(--faint);margin-left:.5rem;font-weight:400}
+#sidebar {scroll-padding:8px; scrollbar-gutter:stable}
+#sidebar .dz-actions {flex-wrap:wrap}
+#sidebar .dz-actions button {line-height:1.5}
+#sidebar .dz-actions .btn-solid:hover:not(:disabled) {background:var(--accent-hi)}
+#sidebar .dz-actions .btn-line {border-color:var(--rule2)}
+#sidebar .dz-actions .btn-line:hover {background:var(--raise2)}
+#sidebar .adv>summary {display:list-item}
+@media(max-width:720px) {
+  #topbar {gap:8px;flex-wrap:wrap;padding:9px 12px!important}
+  #topbar .top-status {flex-basis:100%;order:5;display:flex;align-items:center;gap:8px}
+  #topbar .top-status #status {margin:0}
+  #topbar .top-meter {display:none}
+  #topbar .theme {margin-left:auto}
+  #topbar :is(.theme,button) {min-height:32px;font-size:12px;padding:6px 8px}
+  #topbar h1 {font-size:15px!important}
+  .particulars {grid-template-columns:1fr}
+  .tabbar {scroll-margin-top:94px}
+}
+[data-theme=light] #pianoSection > [class*="bg-slate-950/40"] {background:var(--inset)}

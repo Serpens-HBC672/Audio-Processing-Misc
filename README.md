@@ -2,7 +2,13 @@
 
 从歌曲或视频的音轨转写可编辑的音符，或直接导入 MIDI、查看双谱表并导出。这里的转写不是把整首歌曲自动改编成双手钢琴谱。以下说明适用于 `collab/transcription-pipeline` 协作分支。
 
-## Windows x64：下载即用
+## 本地钢琴工作室（v2 源码分支）
+
+先读 [钢琴工作室需求与验收](docs/钢琴工作室需求与验收.md)：在仓库根目录按说明安装 Python、Node.js 和 FFmpeg，执行 `npm --prefix desktop ci --ignore-scripts`、`node desktop/stage.cjs`、`python -m pip install -r tools/requirements-studio.txt`，再用 `python tools/studio.py` 启动。浏览器打开终端显示的回环地址。**旧 Windows 包不包含这次的新后端。**
+
+可选连贯的器乐主旋律草稿或最强音对照，默认继续保留原音符。琴谱支持编辑曲名与作曲者。导入 MIDI 后，在“播放与导出”可下载带合成钢琴声的 16:9 MP4。训练权重的许可和使用条件参见 [模型清单](docs/model-redistribution.md)；研究用分轨权重不打包、不自动下载。另见 [真实声乐＋钢琴反例](docs/swd-benchmark.md)。
+
+## Windows x64：原协作版下载
 
 1. 登录 GitHub，在 [Windows portable piano 工作流](https://github.com/Serpens-HBC672/Audio-Processing-Misc/actions/workflows/windows-portable.yml?query=branch%3Acollab%2Ftranscription-pipeline)中打开最近一次成功运行。
 2. 滑到 **Artifacts**，下载 **Audio-Processing-Misc-Windows-x64**，解压 ZIP。

@@ -1,0 +1,82 @@
+// UI glue only. The Python server marks its own local page; a static web page
+// or Electron build never probes a local port or sends audio to one.
+(function (root) {
+  const $ = id => document.getElementById(id);
+  const local = !!document.querySelector('meta[name="piano-studio"][content="local"]') &&
+    location.protocol === 'http:' && location.hostname === '127.0.0.1';
+  function theme(light) {
+    document.documentElement.dataset.theme = light ? 'light' : 'dark';
+    $('themeToggle').textContent = light ? '深色' : '浅色';
+    $('themeToggle').setAttribute('aria-label', light ? '切换至深色模式' : '切换至浅色模式');
+    try { localStorage.setItem('piano-theme', light ? 'light' : 'dark'); } catch {}
+  }
+  let selected;
+  try { selected = localStorage.getItem('piano-theme'); } catch {}
+  theme(selected ? selected === 'light' : matchMedia('(prefers-color-scheme: light)').matches);
+  $('themeToggle').onclick = () => theme(document.documentElement.dataset.theme !== 'light');
+  const route = $('studioRoute');
+  let controller = null;
+  function displayRoute() {
+    const client = route.value === 'browser';
+    $('transcriptionOptions').hidden = !client;
+    $('studioHint').textContent = ({
+      browser: '保留和弦或双手声部。已有 MIDI 可直接播放，不必分析。',
+      instrument: '适合旋律突出的混音。优先连贯的中高音线，低声部主奏时请对照原录音。',
+      direct: '取同一时刻力度最大的音作对照。伴奏较响时容易选错。',
+      vocals: '仅限科学研究。使用已验证的本地 Demucs 模型分离人声，CPU 较慢，也可能保留和声。'
+    })[route.value];
+    $('studioLimit').hidden = client;
+    $('btnAnalyze').textContent = client ? '分析音符' : '提取主旋律';
+  }
+  if (local) {
+    $('studioBox').hidden = $('moviePanel').hidden = false;
+    fetch('/api/studio').then(r=>r.json()).then(info=>{
+      if(info.vocals)route.add(new Option('主唱分轨 · 仅研究','vocals'));
+    }).catch(()=>{ $('studioHint').textContent='本地服务没有响应'; });
+    route.onchange = displayRoute;
+    displayRoute();
+  }
+  async function post(url, type, body, signal) {
+    const res = await fetch(url, {method:'POST', body, signal,
+      headers:{'X-Piano-Studio':'1','Content-Type':type}});
+    if (!res.ok) {
+      const info = await res.json().catch(()=>null);
+      throw new Error(info?.error || '本地工作室请求失败：'+res.status);
+    }
+    return res;
+  }
+  root.PianoStudio = {
+    get active() { return local && route.value !== 'browser'; },
+    abort(){ controller?.abort(); },
+    async analyze(file) {
+      const limit = $('studioSeconds');
+      if(!limit.value || !limit.validity.valid)throw Error('分析时长应为 1–600 秒的整数');
+      const job = controller = new AbortController();
+      const kind = await root.pianoFileKind(file);
+      const res = await post('/api/lead/'+route.value+'/'+kind+'/'+limit.valueAsNumber,
+        'application/octet-stream', file, job.signal);
+      const {notes, meta} = await res.json();
+      return {seq:notes, chords:[], meta};
+    },
+    movie(actions) {
+      const button = $('exportMovie');
+      button.onclick = async () => {
+        const notes = actions.notes();
+        if (!local || !notes.length || button.disabled) return;
+        button.disabled = true; button.setAttribute('aria-busy','true');
+        const status = $('movieStatus');
+        status.textContent = '正在本机逐帧渲染，长曲请保留此页…';
+        try {
+          const data = {fps:$('movieFps').value*1, height:$('movieHeight').value*1,
+            notes, palette:$('pianoPalette').value, particles:actions.effects()};
+          const res = await post('/api/movie','application/json',JSON.stringify(data));
+          const movie = await res.blob();
+          if (!movie.size || movie.type !== 'video/mp4') throw Error('视频响应无效');
+          actions.save(movie, 'piano.mp4');
+          status.textContent = '已导出 '+data.height+'p · '+data.fps+' 帧/秒 · 合成钢琴音轨';
+        } catch(e) { status.textContent = '未导出：'+e.message; }
+        finally { button.removeAttribute('aria-busy');button.disabled = !actions.notes().length; }
+      };
+    }
+  };
+})(window);

@@ -28,7 +28,7 @@ python3 tests/fixture.py /tmp/piano-check  # ffmpeg + libflite，用于合成语
 node --test tests/*.test.cjs
 node tests/benchmark.mjs index_optimized_v6.html /tmp/piano-check
 node tools/transcribe.mjs /tmp/piano-check/mix.mp3 /tmp/piano-direct --playable
-# 高质量 A/B：分开 venv；安装官方的 CPU/CUDA Torch 2.5.1、对应 torchaudio，及 demucs==4.0.1、soundfile；本机需 ffmpeg。没有权重许可时不重新分发。
+# 高质量 A/B：分开 venv；安装官方的 CPU/CUDA Torch 2.5.1、对应 torchaudio，及 demucs==4.0.1、soundfile；本机需 ffmpeg。仅科学研究使用已验证的可信本地缓存，不自动下载或分发模型权重。
 node tools/transcribe.mjs /tmp/piano-check/mix.mp3 /tmp/piano-ab --mode demucs-piano --compare --python /path/to/venv/bin/python
 # Web 测试: 安装 Playwright / Chromium，可设 CHROMIUM 和可选 QA_VENDOR_MAP
 node tests/browser-smoke.cjs http://localhost:8000/index_optimized_v6.html /tmp/piano-check

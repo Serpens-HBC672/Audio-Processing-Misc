@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import vm from 'node:vm';
+import {fileURLToPath} from 'node:url';
 import {execFileSync} from 'node:child_process';
 import {performance} from 'node:perf_hooks';
 import {parseArgs} from 'node:util';
@@ -36,6 +37,8 @@ try{
  const candidates=[];
  if(v.mode==='direct'||v.compare)candidates.push({route:'direct',input});
  if(v.mode!=='direct'){
+   // Never let the scientific-use-only checkpoint be fetched implicitly.
+   run(v.python,[fileURLToPath(new URL('./check_vocals.py',import.meta.url))],{timeout:45000});
    const stem=v.mode==='demucs-vocals'?'vocals':'piano';
    const wav=path.join(temp,'input.wav'), started=performance.now();
    extractAudio(input,{seconds:limit,sampleRate:44100,output:wav});

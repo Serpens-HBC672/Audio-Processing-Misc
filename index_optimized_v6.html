@@ -159,7 +159,7 @@ input[type=range],.accent-indigo-500{accent-color:var(--accent)}
 #timelineCanvas.touch-edit{touch-action:none}
 #cancelAnalysis:disabled{display:none}
 @media(max-width:700px){.note-toolbar{gap:.45rem}.note-toolbar button,.note-toolbar input,.note-toolbar select,[role=tab]{min-height:44px}.tabcol{min-width:0}.note-toolbar input{max-width:5.4rem}}
-@media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;transition-duration:.01ms!important}}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;animation-duration:0s!important;transition-duration:0s!important}}
 </style>
 <style>
 #pianoSection{scroll-margin-block-start:76px}
@@ -169,6 +169,7 @@ input[type=range],.accent-indigo-500{accent-color:var(--accent)}
 .piano-fx-controls input{accent-color:#b498ff}
 @media(pointer:coarse){.piano-fx-controls label,.piano-fx-controls select{min-height:44px}}
 </style>
+  <link rel="stylesheet" href="./src/studio.css">
 </head>
 <body class="min-h-screen text-slate-100">
 
@@ -197,6 +198,7 @@ input[type=range],.accent-indigo-500{accent-color:var(--accent)}
         从录音或视频的音轨转写音符，或导入 MIDI 校对与制谱。
       </p>
     </div>
+    <button id="themeToggle" type="button" class="btn-line theme">浅色</button>
   </header>
 
   <main class="max-w-7xl mx-auto px-4 pb-10 pt-5 grid grid-cols-1 lg:grid-cols-12 gap-4">
@@ -290,6 +292,19 @@ input[type=range],.accent-indigo-500{accent-color:var(--accent)}
         <div class="mt-4 space-y-3">
           <div class="rounded-xl border border-white/10 bg-slate-950/30 p-3">
             <div class="text-sm font-medium">算法</div>
+            <div id="studioBox" hidden>
+              <label class="studio-label">目标声部
+                <select id="studioRoute">
+                  <option value="browser">原始音符 · 保留多声部</option>
+                  <option value="instrument">主旋律 · 连贯选音</option>
+                  <option value="direct">主旋律 · 最强音对照</option>
+                </select>
+              </label>
+              <p id="studioHint" class="studio-hint"></p>
+              <label id="studioLimit" class="studio-label mt-2" hidden>分析前多少秒
+                <input id="studioSeconds" type="number" min="1" max="600" step="1" value="180" class="rounded-lg p-2">
+              </label>
+            </div>
             <div class="mt-2 grid grid-cols-2 gap-2 text-sm">
               <label class="block">
                 <div class="text-xs text-slate-300">音高算法</div>
@@ -413,6 +428,15 @@ input[type=range],.accent-indigo-500{accent-color:var(--accent)}
               <a id="downloadXml" class="px-3 py-2 rounded-xl bg-slate-800 text-sm text-center opacity-50 pointer-events-none" href="#" download="piano.musicxml">导出 MusicXML</a>
             </div>
             <div class="mt-3">
+              <div id="moviePanel" hidden>
+                <h3>钢琴卷帘视频 <span>16:9 · MP4</span></h3>
+                <div class="movie-controls">
+                  <label>清晰度<select id="movieHeight"><option value="540">540p</option><option value="720" selected>720p</option><option value="1080">1080p</option></select></label>
+                  <label>帧率<select id="movieFps"><option value="24">24 帧/秒</option><option value="30" selected>30 帧/秒</option><option value="60">60 帧/秒</option></select></label>
+                </div>
+                <button class="btn-solid" type="button" id="exportMovie" disabled>导出有声 MP4</button>
+                <p class="studio-hint" id="movieStatus" role="status">用当前音符合成钢琴声，颜色与触键光效跟随下方钢琴设置。</p>
+              </div>
               <div class="h-2 rounded-full bg-white/10 overflow-hidden"><div id="progress" role="progressbar" aria-label="音频分析进度" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" class="h-2 bg-indigo-500 w-0"></div></div>
               <div id="status" role="status" aria-live="polite" aria-atomic="true" class="mt-2 text-xs text-slate-300">就绪</div>
             </div>
@@ -523,8 +547,12 @@ input[type=range],.accent-indigo-500{accent-color:var(--accent)}
         </section>
 
         <section class="glass rounded-2xl p-4">
-          <h2 class="text-lg font-semibold">琴谱视图（MIDI → 五线谱，白底黑符号）</h2>
-          <div class="mt-1 text-xs text-slate-400">提示：上传 MIDI 并“加载 MIDI”后，此处会生成可分页的乐谱（OpenSheetMusicDisplay/VexFlow）。可导出为 PNG 或多页 PDF。</div>
+          <h2 class="text-lg font-semibold">双谱表</h2>
+          <div class="mt-1 text-xs text-slate-400">修改署名、音符或小节设置后，重新渲染再导出图片与 PDF。</div>
+          <div class="particulars">
+            <label>曲名<input type="text" id="pieceTitle" maxlength="100" placeholder="未命名"></label>
+            <label>作曲者<input type="text" id="pieceComposer" maxlength="80" placeholder="可留空"></label>
+          </div>
 
           <div class="mt-3 flex flex-col md:flex-row md:items-center md:justify-between gap-2">
             <div class="flex flex-wrap items-center gap-2">
@@ -727,7 +755,7 @@ input[type=range],.accent-indigo-500{accent-color:var(--accent)}
         step1.innerHTML = '<h2 class="step-h"><span class="stepno">1</span>导入</h2>' +
           '<div id="dropzone" class="dropzone"><div class="dz-title">拖入歌曲、带音轨的视频或 MIDI</div>' +
           '<div class="dz-sub">MP3、WAV、FLAC、Ogg，或带可解码音轨的 MP4/M4A、WebM。文件在本机读取，上限 200 MiB；MIDI 直接载入。混音识别后需要校对，暂不支持整首歌自动改编。</div>' +
-          '<div class="dz-actions"><label for="fileInput" class="btn-solid">选择音频或视频</label><label for="midiInput" class="btn-line">选择 MIDI</label></div>' +
+          '<div class="dz-actions"><button type="button" id="pickMedia" class="btn-solid">选择音频或视频</button><button type="button" id="pickMidi" class="btn-line">选择 MIDI</button></div>' +
           '<div id="dzMsg" class="dz-sub" role="status" style="margin:10px 0 0"></div></div>' +
           '<details id="fileAdvanced" class="adv"><summary>解码、试听与 MIDI 轨道</summary></details>';
         var dz = step1.querySelector('#dropzone'), box = el('span', 'sr-only-in');
@@ -754,6 +782,11 @@ input[type=range],.accent-indigo-500{accent-color:var(--accent)}
               if(!go.disabled){clearInterval(autoTimer);go.click();}
             },100);
           });
+        }
+        for (const [pick, input] of [['pickMedia','fileInput'],['pickMidi','midiInput']]) {
+          $(pick).addEventListener('click', () => $(input).click());
+          $(input).tabIndex = -1;
+          $(input).setAttribute('aria-label', $(pick).textContent);
         }
         ready($('fileInput'), $('btnDecode')); ready($('midiInput'), $('btnLoadMidi'));
         function deliver(file) {
@@ -782,6 +815,10 @@ input[type=range],.accent-indigo-500{accent-color:var(--accent)}
         algo.appendChild(adv);
         var playable = el('label','text-sm flex items-center gap-2 py-2','<input type="checkbox" id="pianoPlayable"> 两手简化（仅 Basic Pitch）');
         playable.classList.add('bp-only'); algo.appendChild(playable);
+        var opt = el('div',''); opt.id='transcriptionOptions';
+        for(const child of Array.from(algo.children).slice(1)) if(child.id!=='studioBox')opt.appendChild(child);
+        algo.append($('studioBox'),opt);
+        act.appendChild($('moviePanel'));
         var b = $('btnAnalyze'); b.textContent = '分析音符'; b.className = 'primary-wide bg-indigo-600 disabled:opacity-50'; algo.appendChild(b);
         var cancel = el('button','btn-line w-full mt-2','取消分析'); cancel.id='cancelAnalysis';
         cancel.type='button'; cancel.disabled=true; algo.appendChild(cancel);
@@ -831,7 +868,7 @@ input[type=range],.accent-indigo-500{accent-color:var(--accent)}
         var col = s1.parentElement; col.classList.add('tabcol'); col.insertBefore(bar, col.firstChild); show(0);
         function goWhen(btn, trigger, tab, after) { // 点击触发后，目标按钮变为可用（=结果就绪）时自动切到对应标签
           var armed = false; trigger.addEventListener('click', function () { armed = true; });
-          new MutationObserver(function () { if (armed && !btn.disabled) { armed = false; show(tab); if (window.innerWidth < 1024) bar.scrollIntoView({ behavior: 'smooth', block: 'start' }); if (after) after(); } }).observe(btn, { attributes: true, attributeFilter: ['disabled'] });
+          new MutationObserver(function () { if (armed && !btn.disabled) { armed = false; show(tab); if (window.innerWidth < 1024) bar.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth', block: 'start' }); if (after) after(); } }).observe(btn, { attributes: true, attributeFilter: ['disabled'] });
         }
         goWhen($('btnPlayNotes'), $('btnAnalyze'), 1); goWhen($('btnScoreRender'), $('btnLoadMidi'), 2, function () { setTimeout(function () { var z = $('scoreZoom'); if (z) { z.value = 0.85; z.dispatchEvent(new Event('input', { bubbles: true })); } }, 600); }); // 载入 MIDI 后把谱面放大到易读的默认缩放
         $('btnDecode').addEventListener('click', function () { show(0); });
@@ -850,7 +887,7 @@ input[type=range],.accent-indigo-500{accent-color:var(--accent)}
           if (mod && (k === 'z' || k === 'Z')) { b = e.shiftKey ? $('btnRedo') : $('btnUndo'); if (b && !b.disabled) { e.preventDefault(); b.click(); } return; }
           if (mod && (k === 'y' || k === 'Y')) { b = $('btnRedo'); if (b && !b.disabled) { e.preventDefault(); b.click(); } return; }
           if (mod || e.altKey) return;
-          if (k === ' ' && tag !== 'BUTTON' && tag !== 'A') { b = $('btnPlayNotes'); if (b && !b.disabled) { e.preventDefault(); b.click(); } }
+          if (k === ' ' && tag !== 'BUTTON' && tag !== 'A' && tag !== 'SUMMARY') { b = $('btnPlayNotes'); if (b && !b.disabled) { e.preventDefault(); b.click(); } }
           else if (k === 'Escape') { b = $('btnStopPlayback'); if (b && !b.disabled) b.click(); }
           else if (k >= '1' && k <= '4') show(+k - 1);
         });
@@ -863,7 +900,7 @@ input[type=range],.accent-indigo-500{accent-color:var(--accent)}
         new MutationObserver(function () { if (an.classList.contains('busy') && /分析完成|失败|❌|取消|超时|错误|已被/.test(st.textContent)) setBusy(false); }).observe(st, { childList: true, characterData: true, subtree: true });
         // 文件载入后，导入区收成一行（腾出左栏空间）
         var dz = $('dropzone'), fl = el('div', 'dz-file', ''); fl.style.cssText = 'margin:0 0 8px;color:var(--dim);font-size:12px;overflow-wrap:anywhere'; dz.insertBefore(fl, dz.querySelector('.dz-actions'));
-        var compact = function () { var t = [$('fileMeta').textContent, $('midiMeta').textContent].map(function (x) { return x.trim(); }).filter(function (x) { return x && x !== '—'; }); fl.textContent = t.length ? '已载入：' + t.join('；') : ''; if (($('fileMeta').textContent + $('midiMeta').textContent).replace(/[—\s]/g, '')) dz.classList.add('compact'); };
+        var compact = function () { var t = [$('fileMeta').textContent, $('midiMeta').textContent].map(function (x) { return x.trim(); }).filter(function (x) { return x && x !== '—' && !/^未选择/.test(x); }); fl.textContent = t.length ? '已载入：' + t.join('；') : ''; dz.classList.toggle('compact',t.length>0); };
         [$('fileMeta'), $('midiMeta')].forEach(function (m) { new MutationObserver(compact).observe(m, { childList: true, characterData: true, subtree: true }); });
         var rm2 = $('renderMeta'); if (rm2) { var rmv = function () { rm2.style.display = rm2.textContent.replace(/[—\s]/g, '') ? 'block' : 'none'; }; rmv(); new MutationObserver(rmv).observe(rm2, { childList: true, characterData: true, subtree: true }); }
         var rb = $('btnRender'); if (rb) rb.className = rb.className.replace(/bg-indigo-\S+/g, 'bg-slate-800').replace(/hover:bg-indigo-\S+/g, '');
@@ -925,6 +962,7 @@ input[type=range],.accent-indigo-500{accent-color:var(--accent)}
   <script src="./src/score-kernel.js"></script>
   <script src="./src/keyboard-layout.js"></script>
   <script src="./src/piano-impact.js"></script>
+  <script src="./src/studio.js"></script>
   <script type="module">
     // ========== 全局错误边界 ==========
     // 捕获未处理的错误和Promise拒绝，防止应用崩溃
@@ -1120,8 +1158,11 @@ input[type=range],.accent-indigo-500{accent-color:var(--accent)}
     let activeScoreMeta = null;
     let lastMidiFileSig = null;
     let midiTempoBpm = 120;
-    let scoreTitle = 'Untitled';
-
+    let scoreTitle = 'Untitled', scoreComposer = '';
+    function credit(title, composer='') {
+      $('pieceTitle').value = scoreTitle = title;
+      $('pieceComposer').value = scoreComposer = composer;
+    }
     function deriveTitleFromFilename(name) {
       if (!name) return 'Untitled';
       return String(name).replace(/\.(mid|midi|mp3|wav|flac|ogg|oga|opus|mp4|m4a|webm)$/i, '').trim() || 'Untitled';
@@ -1142,17 +1183,17 @@ input[type=range],.accent-indigo-500{accent-color:var(--accent)}
       osmd = new OSMDLib.OpenSheetMusicDisplay('scoreContainer', {
         backend: 'svg',
         // Render like real printed sheet music (title + A4 pages)
-        drawTitle: true,
         autoResize: true,
         pageFormat: 'A4_P',
         // More compact spacing so one A4 page doesn't end up with only 1–2 systems
         drawingParameters: 'compacttight',
+        drawTitle: true, drawComposer: true, stretchLastSystemLine: true,
       });
       return osmd;
     }
 
     function updateScoreMeta() {
-      const svgs = Array.from(document.querySelectorAll('#scoreContainer svg'));
+      const svgs = lastScoreXmlText ? Array.from(document.querySelectorAll('#scoreContainer svg')) : [];
       $('scoreMeta').textContent = svgs.length ? `页数：${svgs.length}` : '—';
 
       // Enable exports only when score exists
@@ -1164,13 +1205,16 @@ input[type=range],.accent-indigo-500{accent-color:var(--accent)}
       $('btnScorePreview').disabled = !(svgs.length && hasNotes);
     }
 
+    let scoreRevision = 0;
     async function renderScoreFromXml(xmlText) {
+      const revision = ++scoreRevision;
       const inst = ensureOSMD();
       if (!inst) {
         setStatus('琴谱渲染库未加载（OpenSheetMusicDisplay）', null);
         return;
       }
-      lastScoreXmlText = xmlText;
+      lastScoreXmlText = null;
+      updateScoreMeta();
       // The shared MusicXML stores the change at its timed cursor.
       // OSMD 1.8.9 can instead draw a mid-measure signature over the first beat.
       $('scoreKeyWarning').hidden = !xmlText.split('</measure>').some(bar => {
@@ -1181,10 +1225,12 @@ input[type=range],.accent-indigo-500{accent-color:var(--accent)}
       setStatus('生成琴谱中…', 65);
       try {
         await inst.load(xmlText);
+        if(revision !== scoreRevision)return;
         // Apply zoom (default is small to fit more measures per A4 page)
         const z = Number($('scoreZoom')?.value || 0.5);
         try { inst.Zoom = z; } catch (e) { try { inst.setZoom(z); } catch (e2) {} }
         inst.render();
+        lastScoreXmlText = xmlText;
         updateScoreMeta();
         setStatus(`琴谱已生成（缩放 ${z.toFixed(2)}，可导出 PNG/PDF）`, 100);
       } catch (e) {
@@ -1207,7 +1253,7 @@ input[type=range],.accent-indigo-500{accent-color:var(--accent)}
     }
 
     function getScoreSvgElements() {
-      return Array.from(document.querySelectorAll('#scoreContainer svg'));
+      return lastScoreXmlText ? Array.from(document.querySelectorAll('#scoreContainer svg')) : [];
     }
 
     function getSvgIntrinsicSize(svgEl) {
@@ -3415,6 +3461,7 @@ if (typeof module !== 'undefined') module.exports = { yin: yin, hps: hps, fft: f
 
     // Generate export files only on demand; timeline edits should not re-engrave the score.
     function refreshSeqExportLinks() {
+      ++scoreRevision;
       revokeUrl(lastMidiUrl); revokeUrl(lastXmlUrl);
       lastMidiUrl = lastXmlUrl = null;
       lastScoreXmlText = null;
@@ -3551,7 +3598,7 @@ if (typeof module !== 'undefined') module.exports = { yin: yin, hps: hps, fft: f
         ts: Date.now(),
         params: getParamsFromUI(),
         scoreMeta: structuredClone(activeScoreMeta),
-        scoreTitle,
+        scoreTitle, scoreComposer,
         noteSeq: structuredClone(noteSeq || []),
         chordSeq: structuredClone(chordSeq || []),
       };
@@ -3574,7 +3621,7 @@ if (typeof module !== 'undefined') module.exports = { yin: yin, hps: hps, fft: f
       if (!st) return;
       setParamsToUI(st.params);
       activeScoreMeta = structuredClone(st.scoreMeta || null);
-      scoreTitle = st.scoreTitle || 'Untitled';
+      credit(st.scoreTitle || 'Untitled', st.scoreComposer || '');
       noteSeq = structuredClone(st.noteSeq || []);
       tl.selectedIndex=Math.min(tl.selectedIndex, noteSeq.length-1);
       $('btnScoreRender').disabled=!noteSeq.length;
@@ -3827,6 +3874,7 @@ if (typeof module !== 'undefined') module.exports = { yin: yin, hps: hps, fft: f
       const countLabel = `当前 ${stats.notes} 音`;
       if (liveCount && liveCount.textContent !== countLabel) liveCount.textContent = countLabel;
       $('btnExportScoreXml').disabled = stats.notes === 0;
+      $('exportMovie').disabled = !stats.notes || $('exportMovie').hasAttribute('aria-busy');
       $('stats').textContent = (noteSeq?.length ? JSON.stringify(stats, null, 2) : '—');
 
       const head = (noteSeq || []).slice(0, 60).map(n => {
@@ -3964,7 +4012,7 @@ if (typeof module !== 'undefined') module.exports = { yin: yin, hps: hps, fft: f
       if([pickup,from,to].some(e=>!e.validity.valid))throw new Error('请检查弱起、反复小节的数值。');
       if(!!from.value!==!!to.value)throw new Error('反复需同时填写起止小节。');
       const xml = ScoreKernel.exportMusicXml(seq, {meta:activeScoreMeta,
-        tempo:activeScoreMeta ? tempoBpm : 120, title:scoreTitle, grandStaff:true,
+        tempo:activeScoreMeta ? tempoBpm : 120, title:scoreTitle, composer:scoreComposer, grandStaff:true,
         pickupTicks:pickup.value ? Math.round(pickup.valueAsNumber*(activeScoreMeta?.ppq||480)) : null,
         repeats:from.value?[{startMeasure:from.valueAsNumber,endMeasure:to.valueAsNumber}]:[]});
       return new Blob([xml], {type:'application/vnd.recordare.musicxml+xml'});
@@ -4218,7 +4266,7 @@ if (typeof module !== 'undefined') module.exports = { yin: yin, hps: hps, fft: f
 
       // Auto-scroll to the piano stage so users can see falling notes before sound starts.
       try {
-        $('pianoSection')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        $('pianoSection')?.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth', block: 'start' });
       } catch (e) {}
 
       // Preprocess dense sequences for smooth playback
@@ -4609,7 +4657,7 @@ if (typeof module !== 'undefined') module.exports = { yin: yin, hps: hps, fft: f
     async function decodeSelectedFile(file, kind) {
       activeScoreMeta = null;
       for(const id of ['scorePickup','scoreRepeatFrom','scoreRepeatTo']) $(id).value='';
-      scoreTitle = deriveTitleFromFilename(file.name);
+      credit(deriveTitleFromFilename(file.name));
       const myLoad = audioLoadId;
       const checkLoad = () => { if (myLoad !== audioLoadId) throw new Error('已切换到另一音频'); };
       setStatus('读取文件中…', 2);
@@ -4875,6 +4923,18 @@ if (typeof module !== 'undefined') module.exports = { yin: yin, hps: hps, fft: f
     }
 
     // ---------- Controls wiring ----------
+    for (const field of ['pieceTitle','pieceComposer']) {
+      $(field).addEventListener('input', () => {
+        scoreTitle = $('pieceTitle').value.trim() || 'Untitled';
+        scoreComposer = $('pieceComposer').value.trim();
+        refreshSeqExportLinks();
+      });
+      $(field).addEventListener('change', () => {
+        if(noteSeq?.length)pushHistory('更新乐谱署名');
+      });
+    }
+
+    PianoStudio.movie({ notes:()=>noteSeq, effects:effectEnabled, save:triggerDownloadBlob });
     $('chkLabels').addEventListener('change', updateLabelsVisibility);
     $('thr').addEventListener('input', () => $('thrLabel').textContent = Number($('thr').value).toFixed(2));
     $('smooth').addEventListener('input', () => $('smoothLabel').textContent = String($('smooth').value));
@@ -4944,7 +5004,7 @@ if (typeof module !== 'undefined') module.exports = { yin: yin, hps: hps, fft: f
       const file = e.target.files?.[0];
       if (!file) return;
 
-      const selection = ++audioLoadId;
+      const selection = ++audioLoadId; PianoStudio.abort();
       ++analyzeSeq;
       resetWorker();
       // Invalidate the previous audio synchronously, even when this selection is later rejected.
@@ -4985,7 +5045,7 @@ if (typeof module !== 'undefined') module.exports = { yin: yin, hps: hps, fft: f
       const file = e.target.files?.[0];
       if (!file) return;
 
-      const selection=++audioLoadId;
+      const selection=++audioLoadId; PianoStudio.abort();
       ++analyzeSeq;resetWorker();
       decodedBuffer=null;$('btnAnalyze').disabled=true;$('btnDecode').disabled=true;
       $('btnPlayOriginal').disabled=true;$('btnLoadMidi').disabled=true;
@@ -5023,7 +5083,7 @@ if (typeof module !== 'undefined') module.exports = { yin: yin, hps: hps, fft: f
 
       try {
         $('btnLoadMidi').disabled = true;
-        scoreTitle = deriveTitleFromFilename(file.name);
+        credit(deriveTitleFromFilename(file.name));
         setStatus('解析 MIDI…', 8);
 
         // Parse MIDI (cache by signature)
@@ -5206,7 +5266,7 @@ if (typeof module !== 'undefined') module.exports = { yin: yin, hps: hps, fft: f
     });
 
     $('cancelAnalysis')?.addEventListener('click',()=>{
-      ++analyzeSeq; analyzerPool.cancel('analyze','分析已取消');
+      ++analyzeSeq; PianoStudio.abort(); analyzerPool.cancel('analyze','分析已取消');
       $('cancelAnalysis').disabled=true; setStatus('分析已取消；可以重新分析。',0);
     });
     $('btnAnalyze').addEventListener('click', async () => {
@@ -5236,7 +5296,16 @@ if (typeof module !== 'undefined') module.exports = { yin: yin, hps: hps, fft: f
 
       const opts = getParamsFromUI(), expectedRun = analyzeSeq + 1;
       try {
-        const { seq, chords, meta } = await analyzeInWorker(decodedBuffer, opts);
+        const local = PianoStudio.active;
+        if(local) {
+          ++analyzeSeq;
+          setStatus('在本机提取主旋律…', 30);
+        }
+        const { seq, chords, meta } = local
+          ? await PianoStudio.analyze($('fileInput').files[0])
+          : await analyzeInWorker(decodedBuffer, opts);
+        if(expectedRun!==analyzeSeq)return;
+        if(local && !seq.length)throw new Error('未检出主旋律，请换个模式或片段。');
         chordSeq = chords || [];
         noteSeq = meta.algo === 'bp' ? (seq || []) : enrichWithChordsIfSparse((seq || []), chordSeq, meta); // Basic Pitch 已是复音，不再补和声
         const enriched = (noteSeq.length > (seq || []).length);
@@ -5250,12 +5319,14 @@ if (typeof module !== 'undefined') module.exports = { yin: yin, hps: hps, fft: f
         refreshResultPanels(meta);
         redrawTimeline();
         updateActionButtons();
-        setStatus(`分析完成：识别 ${noteSeq.length} 音，和弦 ${chordSeq.length}，耗时 ${meta.ms}ms${meta.engine ? '（' + meta.engine + '）' : ''}`, 100);
+        setStatus(local ? `分析完成：主旋律草稿 ${seq.length} 音 · ${meta.ms}ms，请试听校对` : `分析完成：识别 ${noteSeq.length} 音，和弦 ${chordSeq.length}，耗时 ${meta.ms}ms${meta.engine ? '（' + meta.engine + '）' : ''}`, 100);
       } catch (e) {
         if(expectedRun===analyzeSeq) setStatus('分析失败：' + (e?.message || e), 0);
       } finally {
-        if($('cancelAnalysis'))$('cancelAnalysis').disabled=true;
-        updateActionButtons();
+        if(expectedRun===analyzeSeq || $('cancelAnalysis').disabled) {
+          $('cancelAnalysis').disabled=true;
+          updateActionButtons();
+        }
       }
     });
 

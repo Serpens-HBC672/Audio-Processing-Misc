@@ -286,7 +286,10 @@
 
   function exportMusicXml(seq, options = {}) {
     const s = makeScore(seq,options);
-    const title = escape(options.title || 'Piano');
+    const credit = value => escape(String(value).replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g,'').trim());
+    const title = credit(options.title || 'Piano');
+    const composer = credit(options.composer || '');
+    const identification = composer ? '<identification><creator type="composer">'+composer+'</creator></identification>' : '';
     const tempoXml = e => '<direction placement="above"><direction-type><metronome><beat-unit>quarter</beat-unit><per-minute>'+
       e.bpm.toFixed(4).replace(/\.?0+$/,'')+'</per-minute></metronome></direction-type>'+
       (e.offset ? '<offset>'+e.offset+'</offset>' : '')+'<sound tempo="'+e.bpm+'"/></direction>';
@@ -353,7 +356,7 @@
       return x+'</measure>';
     }).join('\n');
     return '<?xml version="1.0" encoding="UTF-8"?>\n<score-partwise version="3.1"><work><work-title>'+title+
-      '</work-title></work><movement-title>'+title+'</movement-title><part-list><score-part id="P1"><part-name>Piano</part-name>'+
+      '</work-title></work><movement-title>'+title+'</movement-title>'+identification+'<part-list><score-part id="P1"><part-name>Piano</part-name>'+
       '</score-part></part-list><part id="P1">'+body+'</part></score-partwise>';
   }
 
