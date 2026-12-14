@@ -31,7 +31,7 @@ const root=path.resolve(__dirname,'..');
       await new Promise(r=>srv.listen(0,'127.0.0.1',r));
       b=await chromium.launch({executablePath:process.env.CHROMIUM||undefined,args:['--no-sandbox','--disable-dev-shm-usage']});
       ctx=await b.newContext({ignoreHTTPSErrors:true});page=await ctx.newPage();
-      await page.route('https://cdn.jsdelivr.net/**',r=>vendor[r.request().url()]?r.fulfill({path:vendor[r.request().url()],contentType:'application/javascript'}):r.continue());
+      await page.route('https://cdn.jsdelivr.net/**',r=>vendor[r.request().url()]?r.fulfill({path:vendor[r.request().url()],contentType:'application/javascript',headers:{'access-control-allow-origin':'*'}}):r.continue());
       await page.goto('http://127.0.0.1:'+srv.address().port+'/app',{waitUntil:'domcontentloaded'});
     }
     const errors=[],uploads=[];page.on('pageerror',e=>errors.push(String(e)));

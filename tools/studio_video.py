@@ -1,10 +1,16 @@
 """Deterministic, offline MIDI-note movie. No microphone, screen capture or samples."""
 import math
 import subprocess
+import threading
 import wave
 
 import numpy as np
 from PIL import Image, ImageDraw, ImageColor
+
+if __package__:
+    from .studio_process import child
+else:
+    from studio_process import child
 
 RATE = 44100
 FALL, INTRO, RELEASE, END = 1.6, 0.24, 0.45, 0.68
@@ -48,7 +54,7 @@ def checked(data):
     return events, math.ceil((span + END) * fps), fps, h
 
 
-def synth(events, samples, output):
+def synth(events, samples, output, *, cancelled=None):
     """Reuse a common note clock; bounded, per-note additive synthesis."""
     mix = np.zeros(samples, np.float32)
     for start, end, pitch, vel, _ in events:
@@ -56,6 +62,8 @@ def synth(events, samples, output):
         hz = 440 * 2**((pitch-69)/12)
         # Chunk long pedal holds instead of materializing a 10-minute envelope.
         for i in range(begin, stop, RATE*2):
+            if cancelled and cancelled():
+                raise ConnectionAbortedError
             t = np.arange(i-begin, min(i + RATE*2, stop)-begin) / RATE
             phase = 2*math.pi*hz*t
             line = np.sin(phase) + (.24+.1*vel)*np.sin(2.001*phase)*np.exp(-2*t)
@@ -141,12 +149,49 @@ def _paint_ribbon(g, box, paints):
             g.line((x+n, bottom-1, right-n, bottom-1), fill=cap)
 
 
+def _spark_sprite(tint, radius, level):
+    """Small white core, tinted halo, transparent edge. Cached per movie."""
+    y, x = np.ogrid[-radius:radius+1, -radius:radius+1]
+    distance = np.sqrt(x*x + y*y) / radius
+    core = np.clip(1 - distance/.3, 0, 1)[..., None]
+    rgb = tint + core * (255 - np.asarray(tint))
+    alpha = (255 * level/24) * np.clip(1 - distance, 0, 1)**1.6
+    return Image.fromarray(np.dstack((rgb, alpha)).round().astype(np.uint8))
+
+
+def _paint_sparks(img, visible, t, strike, keyboard, paints, cache):
+    w, h = img.size
+    radius = max(4, round(h * .011))
+    # Cap only effects, never the notes. Newest attacks win at high density.
+    budget = 20
+    for start, _, p, vel, color in reversed(visible):
+        if start > t:
+            continue
+        age = (t-start)/.48
+        if age >= 1 or not budget:
+            break
+        level = round(24 * (1-age)**2 * (.64+.36*vel))
+        if not level:
+            continue
+        budget -= 1
+        key = (color, level)
+        if key not in cache:
+            cache[key] = _spark_sprite(paints[color][0], radius, level)
+        sprite = cache[key]
+        x, x2, _ = keyboard[p]
+        for j in range(7):
+            dx = (j-3)*w*.016*age
+            dy = (h*.08 + h*.09*(j*7%5)/5) * age * (1.6-age)
+            center = round((x+x2)/2+dx), round(strike-4-dy)
+            img.paste(sprite, (center[0]-radius, center[1]-radius), sprite)
+
+
 def movie(events, frames, fps, h, particles):
     w = RESOLUTIONS[h]
     keyboard, strike = dict(keys(w)), round(h*.815)
     base = _roll_look(w, h, strike, keyboard)
     paints = {color: _note_tints(color) for color in {e[4] for e in events}}
-    cursor, visible = 0, []
+    cursor, visible, sparks = 0, [], {}
     for i in range(frames):
         t = i / fps
         while cursor < len(events) and events[cursor][0] - FALL <= t:
@@ -156,21 +201,28 @@ def movie(events, frames, fps, h, particles):
         img = base.copy()
         g = ImageDraw.Draw(img)
         pressed = {}
-        for start, end, p, vel, color in visible:
-            x, x2, _ = keyboard[p]
-            top = max(0, round(strike*(1-(end-t)/FALL)))
-            bottom = min(strike, round(strike*(1-(start-t)/FALL)))
-            if bottom > top:
-                _paint_ribbon(g, (x+1, top, x2-1, bottom), paints[color])
-            if start <= t < max(end, start+1/fps):
-                pressed[p] = color
-            age = (t-start)/.48
-            if particles and 0 <= age <= 1:
-                for j in range(7):
-                    dx = (j-3)*w*.016*age
-                    dy = (h*.08 + h*.09*(j*7%5)/5) * age * (1.6-age)
-                    px, py, r = (x+x2)/2+dx, strike-4-dy, (1-age)*3*vel+.5
-                    g.ellipse((px-r,py-r,px+r,py+r), fill=color)
+        # Use the same layering as the keyboard: a later white-key onset
+        # must not cover the adjacent black-key ribbon.
+        last_top = {}
+        for black in (False, True):
+            for start, end, p, _, color in visible:
+                x, x2, dark = keyboard[p]
+                if dark != black:
+                    continue
+                top = max(0, round(strike*(1-(end-t)/FALL)))
+                bottom = min(strike, round(strike*(1-(start-t)/FALL)))
+                # Separate touching attacks by two empty rows. Only trim a
+                # future ribbon; never move the key-down or note-off clock.
+                if (start > t and p in last_top and 0 <= last_top[p]-bottom < 3
+                        and bottom-top >= 4):
+                    bottom = last_top[p] - 3
+                if bottom > top:
+                    _paint_ribbon(g, (x+1, top, x2-1, bottom), paints[color])
+                    last_top[p] = top
+                if start <= t < max(end, start+1/fps):
+                    pressed[p] = color
+        if particles:
+            _paint_sparks(img, visible, t, strike, keyboard, paints, sparks)
         # Only pressed keys get fresh paint. Ivory highlights respect the
         # neighboring ebony silhouette; ebony highlights are painted last.
         for black in (False, True):
@@ -199,24 +251,39 @@ def movie(events, frames, fps, h, particles):
         yield img.tobytes()
 
 
-def render(data, directory):
+def _read_tail(pipe, tail):
+    # Drain continuously so a failing encoder cannot block on a full pipe.
+    while chunk := pipe.read(4096):
+        tail.extend(chunk)
+        del tail[:-4096]
+
+
+def render(data, directory, *, cancelled=None):
     events, frames, fps, h = checked(data)
     audio, output = directory/"keys.wav", directory/"performance.mp4"
-    synth(events, round(frames*RATE/fps), audio)
+    synth(events, round(frames*RATE/fps), audio, cancelled=cancelled)
     args = ["ffmpeg", "-hide_banner", "-loglevel", "error", "-nostdin", "-n",
             "-f", "rawvideo", "-pixel_format", "rgb24", "-video_size",
             f"{RESOLUTIONS[h]}x{h}", "-framerate", str(fps), "-i", "pipe:0",
             "-i", str(audio), "-map", "0:v:0", "-map", "1:a:0",
             "-c:v", "libx264", "-threads", "2", "-crf", "18", "-preset", "veryfast",
             "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "160k", "-movflags", "+faststart", str(output)]
-    with subprocess.Popen(args, stdin=subprocess.PIPE, stdout=subprocess.DEVNULL) as proc:
+    tail = bytearray()
+    with child(args, cancelled=cancelled, stdin=subprocess.PIPE, stdout=subprocess.DEVNULL,
+               stderr=subprocess.PIPE) as proc:
+        reader = threading.Thread(target=_read_tail, args=(proc.stderr, tail), daemon=True)
+        reader.start()
+        pipe_error = None
         try:
-            for frame in movie(events, frames, fps, h, data.get("particles") is True):
-                proc.stdin.write(frame)
-            proc.stdin.close()
-            if proc.wait(timeout=60):
-                raise RuntimeError("FFmpeg 视频编码失败，请检查 libx264 和 AAC")
-        finally:
-            if proc.poll() is None:
-                proc.kill()
+            with proc.stdin:
+                for frame in movie(events, frames, fps, h, data.get("particles") is True):
+                    proc.stdin.write(frame)
+        except BrokenPipeError as exc:
+            # Not an HTTP disconnect. Surface the encoder failure as a 500.
+            pipe_error = exc
+        code = proc.wait(timeout=60)
+        reader.join()
+        if code or pipe_error:
+            detail = tail.decode("utf-8", errors="replace").strip()
+            raise RuntimeError("FFmpeg 视频编码失败：" + detail) from pipe_error
     return output

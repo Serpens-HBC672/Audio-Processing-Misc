@@ -10,7 +10,7 @@ const assert=require('node:assert/strict');
   for(const [name,device] of [['desktop',{viewport:{width:1360,height:900}}],['mobile',devices['iPhone 13']]]){
    const page=await browser.newPage(device), errors=[];
    page.on('pageerror',e=>errors.push(e.message));
-   await page.route('https://cdn.jsdelivr.net/**',r=>cfg[r.request().url()]?r.fulfill({path:cfg[r.request().url()],contentType:'application/javascript'}):r.continue());
+   await page.route('https://cdn.jsdelivr.net/**',r=>cfg[r.request().url()]?r.fulfill({path:cfg[r.request().url()],contentType:'application/javascript',headers:{'access-control-allow-origin':'*'}}):r.continue());
    await page.goto(url,{waitUntil:'domcontentloaded'});
    await page.waitForFunction(()=>window.__appReady);
    await page.evaluate(()=>{

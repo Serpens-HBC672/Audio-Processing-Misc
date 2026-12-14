@@ -51,31 +51,54 @@
     async analyze(file) {
       const limit = $('studioSeconds');
       if(!limit.value || !limit.validity.valid)throw Error('分析时长应为 1–600 秒的整数');
+      controller?.abort();
       const job = controller = new AbortController();
-      const kind = await root.pianoFileKind(file);
-      const res = await post('/api/lead/'+route.value+'/'+kind+'/'+limit.valueAsNumber,
-        'application/octet-stream', file, job.signal);
-      const {notes, meta} = await res.json();
-      return {seq:notes, chords:[], meta};
+      const mode = route.value, seconds = limit.valueAsNumber;
+      try {
+        const kind = await root.pianoFileKind(file);
+        if (job.signal.aborted) throw new DOMException('分析已取消', 'AbortError');
+        const res = await post('/api/lead/'+mode+'/'+kind+'/'+seconds,
+          'application/octet-stream', file, job.signal);
+        const {notes, meta} = await res.json();
+        return {seq:notes, chords:[], meta};
+      } finally {
+        if (controller === job) controller = null;
+      }
     },
     movie(actions) {
       const button = $('exportMovie');
+      const cancel = document.createElement('button');
+      cancel.type = 'button';
+      cancel.id = 'cancelMovie';
+      cancel.className = 'btn-line w-full mt-2';
+      cancel.textContent = '取消导出';
       button.onclick = async () => {
         const notes = actions.notes();
         if (!local || !notes.length || button.disabled) return;
         button.disabled = true; button.setAttribute('aria-busy','true');
         const status = $('movieStatus');
+        const job = new AbortController();
+        cancel.onclick = () => job.abort();
+        button.after(cancel);
         status.textContent = '正在本机逐帧渲染，长曲请保留此页…';
         try {
           const data = {fps:$('movieFps').value*1, height:$('movieHeight').value*1,
             notes, palette:$('pianoPalette').value, particles:actions.effects()};
-          const res = await post('/api/movie','application/json',JSON.stringify(data));
+          const res = await post('/api/movie','application/json',JSON.stringify(data),job.signal);
           const movie = await res.blob();
+          if (job.signal.aborted) return;
           if (!movie.size || movie.type !== 'video/mp4') throw Error('视频响应无效');
           actions.save(movie, 'piano.mp4');
           status.textContent = '已导出 '+data.height+'p · '+data.fps+' 帧/秒 · 合成钢琴音轨';
-        } catch(e) { status.textContent = '未导出：'+e.message; }
-        finally { button.removeAttribute('aria-busy');button.disabled = !actions.notes().length; }
+        } catch(e) {
+          if (!job.signal.aborted) status.textContent = '未导出：'+e.message;
+        } finally {
+          if (job.signal.aborted) status.textContent = '已取消导出';
+          cancel.remove();
+          cancel.onclick = null;
+          button.removeAttribute('aria-busy');
+          button.disabled = !actions.notes().length;
+        }
       };
     }
   };

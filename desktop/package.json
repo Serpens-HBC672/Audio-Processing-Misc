@@ -8,6 +8,7 @@
   "scripts": {
     "stage": "node stage.cjs",
     "test": "node --test package.test.cjs",
+    "smoke:win": "electron smoke.cjs",
     "start": "npm run stage && electron .",
     "dist:win": "npm run stage && electron-builder --win portable --x64 --publish never"
   },
@@ -19,7 +20,8 @@
     "jspdf": "2.5.1",
     "jszip": "3.10.1",
     "lamejs": "1.2.1",
-    "opensheetmusicdisplay": "1.8.9"
+    "opensheetmusicdisplay": "1.8.9",
+    "playwright-core": "1.66.0"
   },
   "build": {
     "appId": "org.audioprocessingmisc.piano",
@@ -28,7 +30,7 @@
     "asar": true,
     "asarUnpack": ["stage/vendor/lame.min.js"],
     "directories": { "output": "dist" },
-    "files": ["main.cjs", "smoke.cjs", "fixtures/smoke-tone.mp4", "stage/**"],
+    "files": ["main.cjs", "stage/**"],
     "win": {"target": "portable", "signAndEditExecutable": false},
     "portable": {"requestExecutionLevel": "user"}
   }

@@ -7,7 +7,6 @@ protocol.registerSchemesAsPrivileged([{
   privileges: { standard: true, secure: true, supportFetchAPI: true, corsEnabled: true },
 }]);
 const stage = path.join(__dirname, 'stage');
-const smoke = process.argv.find(arg => arg.startsWith('--piano-smoke-result='))?.slice('--piano-smoke-result='.length);
 const mime = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8', '.json': 'application/json', '.css': 'text/css', '.wasm': 'application/wasm', '.svg': 'image/svg+xml', '.png': 'image/png', '.txt': 'text/plain; charset=utf-8' };
 const csp = [
   "default-src 'none'", "script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'",
@@ -38,22 +37,16 @@ app.whenReady().then(async () => {
   ses.webRequest.onBeforeRequest({ urls: ['http://*/*', 'https://*/*', 'ws://*/*', 'wss://*/*'] },
     (_details, callback) => callback({ cancel: true }));
   win = new BrowserWindow({
-    width: 1260, height: 890, minWidth: 480, minHeight: 560, show: !smoke,
+    width: 1260, height: 890, minWidth: 480, minHeight: 560,
     autoHideMenuBar: true, backgroundColor: '#101323',
-    webPreferences: { sandbox: true, contextIsolation: true, nodeIntegration: false, webSecurity: true,
-      backgroundThrottling: !smoke },
+    webPreferences: { sandbox: true, contextIsolation: true, nodeIntegration: false, webSecurity: true },
   });
   win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
   win.webContents.on('will-navigate', event => event.preventDefault());
   win.webContents.on('will-attach-webview', event => event.preventDefault());
   await win.loadURL('piano://app/index.html');
-  if (smoke) {
-    await require('./smoke.cjs').run(win, smoke);
-    app.exit(0);
-  }
-}).catch(async error => {
+}).catch(error => {
   console.error(error);
-  if (smoke) await fs.writeFile(smoke, JSON.stringify({ ok: false, error: String(error.stack || error) })).catch(() => {});
   app.exit(1);
 });
 app.on('window-all-closed', () => app.quit());

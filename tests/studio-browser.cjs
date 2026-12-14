@@ -47,7 +47,10 @@ async function run(){
     page=await browser.newPage({viewport:{width:1440,height:940},acceptDownloads:true,colorScheme:'light'});
     const errors=[];
     page.on('pageerror',e=>errors.push(e.message));
-    page.on('console',m=>{if(m.type()==='error')console.error('browser:',m.text().slice(0,200));});
+    page.on('console',m=>{
+      if (m.text().includes('回退主线程')) errors.push(m.text());
+      if (m.type()==='error') console.error('browser:', m.text().slice(0,200));
+    });
     page.setDefaultTimeout(10000);
     const el=id=>page.locator('#'+id);
     const shot=name=>page.screenshot({path:save(name+'.png')});
@@ -105,6 +108,20 @@ async function run(){
     await page.waitForFunction(()=>document.querySelector('.key-pressed-white,.key-pressed-black'));
     await el('pianoSection').screenshot({path:save('piano.png')});
     await el('btnStopPlayback').click();
+    await el('btnRender').click();
+    await page.waitForFunction(()=>document.querySelector('#downloadMp3').href.startsWith('blob:'));
+    const encoders = await Promise.all(page.workers().map(w=>w.evaluate(()=>Boolean(self.lamejs))));
+    assert(encoders.includes(true), 'local MP3 encoder was not loaded by a worker');
+    const started = page.waitForRequest(req=>req.url().endsWith('/api/movie'));
+    await el('movieHeight').selectOption('1080');
+    await el('movieFps').selectOption('60');
+    await el('exportMovie').click();
+    await started;
+    await el('cancelMovie').click();
+    await page.waitForFunction(()=>document.querySelector('#movieStatus').textContent.includes('已取消'));
+    await el('cancelMovie').waitFor({state:'detached'});
+    // Allow the loopback disconnect monitor to reap the encoder before retrying.
+    await page.waitForTimeout(750);
     for(const [h,fps] of [[720,30],[540,24],[1080,60]]){
       const name='movie-'+h+'.mp4';
       await el('movieHeight').selectOption(String(h));await el('movieFps').selectOption(String(fps));
