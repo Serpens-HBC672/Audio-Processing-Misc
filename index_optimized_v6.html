@@ -1172,6 +1172,14 @@ input[type=range],.accent-indigo-500{accent-color:var(--accent)}
             const channel = (n.channel ?? t.channel) & 15;
             ev.push({ tick: a, ord: 1, bytes: [0x90 | channel, m, v] }, { tick: b, ord: 0, bytes: [0x80 | channel, m, 0] });
           }
+          // Only the offline solo piano CLI sets sustain; keep physical key-ups intact.
+          for (const s of t.sustain || []) {
+            const start = ticks(s.start), end = ticks(s.end);
+            if (end <= start) continue; // No duration after tick quantization.
+            const status = 0xb0 | (t.channel & 15);
+            ev.push({tick:start, ord:-1, bytes:[status,64,127]},
+                    {tick:end, ord:-2, bytes:[status,64,0]});
+          }
           chunk(ev);
         }
         return new Uint8Array(out);

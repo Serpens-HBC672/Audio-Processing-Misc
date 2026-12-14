@@ -8,13 +8,17 @@ import {execFileSync} from 'node:child_process';
 import {performance} from 'node:perf_hooks';
 import {parseArgs} from 'node:util';
 import {checkMediaPath,extractAudio} from './local-media.mjs';
-const { values:v, positionals } = parseArgs({allowPositionals:true, options:{
+const { values:v, positionals, tokens } = parseArgs({allowPositionals:true,tokens:true, options:{
   mode:{type:'string',default:'direct'}, python:{type:'string',default:'python3'},
   device:{type:'string',default:'cpu'}, 'min-ms':{type:'string',default:'128'}, onset:{type:'string',default:'0.50'}, frame:{type:'string',default:'0.30'},
   'max-seconds':{type:'string',default:'180'}, playable:{type:'boolean'}, compare:{type:'boolean'}
 }});
-if(positionals.length!==2 || !['direct','demucs-piano','demucs-vocals'].includes(v.mode) || !['cpu','cuda'].includes(v.device)){
-  throw new Error('Usage: node tools/transcribe.mjs media-file output-prefix [--mode direct|demucs-piano|demucs-vocals] [--compare] [--playable] [--python PATH] [--device cpu|cuda] [--min-ms N] [--onset 0..1] [--frame 0..1]');
+if(positionals.length!==2 || !['direct','demucs-piano','demucs-vocals','transkun-piano'].includes(v.mode) || !['cpu','cuda'].includes(v.device)){
+  throw new Error('Usage: node tools/transcribe.mjs media-file output-prefix [--mode direct|demucs-piano|demucs-vocals|transkun-piano] [--compare] [--playable] [--python PATH] [--device cpu|cuda] [--min-ms N] [--onset 0..1] [--frame 0..1]');
+}
+const transkun=v.mode==='transkun-piano';
+if(transkun && (v.device!=='cpu'||tokens.some(t=>t.kind==='option'&&['compare','playable','min-ms','onset','frame'].includes(t.name)))){
+  throw new Error('transkun-piano is CPU only and does not accept --compare, --playable or Basic Pitch thresholds');
 }
 const minMs=Number(v['min-ms']), limit=Number(v['max-seconds']);
 if(!Number.isFinite(minMs)||minMs<0||minMs>1000||!Number.isFinite(limit)||limit<1||limit>600) throw new Error('Invalid duration limits');
@@ -24,13 +28,34 @@ const input=checkMediaPath(positionals[0]), destination=path.resolve(positionals
 const temp=fs.mkdtempSync(path.join(os.tmpdir(),'piano-eval-'));
 const run=(cmd,args,over={})=>execFileSync(cmd,args,{maxBuffer:256*1024*1024,timeout:180000,...over});
 const start=performance.now();
-try{
+function runTranskun(Midi) {
+ const wav=path.join(temp,'input.wav'), out=path.join(temp,'keys.json');
+ if(['.json','.mid'].some(ext=>fs.existsSync(destination+ext)))throw Error('Use a new output prefix');
+ extractAudio(input,{seconds:limit,sampleRate:44100,output:wav});
+ const started=performance.now();
+ run(v.python,[fileURLToPath(new URL('./transkun_piano.py',import.meta.url)),wav,out],{timeout:900000});
+ const {sourceAnalyzedSeconds,notes,sustain}=JSON.parse(fs.readFileSync(out,'utf8'));
+ const midi=new Midi(); midi.header.setTempo(120);
+ const track=midi.addTrack();
+ track.sustain=sustain;
+ for(const n of notes)track.addNote({midi:n.midi,time:n.start,duration:n.dur,velocity:n.vel});
+ const bytes=midi.toArray();
+ const meta={route:v.mode,engine:'Transkun 2.0.1 CPU',release:'physical-key',sourceAnalyzedSeconds,
+   transcriptionMs:Math.round(performance.now()-started),totalProcessMs:Math.round(performance.now()-start),
+   rawNoteCount:notes.length};
+ fs.writeFileSync(destination+'.json',JSON.stringify({meta,notes,sustain},null,2)+'\n',{flag:'wx'});
+ fs.writeFileSync(destination+'.mid',bytes,{flag:'wx'});
+ console.log(JSON.stringify(meta));
+}
+
+async function main(){
  const html=fs.readFileSync(new URL('../index_optimized_v6.html',import.meta.url),'utf8').replace(/\r\n/g,'\n');
  const ctx=vm.createContext({performance,postMessage(){},window:{}});
  const extract=re=>{const s=html.match(re)?.[1];if(!s)throw new Error('Bundled engine not found');return s;};
+ vm.runInContext(extract(/(class MiniMidi \{[\s\S]*?)\n    const Midi = MiniMidi;/)+'\nthis.Midi=MiniMidi;',ctx);
+ if(transkun)return runTranskun(ctx.Midi);
  vm.runInContext(extract(/<script>(window\.__BP = .*?)<\/script>/s),ctx);
  vm.runInContext(extract(/const WORKER_SRC = `\n([\s\S]*?)\n`;/),ctx);
- vm.runInContext(extract(/(class MiniMidi \{[\s\S]*?)\n    const Midi = MiniMidi;/)+'\nthis.Midi=MiniMidi;',ctx);
  const model=ctx.window.__BP;
  const read=k=>Uint8Array.from(Buffer.from(model[k],'base64')).buffer;
  await ctx.bpPrepare({key:'cli',spec:model.spec,w:read('w'),simd:read('simd'),scalar:read('scalar')});
@@ -71,4 +96,5 @@ try{
   fs.writeFileSync(outPath+'.mid',midi.toArray(),{flag:'wx'});
   console.log(JSON.stringify(meta));
  }
-} finally { fs.rmSync(temp,{recursive:true,force:true}); }
+}
+try{ await main(); } finally { fs.rmSync(temp,{recursive:true,force:true}); }
