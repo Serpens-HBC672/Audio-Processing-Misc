@@ -1,0 +1,6 @@
+{
+  "title": "A Short Walk (piano sketch)",
+  "bpm": 96,
+  "beatsPerBar": 4,
+  "bars": ["Cmaj7", "Am7", "Dm7", "G7", "C/E", "F", "G7", "C"]
+}
