@@ -4,17 +4,24 @@
   const $ = id => document.getElementById(id);
   const local = !!document.querySelector('meta[name="piano-studio"][content="local"]') &&
     location.protocol === 'http:' && location.hostname === '127.0.0.1';
+  const toggle = $('themeToggle');
   function theme(light) {
     document.documentElement.dataset.theme = light ? 'light' : 'dark';
-    $('themeToggle').textContent = light ? '深色' : '浅色';
-    $('themeToggle').setAttribute('aria-label', light ? '切换至深色模式' : '切换至浅色模式');
+    if (!toggle) return;
+    toggle.textContent = light ? '深色' : '浅色';
+    toggle.setAttribute('aria-label', light ? '切换至深色模式' : '切换至浅色模式');
     try { localStorage.setItem('piano-theme', light ? 'light' : 'dark'); } catch {}
   }
   let selected;
   try { selected = localStorage.getItem('piano-theme'); } catch {}
-  theme(selected ? selected === 'light' : matchMedia('(prefers-color-scheme: light)').matches);
-  $('themeToggle').onclick = () => theme(document.documentElement.dataset.theme !== 'light');
+  theme(selected ? selected === 'light' : root.matchMedia?.('(prefers-color-scheme: light)').matches);
+  if (toggle) toggle.onclick = () => theme(document.documentElement.dataset.theme !== 'light');
   const route = $('studioRoute');
+  // A partial/static shell must never expose a local action or upload a file.
+  const ready = local && ['studioBox','studioRoute','studioSeconds','transcriptionOptions',
+    'studioHint','studioLimit','btnAnalyze'].every(id => $(id));
+  const movieReady = local && ['moviePanel','exportMovie','movieStatus','movieFps',
+    'movieHeight','pianoPalette'].every(id => $(id));
   let controller = null;
   function displayRoute() {
     const client = route.value === 'browser';
@@ -28,8 +35,9 @@
     $('studioLimit').hidden = client;
     $('btnAnalyze').textContent = client ? '分析音符' : '提取主旋律';
   }
-  if (local) {
-    $('studioBox').hidden = $('moviePanel').hidden = false;
+  if (movieReady) $('moviePanel').hidden = false;
+  if (ready) {
+    $('studioBox').hidden = false;
     fetch('/api/studio').then(r=>r.json()).then(info=>{
       if(info.vocals)route.add(new Option('主唱分轨 · 仅研究','vocals'));
     }).catch(()=>{ $('studioHint').textContent='本地服务没有响应'; });
@@ -46,9 +54,10 @@
     return res;
   }
   root.PianoStudio = {
-    get active() { return local && route.value !== 'browser'; },
+    get active() { return ready && route.value !== 'browser'; },
     abort(){ controller?.abort(); },
     async analyze(file) {
+      if (!ready || route.value === 'browser') throw Error('本机主旋律分析不可用');
       const limit = $('studioSeconds');
       if(!limit.value || !limit.validity.valid)throw Error('分析时长应为 1–600 秒的整数');
       controller?.abort();
@@ -60,12 +69,14 @@
         const res = await post('/api/lead/'+mode+'/'+kind+'/'+seconds,
           'application/octet-stream', file, job.signal);
         const {notes, meta} = await res.json();
+        if (job.signal.aborted) throw new DOMException('分析已取消', 'AbortError');
         return {seq:notes, chords:[], meta};
       } finally {
         if (controller === job) controller = null;
       }
     },
     movie(actions) {
+      if (!movieReady) return;
       const button = $('exportMovie');
       const cancel = document.createElement('button');
       cancel.type = 'button';
@@ -74,7 +85,7 @@
       cancel.textContent = '取消导出';
       button.onclick = async () => {
         const notes = actions.notes();
-        if (!local || !notes.length || button.disabled) return;
+        if (!notes.length || button.disabled) return;
         button.disabled = true; button.setAttribute('aria-busy','true');
         const status = $('movieStatus');
         const job = new AbortController();

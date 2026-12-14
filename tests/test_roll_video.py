@@ -1,4 +1,9 @@
+import io
+import math
 import sys
+import wave
+
+import numpy as np
 import unittest
 from itertools import islice
 from pathlib import Path
@@ -6,7 +11,54 @@ from pathlib import Path
 from PIL import Image
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]/"tools"))
-from studio_video import FALL, SPECTRUM, keys, movie
+from studio_video import RATE, synth, FALL, SPECTRUM, keys, movie
+
+
+class TestMoviePiano(unittest.TestCase):
+    def sound(self, events, seconds):
+        buffer = io.BytesIO()
+        synth(events, round(RATE*seconds), buffer)
+        buffer.seek(0)
+        with wave.open(buffer) as wav:
+            self.assertEqual((wav.getnchannels(), wav.getframerate()), (2, RATE))
+            return np.frombuffer(wav.readframes(wav.getnframes()), "<i2").reshape(-1, 2).astype(float)
+
+    def test_keyboard_tuning_and_stereo(self):
+        for p in range(21, 109):
+            with self.subTest(key=p):
+                x = self.sound([(0, .5, p, .8, "")], .5)
+                spectrum = np.abs(np.fft.rfft(x.mean(axis=1)*np.hanning(len(x))))
+                peak_hz = np.argmax(spectrum)*RATE/len(x)
+                self.assertAlmostEqual(peak_hz, 440*2**((p-69)/12), delta=1.1)
+                if p < 60:
+                    self.assertGreater(np.linalg.norm(x[:, 0]), np.linalg.norm(x[:, 1]))
+                elif p > 69:
+                    self.assertGreater(np.linalg.norm(x[:, 1]), np.linalg.norm(x[:, 0]))
+
+    def test_bass_audibility_and_tail(self):
+        def rms(x):
+            return math.sqrt(np.mean(x*x))
+        decay, release = [], []
+        for key in (21, 36, 69, 108):
+            x = self.sound([(0, 1., key, 1, "")], 1.5).mean(axis=1)
+            if key <= 36:
+                clip = x[:RATE//3]
+                power = np.abs(np.fft.rfft(clip*np.hanning(len(clip))))**2
+                freq = np.fft.rfftfreq(len(clip), 1/RATE)
+                self.assertGreater(power[freq>100].sum()/power.sum(), .06)
+            decay.append(rms(x[3*RATE//4:RATE])/rms(x[:RATE//4]))
+            release.append(rms(x[RATE+RATE//10:RATE+RATE//5])/rms(x[RATE-RATE//10:RATE]))
+            self.assertEqual(rms(x[-RATE//25:]), 0)
+        self.assertGreater(decay[0], 2*decay[-1])
+        self.assertGreater(release[0], 2*release[-1])
+
+    def test_dense_deterministic_output_and_silence(self):
+        chord = [(.05, .13, p, 1, "") for p in range(21, 109)] * 3
+        x = self.sound(chord, .70)
+        self.assertEqual(np.count_nonzero(x[:round(.05*RATE)]), 0)
+        self.assertGreater(np.max(np.abs(x)), 10000)
+        self.assertLess(np.max(np.abs(x)), 30000)
+        self.assertTrue(np.array_equal(x, self.sound(chord, .70)))
 
 
 class TestMovieRoll(unittest.TestCase):

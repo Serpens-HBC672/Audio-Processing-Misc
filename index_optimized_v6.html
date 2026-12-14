@@ -40,6 +40,7 @@
 
     /* Timeline */
     #timelineCanvas {
+      display: block; width: 100%; height: 220px; box-sizing: border-box;
       background: rgba(2,6,23,0.35);
       border: 1px solid rgba(255,255,255,0.10);
       border-radius: 12px;
@@ -542,7 +543,7 @@ input[type=range],.accent-indigo-500{accent-color:var(--accent)}
               </div>
             </div>
             <p id="noteSelection" role="status" aria-atomic="true" class="text-xs text-slate-300 mb-2">当前没有音符。</p>
-            <canvas id="timelineCanvas" tabindex="0" aria-label="音符时间轴" aria-describedby="timelineKeys" aria-keyshortcuts="Delete Backspace" class="w-full h-[220px]" width="1100" height="220"></canvas>
+            <canvas id="timelineCanvas" tabindex="0" aria-label="音符时间轴" aria-describedby="timelineKeys" aria-keyshortcuts="Delete Backspace" class="w-full h-[220px]"></canvas>
           </div>
           <div class="mt-2 flex flex-col md:flex-row md:items-center md:justify-between gap-2">
             <div class="text-xs text-slate-400"><span id="timelineKeys">画布内可拖动音符，鼠标双击可新增。焦点在画布内时，Delete 或 Backspace 删除所选音符。</span></div>
@@ -1296,22 +1297,22 @@ input[type=range],.accent-indigo-500{accent-color:var(--accent)}
     let scoreRevision = 0;
     async function renderScoreFromXml(xmlText) {
       const revision = ++scoreRevision;
-      const inst = ensureOSMD();
-      if (!inst) {
-        setStatus('琴谱渲染库未加载（OpenSheetMusicDisplay）', null);
-        return;
-      }
-      lastScoreXmlText = null;
-      updateScoreMeta();
-      // The shared MusicXML stores the change at its timed cursor.
-      // OSMD 1.8.9 can instead draw a mid-measure signature over the first beat.
-      $('scoreKeyWarning').hidden = !xmlText.split('</measure>').some(bar => {
-        const firstNote = bar.indexOf('<note>');
-        return firstNote >= 0 && bar.indexOf('<attributes><key>', firstNote) >= 0;
-      });
-      $('btnScoreRender').disabled = false;
-      setStatus('生成琴谱中…', 65);
       try {
+        const inst = ensureOSMD();
+        if (!inst) {
+          setStatus('琴谱渲染库未加载（OpenSheetMusicDisplay）', null);
+          return;
+        }
+        lastScoreXmlText = null;
+        updateScoreMeta();
+        // The shared MusicXML stores the change at its timed cursor.
+        // OSMD 1.8.9 can instead draw a mid-measure signature over the first beat.
+        $('scoreKeyWarning').hidden = !xmlText.split('</measure>').some(bar => {
+          const firstNote = bar.indexOf('<note>');
+          return firstNote >= 0 && bar.indexOf('<attributes><key>', firstNote) >= 0;
+        });
+        $('btnScoreRender').disabled = false;
+        setStatus('生成琴谱中…', 65);
         await inst.load(xmlText);
         if(revision !== scoreRevision)return;
         // Apply zoom (default is small to fit more measures per A4 page)
@@ -1321,6 +1322,7 @@ input[type=range],.accent-indigo-500{accent-color:var(--accent)}
         lastScoreXmlText = xmlText;
         updateScoreMeta();
         setStatus(`琴谱已生成（缩放 ${z.toFixed(2)}，可导出 PNG/PDF）`, 100);
+        return true;
       } catch (e) {
         if (revision === scoreRevision) setStatus('琴谱渲染失败：' + (e?.message || e), 0);
       }
@@ -1337,7 +1339,7 @@ input[type=range],.accent-indigo-500{accent-color:var(--accent)}
       try {
         const xmlBlob = exportMusicXML(noteSeq, tempo);
         const xmlText = await xmlBlob.text();
-        if (revision === scoreRevision) await renderScoreFromXml(xmlText);
+        if (revision === scoreRevision) return renderScoreFromXml(xmlText);
       } catch(error) { if (revision === scoreRevision) setStatus('谱面设置不适用：'+error.message,0); }
     }
 
@@ -1833,20 +1835,26 @@ input[type=range],.accent-indigo-500{accent-color:var(--accent)}
       release(voice, seconds) {
         if (!this.activeVoices.has(voice)) return;
         const now = this.ctx?.currentTime ?? 0;
-        const immediate = seconds <= 0 || voice.when > now || this.ctx?.state !== 'running';
-        const stopAt = Math.min(voice.stopAt, immediate ? now : now + seconds + .01);
+        let immediate = seconds <= 0 || voice.when > now || this.ctx?.state !== 'running';
         if (!immediate) {
-          const level = voice.gain.gain;
-          if (level.cancelAndHoldAtTime) level.cancelAndHoldAtTime(now);
-          else {
+          try {
+            const level = voice.gain.gain;
             const current = level.value;
-            level.cancelScheduledValues(now);
-            level.setValueAtTime(current, now);
+            // Exponential ramps need a strictly positive starting value.
+            const positive = Number.isFinite(current) && current > 0;
+            if (positive && level.cancelAndHoldAtTime) level.cancelAndHoldAtTime(now);
+            else {
+              level.cancelScheduledValues(now);
+              level.setValueAtTime(positive ? current : .00001, now);
+            }
+            level.exponentialRampToValueAtTime(.00001, now + seconds);
+          } catch (e) {
+            // A failed envelope must not leave a held sample playing indefinitely.
+            immediate = true;
           }
-          level.exponentialRampToValueAtTime(.00001, now + seconds);
         }
-        voice.stopAt = stopAt;
-        try { voice.src.stop(stopAt); } catch (e) {}
+        voice.stopAt = Math.min(voice.stopAt, immediate ? now : now + seconds + .01);
+        try { voice.src.stop(voice.stopAt); } catch (e) { immediate = true; }
         if (immediate) {
           try { voice.hammer?.stop(now); } catch (e) {}
           this.disconnectVoice(voice);
@@ -2053,8 +2061,9 @@ input[type=range],.accent-indigo-500{accent-color:var(--accent)}
     }
 
     function pianoRelease(midi, sustain) {
-      const pitch = clamp((midi - 21) / 87, 0, 1);
-      return sustain ? .75 + .38 * pitch : .10 + .08 * pitch;
+      // Bass strings ring out longer than the treble, with or without pedal.
+      const bass = clamp((108 - midi) / 87, 0, 1);
+      return sustain ? .75 + .38 * bass : .10 + .08 * bass;
     }
 
     // One tuned oscillator per key, including in dense/offline mode. Cache a
@@ -2418,7 +2427,7 @@ input[type=range],.accent-indigo-500{accent-color:var(--accent)}
       const { midi, voice } = press;
       voice.sustained = !force && $('chkSustain').checked;
       if (voice.sustained) sustainDown.add(midi);
-      audioHost.release(voice, voice.sustained ? pianoRelease(midi, true) : .06);
+      audioHost.release(voice, force ? .06 : pianoRelease(midi, voice.sustained));
       refreshKey(midi);
       setLiveNote(pointerToVoice.values().next().value?.midi ?? null);
     }
@@ -4286,6 +4295,7 @@ if (typeof module !== 'undefined') module.exports = { yin: yin, hps: hps, fft: f
       lookAhead: 0.28,   // seconds
       tickMs: 25,
       fastMode: false,
+      fullVoiceBudget: 64, // count scheduled attacks and release tails, not just held keys
       polyCap: 14, // max notes in the same tiny time bucket (prevents CPU dropouts on dense MIDI)
     };
 
@@ -4396,6 +4406,11 @@ if (typeof module !== 'undefined') module.exports = { yin: yin, hps: hps, fft: f
         if (end <= now) continue;
         const when = Math.max(onset, now), dur = end - when;
         const vel = n.vel ?? .8;
+        // Protect the busy passage only. Leave room for a full chord before
+        // switching back, so a single ending voice cannot flip the timbre.
+        const load = audioHost.activeVoices.size;
+        if (load >= playback.fullVoiceBudget) playback.fastMode = true;
+        else if (load <= playback.fullVoiceBudget - playback.polyCap) playback.fastMode = false;
         const voice = playback.fastMode
           ? triggerFastSynth(ctx, audioHost.master, n.midi, when, dur, vel)
           : triggerPianoVoice(ctx, audioHost.master, n.midi, when, dur, vel, true);
@@ -4437,10 +4452,6 @@ if (typeof module !== 'undefined') module.exports = { yin: yin, hps: hps, fft: f
       const prepared = prep.seq;
       if (!prepared.length) return;
 
-      // Auto fastMode when note density is high (dense MIDI)
-      // Density threshold chosen to avoid dropouts on mobile.
-      playback.fastMode = prep.stats.density > 18 || prep.stats.dropped > 0;
-
       playback.seq = prepared;
       playback.idx = 0;
 
@@ -4454,11 +4465,8 @@ if (typeof module !== 'undefined') module.exports = { yin: yin, hps: hps, fft: f
       playback.lastEnd = playback.startAt + sequenceEnd(prepared) + .9;
       playback.active = true;
 
-      if (playback.fastMode) {
-        setStatus(`预览开始：检测到密集音符，已启用“流畅模式”（限制同刻复音 + 轻量合成）`, null);
-      } else {
-        setStatus(`预览开始：音符将下落约 ${lead.toFixed(1)}s 后触键发声`, null);
-      }
+      const capped = prep.stats.dropped ? '（已限制同刻复音）' : '';
+      setStatus(`预览开始：音符将下落约 ${lead.toFixed(1)}s 后触键发声${capped}`, null);
 
       playback.timer = setInterval(() => playbackTick(ctx), playback.tickMs);
       playbackTick(ctx);
@@ -4472,7 +4480,8 @@ if (typeof module !== 'undefined') module.exports = { yin: yin, hps: hps, fft: f
       scrollX: 0,
       totalW: 0,
       selectedIndex: -1,
-      drag: null, // {type:'move'|'new'|'scroll', startX, startY, baseStart, baseMidi}
+      drag: null,
+      width: 0, height: 0,
       pxPerSecBase: 130,
       minMidi: 36,
       maxMidi: 84,
@@ -4484,17 +4493,24 @@ if (typeof module !== 'undefined') module.exports = { yin: yin, hps: hps, fft: f
       if (tl._raf) return;
       tl._raf = requestAnimationFrame(() => {
         tl._raf = 0;
-        redrawTimeline();
+        redrawTimeline(false); // a resize or scroll must not overwrite an edit in progress
       });
     }
 
-    function redrawTimeline() {
-      if(!tl.drag)syncNoteInspector();
+    function redrawTimeline(syncInspector = true) {
+      if(syncInspector && !tl.drag)syncNoteInspector();
       const c = tl.canvas;
       const g = tl.ctx;
-      const w = c.width;
-      const h = c.height;
-
+      // Keep editing and layout in CSS pixels. Only the drawing buffer scales with DPR.
+      const w = c.clientWidth, h = c.clientHeight;
+      if (!w || !h) return; // hidden tab: ResizeObserver will redraw when shown
+      tl.width = w;
+      tl.height = h;
+      const dpr = Math.min(3, window.devicePixelRatio || 1);
+      const bw = Math.round(w*dpr), bh = Math.round(h*dpr);
+      if (c.width !== bw) c.width = bw;
+      if (c.height !== bh) c.height = bh;
+      g.setTransform(bw/w, 0, 0, bh/h, 0, 0);
       g.clearRect(0,0,w,h);
       g.fillStyle = 'rgba(2,6,23,0.35)';
       g.fillRect(0,0,w,h);
@@ -4507,16 +4523,16 @@ if (typeof module !== 'undefined') module.exports = { yin: yin, hps: hps, fft: f
         return;
       }
 
-      // determine visible pitch range
-      let minM = 127, maxM = 0;
-      for (const n of seq) { minM = Math.min(minM, n.midi); maxM = Math.max(maxM, n.midi); }
-      minM = clamp(minM - 3, 21, 108);
-      maxM = clamp(maxM + 3, 21, 108);
-      tl.minMidi = minM;
-      tl.maxMidi = maxM;
-
-      const pitchRange = Math.max(12, maxM - minM + 1);
-      const rowH = h / pitchRange;
+      // Freeze the pitch grid while moving an outer note. Refit it on release.
+      if (tl.drag?.type !== 'move') {
+        let lo = 127, hi = 0;
+        for (const n of seq) { lo = Math.min(lo, n.midi); hi = Math.max(hi, n.midi); }
+        tl.minMidi = clamp(lo - 3, 21, 108);
+        tl.maxMidi = clamp(hi + 3, 21, 108);
+      }
+      const maxM = tl.maxMidi;
+      const pitchRange = Math.max(12, maxM - tl.minMidi + 1);
+      const rowH = tl.drag?.rowH ?? h / pitchRange;
 
       const pxPerSec = tl.pxPerSecBase * tl.zoom;
 
@@ -4573,8 +4589,8 @@ if (typeof module !== 'undefined') module.exports = { yin: yin, hps: hps, fft: f
 
       // scrollbar hint
       if (totalW > w) {
-        const barW = Math.max(40, w * (w / totalW));
-        const barX = (tl.scrollX / totalW) * w;
+        const barW = Math.min(w, Math.max(40, w * (w / totalW)));
+        const barX = (tl.scrollX / maxScroll) * (w - barW);
         g.fillStyle = 'rgba(255,255,255,0.10)';
         g.fillRect(0, h-8, w, 8);
         g.fillStyle = 'rgba(170,183,253,0.55)';
@@ -4593,41 +4609,40 @@ if (typeof module !== 'undefined') module.exports = { yin: yin, hps: hps, fft: f
       g.closePath();
     }
 
-    function timelineHitTest(px, py) {
-      const seq = noteSeq || [];
-      const w = tl.canvas.width;
-      const h = tl.canvas.height;
-      const pxPerSec = tl.pxPerSecBase * tl.zoom;
-      const minM = tl.minMidi;
-      const maxM = tl.maxMidi;
-      const pitchRange = Math.max(12, maxM - minM + 1);
-      const rowH = h / pitchRange;
+    function timelineRowHeight() {
+      return tl.height / Math.max(12, tl.maxMidi - tl.minMidi + 1);
+    }
 
-      // search from end so topmost recent
+    function timelineHitTest(px, py, tolerance = 0) {
+      const seq = noteSeq || [];
+      const pxPerSec = tl.pxPerSecBase * tl.zoom;
+      const rowH = timelineRowHeight();
+      let best = -1, distance = Infinity;
+      // Prefer an exact hit, then the nearest note; topmost wins ties.
       for (let i=seq.length-1; i>=0; i--) {
         const n = seq[i];
         const x = n.start * pxPerSec - tl.scrollX;
         const ww = Math.max(2, n.dur * pxPerSec);
-        const y = (maxM - n.midi) * rowH;
+        if (x+ww < 0 || x > tl.width) continue;
+        const y = (tl.maxMidi - n.midi) * rowH + 1;
         const hh = Math.max(4, rowH-2);
-        if (px>=x && px<=x+ww && py>=y && py<=y+hh) return i;
+        const dx = Math.max(x-px, px-x-ww, 0), dy = Math.max(y-py, py-y-hh, 0);
+        const d = dx*dx + dy*dy;
+        if (d === 0) return i;
+        if (d <= tolerance*tolerance && d < distance) { best=i; distance=d; }
       }
-      return -1;
+      return best;
     }
 
     function clientToCanvas(e, canvas) {
       const r = canvas.getBoundingClientRect();
-      const x = (e.clientX - r.left) * (canvas.width / r.width);
-      const y = (e.clientY - r.top) * (canvas.height / r.height);
-      return { x, y };
+      return {x: e.clientX - r.left - canvas.clientLeft, y: e.clientY - r.top - canvas.clientTop};
     }
 
     function canvasToTimePitch(x, y) {
       const pxPerSec = tl.pxPerSecBase * tl.zoom;
       const time = (x + tl.scrollX) / pxPerSec;
-      const pitchRange = Math.max(12, tl.maxMidi - tl.minMidi + 1);
-      const rowH = tl.canvas.height / pitchRange;
-      const midi = Math.round(tl.maxMidi - (y / rowH));
+      const midi = tl.maxMidi - Math.floor(y / timelineRowHeight());
       return { time: clamp(time, 0, 9999), midi: clamp(midi, 21, 108) };
     }
 
@@ -4647,6 +4662,8 @@ if (typeof module !== 'undefined') module.exports = { yin: yin, hps: hps, fft: f
     }
     function attachTimelineEvents() {
       const c = tl.canvas;
+      if (window.ResizeObserver) new ResizeObserver(scheduleTimelineDraw).observe(c);
+      window.addEventListener('resize', scheduleTimelineDraw);
       $('timelineMode').addEventListener('change',()=>{
         c.classList.toggle('touch-edit',$('timelineMode').value==='edit');
       });
@@ -4654,7 +4671,7 @@ if (typeof module !== 'undefined') module.exports = { yin: yin, hps: hps, fft: f
         if (!noteSeq.length) return;
         tl.selectedIndex=clamp(tl.selectedIndex+delta,0,noteSeq.length-1);
         const note=noteSeq[tl.selectedIndex], left=note.start*tl.pxPerSecBase*tl.zoom;
-        if(left<tl.scrollX||left>tl.scrollX+c.width)tl.scrollX=Math.max(0,left-c.width*.15);
+        if(left<tl.scrollX||left>=tl.scrollX+tl.width)tl.scrollX=Math.max(0,left-tl.width*.15);
         redrawTimeline();
       });
       for (const [id,key] of [['noteHand','hand'],['noteStart','start'],['noteDur','dur'],['noteMidi','midi']])
@@ -4682,7 +4699,7 @@ if (typeof module !== 'undefined') module.exports = { yin: yin, hps: hps, fft: f
         noteSeq.sort((a,b)=>a.start-b.start || a.midi-b.midi);
         tl.selectedIndex=noteSeq.indexOf(n);
         const left=n.start*tl.pxPerSecBase*tl.zoom;
-        if (left<tl.scrollX || left>=tl.scrollX+c.width) tl.scrollX=Math.max(0,left-c.width*.15);
+        if (left<tl.scrollX || left>=tl.scrollX+tl.width) tl.scrollX=Math.max(0,left-tl.width*.15);
         commitNoteList('新增音符');
       }
       function removeSelectedNote() {
@@ -4703,54 +4720,49 @@ if (typeof module !== 'undefined') module.exports = { yin: yin, hps: hps, fft: f
       // Safari/Chromium can emit a legacy MouseEvent for a touchscreen double tap.
       let lastCanvasPointerType='';
       c.addEventListener('pointerdown', (e) => {
+        if (tl.drag) return;
         lastCanvasPointerType=e.pointerType;
+        if (tl.width !== c.clientWidth || tl.height !== c.clientHeight) redrawTimeline();
         if (!noteSeq?.length) return;
         if(e.pointerType!=='touch') c.focus({preventScroll:true});
         try { c.setPointerCapture(e.pointerId); } catch (_) { } // 指针已失效（如触摸抬起/合成事件）时不应抛错
         const {x,y} = clientToCanvas(e, c);
         const browse=e.pointerType==='touch'&&$('timelineMode').value!=='edit';
-        const idx = browse ? -1 : timelineHitTest(x, y);
-        tl.selectedIndex = idx;
+        const idx = browse ? -1 : timelineHitTest(x, y, e.pointerType==='touch' ? 14 : 0);
+        if (!browse) tl.selectedIndex = idx;
         if (idx >= 0) {
           const n = noteSeq[idx];
-          tl.drag = { type: 'move', startX: x, startY: y, baseStart: n.start, baseMidi: n.midi };
+          tl.drag = { type: 'move', pointerId:e.pointerId, note:n, rowH:timelineRowHeight(),
+            startX: x, startY: y, baseStart: n.start, baseMidi: n.midi };
         } else {
           // start scroll drag
-          tl.drag = { type: 'scroll', startX: x, startScroll: tl.scrollX };
+          tl.drag = { type: 'scroll', pointerId:e.pointerId, startX: x, startScroll: tl.scrollX };
         }
         redrawTimeline();
       });
 
       c.addEventListener('pointermove', (e) => {
-        if (!tl.drag) return;
+        const drag = tl.drag;
+        if (!drag || e.pointerId !== drag.pointerId) return;
         const {x,y} = clientToCanvas(e, c);
-        if (tl.drag.type === 'move' && tl.selectedIndex >= 0) {
-          const dx = x - tl.drag.startX;
-          const dy = y - tl.drag.startY;
-          const pxPerSec = tl.pxPerSecBase * tl.zoom;
-          const dt = dx / pxPerSec;
-
-          const n = noteSeq[tl.selectedIndex];
-          const pitchRange = Math.max(12, tl.maxMidi - tl.minMidi + 1);
-          const rowH = tl.canvas.height / pitchRange;
-          const dMidi = Math.round(-dy / rowH);
-
-          n.start = Math.max(0, tl.drag.baseStart + dt);
-          n.midi = clamp(tl.drag.baseMidi + dMidi, 21, 108);
-          redrawTimeline();
+        const dx = x - drag.startX;
+        if (drag.type === 'move') {
+          const dt = dx / (tl.pxPerSecBase * tl.zoom);
+          const dMidi = Math.round((drag.startY-y) / drag.rowH);
+          drag.note.start = Math.max(0, drag.baseStart + dt);
+          drag.note.midi = clamp(drag.baseMidi + dMidi, 21, 108);
+        } else {
+          tl.scrollX = clamp(drag.startScroll - dx, 0, 1e9);
         }
-        if (tl.drag.type === 'scroll') {
-          const dx = x - tl.drag.startX;
-          tl.scrollX = clamp(tl.drag.startScroll - dx, 0, 1e9);
-          redrawTimeline();
-        }
+        scheduleTimelineDraw();
       });
 
       c.addEventListener('pointerup', (e) => {
-        if (!tl.drag) return;
-        const drag=tl.drag, n=noteSeq[tl.selectedIndex];
+        const drag = tl.drag;
+        if (!drag || e.pointerId !== drag.pointerId) return;
         tl.drag = null;
-        if (drag.type === 'move' && n && (n.start!==drag.baseStart || n.midi!==drag.baseMidi)) {
+        const n = drag.note;
+        if (n && noteSeq.includes(n) && (n.start!==drag.baseStart || n.midi!==drag.baseMidi)) {
           noteSeq.sort((a,b)=>a.start-b.start||a.midi-b.midi);
           tl.selectedIndex=noteSeq.indexOf(n);
           commitNoteList('编辑音符');
@@ -4759,13 +4771,17 @@ if (typeof module !== 'undefined') module.exports = { yin: yin, hps: hps, fft: f
         }
       });
 
-      c.addEventListener('pointercancel',()=>{
-        if(tl.drag?.type==='move'&&noteSeq[tl.selectedIndex]){
-          noteSeq[tl.selectedIndex].start=tl.drag.baseStart;
-          noteSeq[tl.selectedIndex].midi=tl.drag.baseMidi;
+      function cancelDrag(e) {
+        const drag = tl.drag;
+        if (!drag || e.pointerId !== drag.pointerId) return;
+        if (drag.note) {
+          drag.note.start = drag.baseStart;
+          drag.note.midi = drag.baseMidi;
         }
         tl.drag=null;redrawTimeline();
-      });
+      }
+      c.addEventListener('pointercancel', cancelDrag);
+      c.addEventListener('lostpointercapture', cancelDrag);
       c.addEventListener('dblclick', (e) => {
         const fromTouch=e.pointerType==='touch' || e.sourceCapabilities?.firesTouchEvents || lastCanvasPointerType==='touch';
         if (fromTouch && $('timelineMode').value!=='edit') return;
@@ -4784,8 +4800,8 @@ if (typeof module !== 'undefined') module.exports = { yin: yin, hps: hps, fft: f
       c.addEventListener('wheel', (e) => {
         if (!noteSeq?.length) return;
         e.preventDefault();
-        tl.scrollX = clamp(tl.scrollX + e.deltaY * 0.9, 0, 1e9);
-        redrawTimeline();
+        tl.scrollX = clamp(tl.scrollX + (e.deltaX || e.deltaY) * 0.9, 0, 1e9);
+        scheduleTimelineDraw();
       }, { passive: false });
     }
 
@@ -5117,8 +5133,9 @@ if (typeof module !== 'undefined') module.exports = { yin: yin, hps: hps, fft: f
           setStatus('采样已加载（无需重复）', null);
           return;
         }
-        setStatus('加载钢琴采样中…（首次较慢）', 5);
         const piano = audioHost.samplePiano;
+        if (piano.loading) return; // The active load owns progress and completion.
+        setStatus('加载钢琴采样中…（首次较慢）', 5);
         await piano.load(p => {
           if (piano === audioHost.samplePiano) setStatus(`加载钢琴采样… ${Math.round(p*100)}%`, 5 + 25*p);
         });
@@ -5265,8 +5282,9 @@ if (typeof module !== 'undefined') module.exports = { yin: yin, hps: hps, fft: f
         if (noteSeq.length) {
           document.dispatchEvent(new CustomEvent('transcription-ready', { detail:'midi' }));
           const notes = noteSeq;
-          await renderScoreFromCurrentSeq();
-          if (!current() || notes !== noteSeq) return;
+          const rendered = await renderScoreFromCurrentSeq();
+          // The MIDI remains editable, but keep any score failure (or newer status) visible.
+          if (!rendered || !current() || notes !== noteSeq) return;
         }
         setStatus((meta.notes ? `MIDI 已加载：导入 ${meta.notes} 音` : noMidiNotes()) + (lastMidiObj.metaWarning || ''), 100);
       } catch (e) {

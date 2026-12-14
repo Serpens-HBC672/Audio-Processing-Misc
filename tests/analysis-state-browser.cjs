@@ -179,8 +179,22 @@ function midi(name) {
     assert.equal(await page.locator('.dz-file').textContent(), '');
     assert(await el('btnUndo').isDisabled());
 
-    // Make a local-studio request cancellable without running or contacting any server.
-    assert.deepEqual(await page.evaluate(async () => {
+    // A static file cannot upload. Exercise cancellation on a marked, mocked
+    // loopback page rather than bypassing that guard in the production module.
+    await assert.rejects(page.evaluate(()=>PianoStudio.analyze(new File(['test'],'static.wav'))),/不可用/);
+    const studio = await browser.newPage();
+    await studio.route('**/*', route => route.fulfill({contentType:'text/html',body:
+      '<meta name="piano-studio" content="local"><div id="studioBox">' +
+      '<select id="studioRoute"><option value="instrument">Lead</option></select>' +
+      '<input id="studioSeconds" type="number" value="5"><div id="transcriptionOptions"></div>' +
+      '<div id="studioHint"></div><div id="studioLimit"></div><button id="btnAnalyze"></button></div>'}));
+    await studio.goto('http://127.0.0.1:8765/');
+    await studio.evaluate(() => {
+      window.fetch = async () => ({json:async()=>({vocals:false})});
+      window.pianoFileKind = async () => 'wav';
+    });
+    await studio.addScriptTag({path:path.resolve(__dirname,'../src/studio.js')});
+    assert.deepEqual(await studio.evaluate(async () => {
       const real = window.fetch;
       const aborted = [];
       try {
@@ -193,14 +207,15 @@ function midi(name) {
         const run = name => PianoStudio.analyze(new File(['test'], name)).catch(e => e.name);
         let started = new Promise(resolve => { window.requestStarted = resolve; });
         const first = run('one.wav');
-        await started;
+        await Promise.race([first,started]);
         started = new Promise(resolve => { window.requestStarted = resolve; });
         const second = run('two.wav');
-        await started;
+        await Promise.race([second,started]);
         PianoStudio.abort();
         return [await first, await second, ...aborted];
       } finally { window.fetch = real; }
     }), ['AbortError','AbortError','one.wav','two.wav']);
+    await studio.close();
 
     await el('midiInput').setInputFiles(midi('score.mid'));
     await status('MIDI 已加载');

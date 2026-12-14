@@ -10,7 +10,8 @@
     '#a097ff','#818eff','#629af2','#6cc5ff','#7ad7ee','#f2d06d'];
   const hand={left:'#ffbc6b',right:'#b498ff',raw:'#79b7ff'};
   function color(midi,side,mode='spectrum'){
-    return mode==='hands' ? hand[side]||hand.raw : pitch[((midi%12)+12)%12]||hand.raw;
+    if(mode==='hands')return Object.prototype.hasOwnProperty.call(hand,side)?hand[side]:hand.raw;
+    return pitch[((midi%12)+12)%12]||hand.raw;
   }
   class Impact {
     constructor({limit=144,random=Math.random,createCanvas=()=>{

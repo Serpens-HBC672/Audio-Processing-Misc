@@ -1,10 +1,13 @@
 // Dominant instrumental line from Basic Pitch candidates. No reference labels,
 // retraining, inserted pitches, beat grid, or interpolated/sustained notes.
 export function leadPath(notes) {
+  if(!Array.isArray(notes)||notes.length>100000) throw Error('Unsupported lead candidate set');
   const changes=[];
   for(const [id,n] of notes.entries()){
-    if(!Number.isFinite(n.start)||!Number.isFinite(n.dur)||n.start<0||n.dur<=0||
-       !Number.isInteger(n.midi)||!Number.isFinite(n.vel)||n.vel<0||n.vel>1) throw Error('Invalid note');
+    if(!n||!Number.isFinite(n.start)||!Number.isFinite(n.dur)||n.start<0||n.dur<=0||
+       !Number.isFinite(n.start+n.dur)||n.start+n.dur<=n.start||
+       !Number.isInteger(n.midi)||n.midi<0||n.midi>127||
+       !Number.isFinite(n.vel)||n.vel<0||n.vel>1) throw Error('Invalid note');
     if(n.midi<21||n.midi>108||!n.vel)continue;
     changes.push({time:n.start,id,on:true},{time:n.start+n.dur,id,on:false});
   }

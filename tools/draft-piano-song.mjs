@@ -27,20 +27,6 @@ if(span>600)throw Error('Grid exceeds 600 seconds; use a shorter excerpt');
 const input=checkMediaPath(positionals[0]),dir=path.resolve(positionals[1]);
 if(fs.existsSync(dir))throw Error('Output directory already exists: '+dir);
 if(!fs.statSync(path.dirname(dir)).isDirectory())throw Error('Missing output parent directory');
-// The optional helper normally downloads model weights on first use. Require
-// the locally installed model manifest and its already-cached weight files.
-if(mode==='demucs-vocals'){
-  const check = [
-    'from pathlib import Path', 'import torch, yaml, demucs',
-    'root=Path(demucs.__file__).parent / "remote"',
-    'sigs=yaml.safe_load((root / "htdemucs_6s.yaml").read_text())["models"]',
-    'names={s.split("-",1)[0]:s for v in (root / "files.txt").read_text().splitlines() if (s:=v.strip()).endswith(".th")}',
-    'cache=Path(torch.hub.get_dir()) / "checkpoints"',
-    'if not sigs or not all((cache / names[s]).is_file() for s in sigs): raise SystemExit(1)'
-  ].join('\n');
-  try{execFileSync(v.python,['-c',check],{timeout:45000,stdio:'pipe'})}
-  catch{throw Error('Vocal separation requires locally installed Demucs and cached htdemucs_6s weights; use --melody-source direct for the built-in offline route.')}
-}
 const tmp=fs.mkdtempSync(path.join(os.tmpdir(),'piano-song-'));
 const read=file=>JSON.parse(fs.readFileSync(file,'utf8'));
 try{
@@ -48,6 +34,8 @@ try{
   // excerpt does not require transcribing the whole preceding recording.
   const clip=extractAudio(input,{offset,seconds:span,sampleRate:44100,output:path.join(tmp,'excerpt.wav')});
   const prefix=path.join(tmp,'source'), transcriber=fileURLToPath(new URL('./transcribe.mjs',import.meta.url));
+  // transcribe.mjs runs check_vocals.py before invoking Demucs; do not
+  // duplicate a weaker file-existence check or download research weights.
   execFileSync(process.execPath,[transcriber,clip,prefix,'--max-seconds',String(span),'--mode',mode,
     ...(mode==='direct'?[]:['--compare','--python',v.python,'--device',v.device])],{stdio:'inherit'});
   const complete=read(prefix+(mode==='direct'?'':'.direct')+'.json');

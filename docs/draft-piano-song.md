@@ -19,7 +19,7 @@ node tools/draft-piano-song.mjs song.mp4 sketch --bpm 96 --meter 4 --bars 4 --au
 
 - **默认**：只运行一次内置 Basic Pitch，和弦与旋律复用同一批音符。旋律在每个时段优先选力度最高的候选；这可能选到贝斯、吉他或间奏，力度不是“主唱概率”。不会替无证据的时段编造旋律。低于约 0.075–0.095 秒的碎片会被舍弃，倚音也可能丢失。
 - **指定旋律音区**：如果知道主旋律范围，可加 `--melody-low 60 --melody-high 90`（包含两个端点），只限制右手候选。默认不按声区猜，保留完整 88 键范围 21–108。低音主唱或八度跳进超出设定范围时，也会随伴奏一起被过滤。查看逐小节的 `excludedByUserRange`；不确定时留用默认值。
-- **可选人声分轨**：加 `--melody-source demucs-vocals --python /path/to/python`，需要已经安装 Demucs 且本地已缓存 `htdemucs_6s` 权重；没准备好则退出，不尝试为这次草稿自动安装或拉权重。可选 `--device cpu|cuda`。此时和弦仍取自完整混音，只有右手使用分离后的人声。分轨有额外耗时；背景人声、重叠演唱或纯器乐段不一定适用。
+- **可选人声分轨（仅科学研究）**：加 `--melody-source demucs-vocals --python /path/to/python`，需要已经安装 Demucs 且本地已缓存 `htdemucs_6s` 权重；转写前由 `check_vocals.py` 核对模型清单、权重文件名、大小与 SHA-256，未通过则退出，不自动安装或拉取权重。可选 `--device cpu|cuda`。此时和弦仍取自完整混音，只有右手使用分离后的人声。分轨有额外耗时；背景人声、重叠演唱或纯器乐段不一定适用。
 
 ## 边界
 
