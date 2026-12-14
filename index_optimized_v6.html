@@ -18,8 +18,8 @@
     :root { color-scheme: dark; }
     body { background: #0b1020; }
     .glass { background: rgba(255,255,255,0.06); backdrop-filter: blur(10px); border: 1px solid rgba(255,255,255,0.10); }
-    .key-white { fill: #f8fafc; stroke: rgba(15,23,42,0.45); stroke-width: 1; }
-    .key-black { fill: #0b1220; stroke: rgba(255,255,255,0.08); stroke-width: 1; }
+    .key-white { fill: url(#rollIvory); stroke: rgba(15,23,42,0.45); stroke-width: 1; }
+    .key-black { fill: url(#rollEbony); stroke: rgba(255,255,255,0.08); stroke-width: 1; }
     .key-pressed-white { fill: #c7d2fe; }
     .key-pressed-black { fill: #60a5fa; }
     .key-label { font-size: 10px; fill: rgba(15,23,42,0.6); user-select: none; pointer-events: none; }
@@ -2071,13 +2071,33 @@ input[type=range],.accent-indigo-500{accent-color:var(--accent)}
       pianoLayout.whiteW = whiteW;
       pianoLayout.blackW = blackW;
 
-      const bg = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
-      bg.setAttribute('x', '0');
-      bg.setAttribute('y', '0');
-      bg.setAttribute('width', String(viewW));
-      bg.setAttribute('height', String(viewH));
-      bg.setAttribute('fill', 'rgba(2,6,23,0.55)');
-      pianoSvg.appendChild(bg);
+      // Static stage lighting and octave guides: repaint only when the key layout is rebuilt.
+      const stage = (tag, attrs, parent = pianoSvg) => {
+        const el = document.createElementNS('http://www.w3.org/2000/svg', tag);
+        for (const [name, value] of Object.entries(attrs)) el.setAttribute(name, String(value));
+        parent.appendChild(el);
+        return el;
+      };
+      const defs = stage('defs', {});
+      function vertical(id, stops) {
+        const grad = stage('linearGradient', {id, x1:'0%', y1:'0%', x2:'0%', y2:'100%'}, defs);
+        for (const [offset, color, opacity = 1] of stops) stage('stop', {
+          offset, 'stop-color':color, 'stop-opacity':opacity
+        }, grad);
+      }
+      vertical('rollBackdrop', [['0%','#080b12'],['67%','#111b29'],['100%','#1a3346']]);
+      vertical('rollRailGlow', [['0%','#79c8e9',0],['100%','#79c8e9',.27]]);
+      vertical('rollIvory', [['0%','#a6b6c7'],['19%','#d9e2ed'],['86%','#eff2f5'],['100%','#b8c7d6']]);
+      vertical('rollEbony', [['0%','#111925'],['72%','#202c3e'],['100%','#0a101a']]);
+      stage('rect', {x:0,y:0,width:viewW,height:viewH,fill:'#101927','pointer-events':'none'});
+      stage('rect', {x:0,y:0,width:viewW,height:baseY,fill:'url(#rollBackdrop)','pointer-events':'none'});
+      for (const [m, key] of keyColumns.keys) {
+        if (m % 12 !== 0) continue;
+        const x = key.cx - whiteW * .5;
+        stage('path',{d:`M${x} 0V${baseY}`,stroke:m===60?'#465f76':'#2a4054',
+          'stroke-opacity':m===60?.84:.6,'stroke-width':m===60?1.6:1,'pointer-events':'none'});
+      }
+      stage('rect',{x:0,y:baseY-25,width:viewW,height:25,fill:'url(#rollRailGlow)','pointer-events':'none'});
 
       // Update fall canvas logical height to match piano viewBox height.
       // This keeps falling notes and keys in the same coordinate system.
@@ -2149,6 +2169,10 @@ input[type=range],.accent-indigo-500{accent-color:var(--accent)}
         lbl.dataset.midiLabel = String(m);
         pianoSvg.appendChild(lbl);
       }
+
+      // Keep the fixed rail at the original hit coordinate; it cannot intercept input.
+      stage('path',{d:`M0 ${baseY+2}H${viewW}`,stroke:'#bbdff3','stroke-width':1.4,
+        'stroke-opacity':.84,'pointer-events':'none'});
 
       updateLabelsVisibility();
     }
@@ -2464,9 +2488,17 @@ input[type=range],.accent-indigo-500{accent-color:var(--accent)}
       $('fallHint').textContent = '—';
     }
 
+    const rollTints = new Map();
+    function rollTint(base) {
+      if (!rollTints.has(base)) rollTints.set(base, [
+        mixHex(base,'#ffffff',.43), mixHex(base,'#ffffff',.18),
+        mixHex(base,'#071524',.42), mixHex(base,'#ffffff',.57), mixHex(base,'#ffffff',.72)
+      ]);
+      return rollTints.get(base);
+    }
+
     function drawFallFrame(frameMs) {
       const g = fall.ctx;
-      const W = fall.baseW;
       const H = fall.baseH;
       clearFallCanvas();
 
@@ -2482,14 +2514,6 @@ input[type=range],.accent-indigo-500{accent-color:var(--accent)}
       const hitY = hitYForPiano();
       fall.nextOnset=PianoImpact.advance(fall.seq,fall.nextOnset,t,contactFx);
       const travel = Math.max(20, hitY - topPad);
-
-      // hit line (subtle)
-      g.strokeStyle = 'rgba(255,255,255,0.14)';
-      g.lineWidth = 1;
-      g.beginPath();
-      g.moveTo(0, hitY + 0.5);
-      g.lineTo(W, hitY + 0.5);
-      g.stroke();
 
       // Draw visible notes window: show notes that will hit within lead seconds, plus tail after hit
       const windowAhead = lead;
@@ -2539,21 +2563,27 @@ input[type=range],.accent-indigo-500{accent-color:var(--accent)}
         const vel = clamp(n.vel ?? 0.8, 0.05, 1);
         const tailFade = timeUntilHit<0 ? clamp(visiblePx/(fullDurPx+1e-6),0,1) : 1;
         const alpha = clamp(.35+vel*.63,.35,.98)*tailFade;
-        // main rect
-        g.fillStyle = hexToRgba(base, alpha);
-        g.strokeStyle = 'rgba(255,255,255,0.18)';
-        g.lineWidth = 1;
-        roundRect(g, x, yTop, baseW, visiblePx, 6);
+        // Satin-glass ribbon, with a bright leading edge at the end closest to the keys.
+        // Clamp small details to the drawn note so release tails never leave a detached glint.
+        const [edge, face, shadow, rim, cap] = rollTint(base);
+        const shine = g.createLinearGradient(x, 0, x + baseW, 0);
+        shine.addColorStop(0, hexToRgba(edge, alpha));
+        shine.addColorStop(.16, hexToRgba(face, alpha));
+        shine.addColorStop(.56, hexToRgba(base, alpha));
+        shine.addColorStop(1, hexToRgba(shadow, alpha));
+        const radius = Math.min(7, baseW*.25, visiblePx*.5);
+        g.fillStyle = shine;
+        g.strokeStyle = hexToRgba(rim, alpha*.88);
+        g.lineWidth = 1.4;
+        roundRect(g, x, yTop, baseW, visiblePx, radius);
         g.fill();
         g.stroke();
-
-        // small inner highlight strip (adds depth)
-        g.save();
-        g.globalCompositeOperation = 'screen';
-        g.fillStyle = 'rgba(255,255,255,0.10)';
-        roundRect(g, x + 3, yTop + 3, Math.max(4, baseW - 6), 6, 6);
-        g.fill();
-        g.restore();
+        if (visiblePx >= 5 && baseW >= 8) {
+          const inset = Math.max(2, radius*.7), h = Math.min(2.5, visiblePx*.25);
+          g.fillStyle = hexToRgba(cap, alpha);
+          roundRect(g, x + inset, bottomY - h - 1.6, baseW - inset*2, h, h*.5);
+          g.fill();
+        }
       }
 
       impact.draw(g,frameMs/1000);

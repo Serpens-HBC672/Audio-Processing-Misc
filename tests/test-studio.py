@@ -8,6 +8,7 @@ import unittest
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]/"tools"))
 from studio import Studio, ThreadingHTTPServer
 from studio_video import checked, keys, movie
+from PIL import Image
 
 
 class TestStudio(unittest.TestCase):
@@ -22,6 +23,21 @@ class TestStudio(unittest.TestCase):
         frames = list(movie(events, 2, fps, height, False))
         self.assertEqual(frames[0], frames[1], "first frames must precede falling note")
         self.assertEqual(len(frames[0]), 960*540*3)
+
+    def test_roll_surface_changes_only_when_note_is_visible(self):
+        events, _, fps, height = checked(self.input)
+        frames = list(movie(events, 58, fps, height, False))
+        width = 960
+        idle, falling, sounding = (Image.frombytes("RGB", (width, height), frames[i]) for i in [0, 37, 57])
+        strike = round(height * .815)
+        x0, x1, _ = dict(keys(width))[60]
+        mid = (x0+x1)//2
+        self.assertNotEqual(idle.getpixel((3, 1)), idle.getpixel((3, strike-2)))
+        self.assertEqual(idle.getpixel((3, strike-1)), (187, 223, 243))
+        self.assertEqual(idle.getpixel((mid, strike+20)), falling.getpixel((mid, strike+20)))
+        self.assertNotEqual(idle.getpixel((mid, strike+20)), sounding.getpixel((mid, strike+20)))
+        self.assertNotEqual(idle.crop((x0,0,x1,strike)).tobytes(),
+                            falling.crop((x0,0,x1,strike)).tobytes())
 
     def test_invalid_input(self):
         for change in (dict(fps=29), dict(height=2000), dict(notes=[]),

@@ -4,7 +4,7 @@ import subprocess
 import wave
 
 import numpy as np
-from PIL import Image, ImageDraw
+from PIL import Image, ImageDraw, ImageColor
 
 RATE = 44100
 FALL, INTRO, RELEASE, END = 1.6, 0.24, 0.45, 0.68
@@ -83,18 +83,69 @@ def keys(width):
         idx += not dark
 
 
+def _mix(a, b, weight):
+    return tuple(round(x + (y-x)*weight) for x, y in zip(a, b))
+
+
+def _roll_look(w, h, strike, keyboard):
+    """Static paint only. The playback clock, geometry, and note source stay unchanged."""
+    image = Image.new("RGB", (w, h), "#152132")
+    g = ImageDraw.Draw(image)
+    dusk, horizon = (8, 11, 18), (26, 51, 70)
+    glow = max(1, round(strike * .06))
+    for y in range(strike):
+        tint = _mix(dusk, horizon, (y / strike) ** 1.35)
+        if y >= strike-glow:
+            tint = _mix(tint, (121, 200, 233), .22 * ((y-strike+glow)/glow)**1.6)
+        g.line((0, y, w, y), fill=tint)
+    for p, (x, _, dark) in keyboard.items():
+        if not dark and p % 12 == 0:
+            g.line((x, 0, x, strike-1), fill="#465f76" if p == 60 else "#273e52")
+    g.line((0, strike-1, w, strike-1), fill="#bbdff3", width=max(1, round(h/620)))
+    for black in (False, True):
+        for x, right, dark in keyboard.values():
+            if dark != black:
+                continue
+            top = strike + 2
+            bottom = round(strike + (h-strike)*(.62 if dark else 1.) - 2)
+            hi, lo = ((17,25,37), (39,51,69)) if dark else ((173,190,207), (238,243,248))
+            for y in range(top, bottom+1):
+                t = (y-top)/max(1,bottom-top)
+                shade = _mix(hi, lo, min(1, t*2.4))
+                if t > .86:
+                    shade = _mix(shade, hi, (t-.86)*3)
+                inset = 1 if t == 0 or t == 1 else 0
+                g.line((x+inset,y,right-inset,y), fill=shade)
+            g.line((right,top+1,right,bottom-1), fill="#111927" if dark else "#95a5b6")
+    return image
+
+
+def _note_tints(color):
+    base = ImageColor.getrgb(color)
+    white = (255, 255, 255)
+    return base, _mix(base, (7, 21, 36), .35), _mix(base, white, .46), _mix(base, white, .73)
+
+
+def _paint_ribbon(g, box, paints):
+    x, top, right, bottom = box
+    body, shadow, rim, cap = paints
+    r = min(5, (right-x)//4, (bottom-top)//2)
+    g.rounded_rectangle(box, radius=r, fill=shadow, outline=rim)
+    if right-x >= 5 and bottom-top >= 4:
+        g.rounded_rectangle((x+1, top+1, right-2, bottom-1), radius=max(0,r-1), fill=body)
+        if right-x >= 9 and bottom-top >= 8:
+            g.line((x+2, top+r, x+2, bottom-r), fill=_mix(body, rim, .63))
+            g.line((right-2, top+r, right-2, bottom-r), fill=_mix(body, shadow, .62))
+        n = max(2, r)
+        if x+n < right-n:
+            g.line((x+n, bottom-1, right-n, bottom-1), fill=cap)
+
+
 def movie(events, frames, fps, h, particles):
     w = RESOLUTIONS[h]
     keyboard, strike = dict(keys(w)), round(h*.815)
-    base = Image.new("RGB", (w,h), "#111420")
-    draw = ImageDraw.Draw(base)
-    for y in range(strike):
-        k = y/strike
-        draw.line((0,y,w,y), fill=(10+round(12*k), 13+round(15*k), 26+round(21*k)))
-    for p, (x, _, dark) in keyboard.items():
-        if not dark:
-            draw.line((x, 0, x, strike), fill="#303448" if p%12 == 0 else "#202538")
-    draw.line((0,strike-1,w,strike-1), fill="#a5aeff", width=2)
+    base = _roll_look(w, h, strike, keyboard)
+    paints = {color: _note_tints(color) for color in {e[4] for e in events}}
     cursor, visible = 0, []
     for i in range(frames):
         t = i / fps
@@ -110,7 +161,7 @@ def movie(events, frames, fps, h, particles):
             top = max(0, round(strike*(1-(end-t)/FALL)))
             bottom = min(strike, round(strike*(1-(start-t)/FALL)))
             if bottom > top:
-                g.rounded_rectangle((x+1, top, x2-1, bottom), radius=3, fill=color)
+                _paint_ribbon(g, (x+1, top, x2-1, bottom), paints[color])
             if start <= t < max(end, start+1/fps):
                 pressed[p] = color
             age = (t-start)/.48
@@ -120,13 +171,31 @@ def movie(events, frames, fps, h, particles):
                     dy = (h*.08 + h*.09*(j*7%5)/5) * age * (1.6-age)
                     px, py, r = (x+x2)/2+dx, strike-4-dy, (1-age)*3*vel+.5
                     g.ellipse((px-r,py-r,px+r,py+r), fill=color)
+        # Only pressed keys get fresh paint. Ivory highlights respect the
+        # neighboring ebony silhouette; ebony highlights are painted last.
         for black in (False, True):
-            for p, (x, x2, dark) in keyboard.items():
+            for p, color in pressed.items():
+                x, x2, dark = keyboard[p]
                 if dark != black:
                     continue
-                y = strike + (h-strike)*(.62 if dark else 1.)-2
-                g.rounded_rectangle((x,strike+2,x2,y), radius=2,
-                                    fill=pressed.get(p, "#171b2b" if dark else "#f2f1ec"))
+                y = round(strike + (h-strike)*(.62 if dark else 1.)-2)
+                neutral = (34,46,63) if dark else (237,243,248)
+                tint = _mix(neutral, paints[color][0], .78 if dark else .6)
+                if not dark:
+                    left, right = x+1, x2-1
+                    for neighbor in (p-1, p+1):
+                        other = keyboard.get(neighbor)
+                        if other and other[2]:
+                            if neighbor < p:
+                                left = max(left, other[1]+1)
+                            else:
+                                right = min(right, other[0]-1)
+                    lower = round(strike+(h-strike)*.62)-1
+                    if left <= right:
+                        g.rectangle((left,strike+3,right,lower), fill=tint)
+                    g.rounded_rectangle((x+1,lower,x2-1,y-1), radius=2, fill=tint)
+                else:
+                    g.rounded_rectangle((x+1,strike+3,x2-1,y-1), radius=2, fill=tint)
         yield img.tobytes()
 
 
