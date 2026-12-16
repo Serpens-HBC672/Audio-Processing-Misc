@@ -2392,6 +2392,8 @@ input[type=range],.accent-indigo-500{accent-color:var(--accent)}
     syncImpact();
 
     function startFallAnimation(seq, origin) {
+      // File previews may observe a new system preference before its change event.
+      if ($('pianoEffects').disabled !== reduceMotion.matches) syncImpact();
       fall.running=true;
       fall.seq=seq;
       fall.origin=origin;
