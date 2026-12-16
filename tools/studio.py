@@ -141,6 +141,12 @@ def serve(port, python=None):
             raise SystemExit(f"未安装 {tool}")
     if not (STAGE/"index.html").is_file():
         raise SystemExit("先运行 npm --prefix desktop ci --ignore-scripts 和 node desktop/stage.cjs")
+    if not (ROOT/"desktop/node_modules/@napi-rs/canvas").is_dir():
+        raise SystemExit("请运行 npm --prefix desktop ci --ignore-scripts 安装视频渲染依赖")
+    for name in ("piano-roll.js", "piano-impact.js", "keyboard-layout.js", "studio.js"):
+        staged = STAGE/"src"/name
+        if not staged.is_file() or staged.read_bytes() != (ROOT/"src"/name).read_bytes():
+            raise SystemExit("预览资源已过期，请运行 node desktop/stage.cjs 后重启")
     assets = {"/": STAGE/"index.html", "/index.html": STAGE/"index.html"}
     for folder in ("vendor", "src"):
         for file in (STAGE/folder).iterdir():

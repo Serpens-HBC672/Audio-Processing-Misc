@@ -68,7 +68,7 @@
         status.textContent = '正在本机逐帧渲染，长曲请保留此页…';
         try {
           const data = {fps:$('movieFps').value*1, height:$('movieHeight').value*1,
-            notes, palette:$('pianoPalette').value, particles:actions.effects()};
+            notes, labels:$('chkLabels').checked, palette:$('pianoPalette').value, particles:actions.effects()};
           const res = await post('/api/movie','application/json',JSON.stringify(data));
           const movie = await res.blob();
           if (!movie.size || movie.type !== 'video/mp4') throw Error('视频响应无效');
