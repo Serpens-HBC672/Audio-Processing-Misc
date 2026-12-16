@@ -17,9 +17,9 @@
 ## 接入
 
 - 用普通本地 `<script src="./src/score-kernel.js"></script>` 暴露 `ScoreKernel`。
-- `parseMidiFile` 在同一 ArrayBuffer 上获取 `ScoreKernel.readMidiMeta(ab)`；元数据与当前项目/历史快照绑定。换成音频分析或清空时清除 MIDI 来源元数据，不能沿用上一次导入的曲调。本模块不写回 MIDI 文件；当前另存 MIDI 的速度图、拍号、调号仍需单独修复，不声称无损往返。
-- `ScoreKernel.exportMusicXml(seq,{meta,tempo,title,grandStaff:true})` 返回 XML 字符串。休止、谱表和反复仅由这个导出生成，现有 PNG/PDF 按同一渲染结果出图。若需弱起和反复编辑，再按音乐上下文加原生可触控、可键盘操作的控件，不自动猜。
-- `node --test tests/score-kernel.test.cjs`。首轮 9 项通过（本轮共 13 项）。用显式 MIDI 字节和时轴真值验证，不用实现自身的输出当真值；另用 MusicXML 3.1 官方 XSD 验证含大谱表、速度变化、延音线、弱起和反复的样例。涉及真实页面的改变仍需补导入、编辑、分页、导出和 320/390/桌面尺寸的实测，特别测键盘可达、焦点可见、缩放与导出中可继续操作。
+- `parseMidiFile` 在同一 ArrayBuffer 上获取 `ScoreKernel.readMidiMeta(ab)`；元数据与当前项目/历史快照绑定。换成音频分析或清空时清除 MIDI 来源元数据，不能沿用上一次导入的曲调。另存 MIDI 会写出速度图、拍号、调号和保留音符的通道；按手别编排轨道，不是原文件的无损往返。第 10 通道鼓音默认排除，可手动包含。双钢琴轨的自动手别来自轨名或平均音高，可手动调整或关闭。
+- `ScoreKernel.exportMusicXml(seq,{meta,tempo,title,grandStaff:true})` 返回 XML 字符串。休止、谱表和反复仅由这个导出生成，现有 PNG/PDF 按同一渲染结果出图。弱起和反复可在「谱面设置」中手动填写，不自动猜测。
+- `node --test tests/score-kernel.test.cjs tests/midi-import.test.cjs tests/score-export.test.cjs`。用显式 MIDI 字节和时轴真值验证，不用实现自身的输出当真值；另用 MusicXML 3.1 官方 XSD 验证含大谱表、速度变化、延音线、弱起和反复的样例。涉及真实页面的改变仍需补导入、编辑、分页、导出和 320/390/桌面尺寸的实测，特别测键盘可达、焦点可见、缩放与导出中可继续操作。
 - 参考用户提供的 [Archify Test Value](https://github.com/tt-a1i/archify/blob/main/.agents/skills/test-value/SKILL.md) 把节奏保真放在最小回归层，参考 [better-accessibility](https://github.com/jakubkrehel/skills/tree/main/skills/better-accessibility) 和 [viewport-audit](https://github.com/jakubkrehel/skills/tree/main/skills/viewport-audit) 将谱页滚动、焦点和多屏可达列为界面验收，不以一个截图代替。
 
 ## 第二轮：小节中途转调与复拍子的八分音符

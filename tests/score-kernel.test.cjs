@@ -1,6 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const {readMidiMeta,normalizeMeta,makeScore,exportMusicXml} = require('../src/score-kernel.js');
+const {readMidiMeta,normalizeMeta,quantizeEighths,makeScore,exportMusicXml} = require('../src/score-kernel.js');
 
 const vlq = n => {
   const bytes = [n & 127];
@@ -46,7 +46,7 @@ test('tempo changes map seconds to ticks, and meter and key change at a true bar
   const xml=exportMusicXml([note(70,2.5,1),note(70,0,.75)],{meta:m});
   assert.match(xml,/<fifths>-2<\/fifths><mode>minor/);
   assert.match(xml,/<step>B<\/step><alter>-1<\/alter>/);
-  assert.match(xml,/<offset>480<\/offset><sound tempo="60"/);
+  assert.match(xml,/<offset sound="yes">480<\/offset><sound tempo="60"/);
   assert.match(xml,/<fifths>2<\/fifths><mode>major/);
 });
 test('separates simultaneous different durations and staggered overlap without altering onset',()=>{
@@ -172,4 +172,64 @@ test('beam runs stop at rests, key changes and compound beat boundaries in a pic
   assert.deepEqual(bar.notes.filter(n=>n.pitch).map(n=>n.beam),[undefined,undefined,undefined,'begin','end']);
   const [simple]=xmlTimeline(exportMusicXml(seq));
   assert.equal(simple.notes.some(n=>n.beam),false);
+});
+
+test('eighth quantization follows tempo segments, current BPM, and pitch order at shared starts',()=>{
+  const meta={ppq:960, tempos:[{tick:0,bpm:120},{tick:960,bpm:60}]};
+  const selected=note(74,.23,.76);
+  const seq=[selected,note(50,.26,.23),note(64,1.12,.34)];
+  assert.equal(quantizeEighths(seq,meta),seq);
+  assert.equal(seq[1],selected);
+  assert.deepEqual(seq.map(n=>[n.start,n.dur,n.midi]),[[.25,.25,50],[.25,.75,74],[1,.5,64]]);
+  const at75=quantizeEighths([note(60,.49,.44)],null,75);
+  assert.ok(Math.abs(at75[0].start-.4)<1e-9&&Math.abs(at75[0].dur-.4)<1e-9);
+});
+
+test('odd PPQ pickups, mid-bar keys and meter changes leave only typed notes and rests',()=>{
+  const meta={ppq:97,meters:[{tick:217,beats:3,unit:4}],
+    keys:[{tick:54,fifths:1,mode:'major'},{tick:55,fifths:-1,mode:'major'}],
+    tempos:[{tick:121,bpm:95.5}]};
+  const seq=[note(61,0,3.2),note(45,.2,1)];
+  const opts={meta,pickupTicks:19,grandStaff:true};
+  const score=makeScore(seq,opts), xml=exportMusicXml(seq,opts);
+  const bars=xmlTimeline(xml);
+  assert.equal(bars[0].cursor,90);
+  assert.deepEqual(bars[1].keys,[[180,-1]]);
+  for(const [i,bar] of bars.entries()){
+    const cap=score.measures[i].end-score.measures[i].start;
+    assert.equal(bar.cursor,cap);
+    assert.ok(bar.backupAt.every(t=>t===cap));
+    for(const n of bar.notes){assert.equal(n.len%15,0);assert.match(n.xml,/<type>[^<]+<\/type>/);}
+  }
+  // Directions still preserve exact scaled timing; unlike notes they need no split.
+  assert.match(xml,/<offset sound="yes">509<\/offset><sound tempo="95\.5"/);
+});
+test('cross-staff voice ids are unique beyond 100, decimal tempos never use exponent notation',()=>{
+  const notes=Array.from({length:101},()=>note(61,0,.25));
+  notes.push(note(48,0,.25));
+  const score=makeScore(notes,{grandStaff:true});
+  const voices=score.measures[0].groups.map(g=>g.voice);
+  assert.equal(new Set(voices).size,102);
+  const xml=exportMusicXml([],{tempo:1e-7});
+  assert.match(xml,/<sound tempo="0\.0000001"/);
+});
+
+test('single-staff polyphony preserves independent releases and bar cursors',()=>{
+  // C lasts into the next bar; E and G start with it but release together;
+  // a third voice enters at beat two and ends with the bar.
+  const xml=exportMusicXml([note(60,0,2.5),note(64,0,1),note(67,0,1),note(71,.5,1.5)]);
+  const [first,second]=xmlTimeline(xml);
+  assert.match(xml,/<staves>1<\/staves>/);
+  assert.deepEqual(first.backupAt,[1920,1920]);
+  assert.deepEqual([first.cursor,second.cursor],[1920,1920]);
+  const sounding=first.notes.filter(n=>n.pitch);
+  assert.deepEqual(sounding.map(n=>[n.at,n.len,n.chord]),[
+    [0,960,false],[0,960,true],[0,1920,false],[480,1440,false]
+  ]);
+  assert.equal(new Set(sounding.map(n=>n.xml.match(/<voice>(\d+)<\/voice>/)[1])).size,3);
+  assert.match(sounding[2].xml,/<tie type="start"/);
+  const tail=second.notes.filter(n=>n.pitch);
+  assert.equal(tail.length,1);
+  assert.equal(tail[0].len,480);
+  assert.match(tail[0].xml,/<tie type="stop"/);
 });

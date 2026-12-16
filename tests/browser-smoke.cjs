@@ -10,9 +10,9 @@ const assert=require('node:assert/strict'),path=require('node:path'),fs=require(
   for(const [name,device] of [['desktop',{viewport:{width:1440,height:900}}],['mobile',devices['iPhone 13']]]){
    const ctx=await browser.newContext({...device,acceptDownloads:true,ignoreHTTPSErrors:true}); const page=await ctx.newPage();
    const errors=[],failed=[];page.on('pageerror',e=>errors.push(e.message));page.on('requestfailed',r=>failed.push([r.url(),r.failure().errorText]));
-   await page.route('https://cdn.jsdelivr.net/**',r=>vendor[r.request().url()]?r.fulfill({path:vendor[r.request().url()],contentType:'application/javascript'}):r.continue());
+   await page.route('https://cdn.jsdelivr.net/**',r=>vendor[r.request().url()]?r.fulfill({path:vendor[r.request().url()],contentType:'application/javascript',headers:{'access-control-allow-origin':'*'}}):r.continue());
    await page.goto(base,{waitUntil:'domcontentloaded',timeout:25000});
-   await page.waitForFunction(()=>globalThis.__appReady===true,{timeout:20000});
+   await page.waitForFunction(()=>globalThis.__appReady===true,null,{timeout:20000});
    assert.equal(await page.locator('#fileInput').getAttribute('accept').then(x=>x.includes('.wav')),true);
    await page.locator('#fileInput').setInputFiles(path.join(files,name==='desktop'?'solo.wav':'mix.mp3'));
    await page.waitForFunction(()=>document.getElementById('status').textContent.includes('解码完成'),{},{timeout:20000});

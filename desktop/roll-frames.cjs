@@ -1,7 +1,7 @@
 // Stream one bounded RGBA frame at a time. Never queue a whole movie in RAM.
 const fs = require('node:fs');
 const {createCanvas} = require('@napi-rs/canvas');
-require('../src/keyboard-layout.js');
+globalThis.PianoKeyLayout = require('../src/keyboard-layout.js');
 globalThis.PianoImpact = require('../src/piano-impact.js');
 require('../src/piano-roll.js');
 

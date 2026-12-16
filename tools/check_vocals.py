@@ -17,7 +17,13 @@ from pathlib import Path
 remote = Path(demucs.__file__).parent / 'remote'
 if yaml.safe_load((remote/'htdemucs_6s.yaml').read_text())['models'] != ['5c90dfd2']:
     raise SystemExit(1)
-print(Path(torch.hub.get_dir()) / 'checkpoints' / '5c90dfd2-34c22ccb.th')
+# Demucs resolves the signature through files.txt. A stale mapping would
+# miss the verified cache and could trigger a different model download.
+names = [line.strip() for line in (remote / 'files.txt').read_text().splitlines()
+         if line.strip().split('-', 1)[0] == '5c90dfd2']
+if names != ['5c90dfd2-34c22ccb.th']:
+    raise SystemExit(1)
+print(Path(torch.hub.get_dir()) / 'checkpoints' / names[0])
 """
     try:
         model = Path(subprocess.check_output([python,"-c",check], text=True,

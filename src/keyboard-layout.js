@@ -5,8 +5,11 @@
   const black=new Set([1,3,6,8,10]);
   const offset={1:-0.1,3:0.1,6:-0.12,8:0,10:0.12};
   function columns(lo,hi,width){
+    if(!Number.isInteger(lo)||!Number.isInteger(hi)||lo<0||hi>127||lo>hi||
+       !Number.isFinite(width)||width<=0)throw RangeError('Invalid keyboard bounds or width');
     let whites=0;
     for(let p=lo;p<=hi;p++)if(!black.has(p%12))whites++;
+    if(!whites)throw RangeError('Keyboard needs at least one white key');
     const whiteW=width/whites, blackW=whiteW*.6, result=new Map();
     let idx=0;
     for(let p=lo;p<=hi;p++){
@@ -16,5 +19,6 @@
     }
     return {whiteW,blackW,keys:result};
   }
-  root.PianoKeyLayout={columns};
+  if(typeof module==='object'&&module.exports)module.exports={columns};
+  else root.PianoKeyLayout={columns};
 })(globalThis);

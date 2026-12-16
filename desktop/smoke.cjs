@@ -90,4 +90,26 @@ async function run(win, resultPath) {
   }
   await fs.writeFile(resultPath, JSON.stringify({ ok: true, ...result, exports: exported, platform: process.platform, arch: process.arch }, null, 2));
 }
-module.exports = { run };
+// CI-only launcher. Exercise the packaged ASAR using the matching pinned
+// Electron runtime. Neither this script nor its fixture is shipped in the EXE.
+const { app } = require('electron');
+const archive = path.join(__dirname, 'dist', 'win-unpacked', 'resources', 'app.asar');
+const output = path.join(__dirname, 'dist', 'windows-smoke.json');
+const deadline = setTimeout(() => {
+  console.error('No packaged smoke result after 140s');
+  app.exit(1);
+}, 140000);
+app.once('browser-window-created', (_, win) => {
+  win.webContents.once('did-finish-load', async () => {
+    try {
+      assert.equal(win.webContents.getURL(), 'piano://app/index.html');
+      await run(win, output);
+      clearTimeout(deadline);
+      app.exit(0);
+    } catch (error) {
+      console.error(error);
+      app.exit(1);
+    }
+  });
+});
+require(path.join(archive, 'main.cjs'));

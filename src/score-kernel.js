@@ -122,31 +122,69 @@
       if (prior) time += (e.tick-prior.tick) * prior.secondsPerTick;
       points.push({...e,time,secondsPerTick:60/(meta.ppq*e.bpm)});
     }
-    return seconds => {
+    function segment(value, key) {
       let lo = 0, hi = points.length - 1;
       while (lo < hi) {
         const mid = (lo+hi+1) >> 1;
-        if (points[mid].time <= seconds) lo = mid; else hi = mid-1;
+        if (points[mid][key] <= value) lo = mid; else hi = mid-1;
       }
-      const point = points[lo];
-      return point.tick + (seconds-point.time)/point.secondsPerTick;
+      return points[lo];
+    }
+    return {
+      toTick(seconds) {
+        const point = segment(seconds, 'time');
+        return point.tick + (seconds-point.time)/point.secondsPerTick;
+      },
+      toSeconds(tick) {
+        const point = segment(tick, 'tick');
+        return point.time + (tick-point.tick)*point.secondsPerTick;
+      }
     };
   }
+
+  // Snap both endpoints on the musical timeline. Durations can straddle tempo changes.
+  // Preserve identity so the editor can restore its selection after sorting.
+  function quantizeEighths(seq, header, bpm) {
+    const meta = normalizeMeta(header, bpm);
+    const {toTick, toSeconds} = timeMapper(meta);
+    const step = meta.ppq / 2;
+    const snap = seconds => Math.round(toTick(seconds) / step) * step;
+    for (const note of seq) {
+      const start = snap(note.start);
+      const end = Math.max(start + step, snap(note.start + note.dur));
+      note.start = toSeconds(start);
+      note.dur = toSeconds(end) - note.start;
+    }
+    seq.sort((a,b) => a.start-b.start || a.midi-b.midi);
+    return seq;
+  }
+
+  const notationUnit = 15; // 128th at 480 divisions per quarter
 
   function makeScore(seq, options = {}) {
     const meta = normalizeMeta(options.meta, options.tempo);
     const divisions = 480;
     const gridDenom = [8,16,32,64].includes(options.grid) ? options.grid : 16;
     const grid = divisions * 4 / gridDenom;
-    const toScaled = tick => Math.round(tick * divisions / meta.ppq);
-    const toTick = timeMapper(meta);
-    const pointsFromEvents = events => events.map(e => ({...e,at:toScaled(e.tick)}));
-    const meters = pointsFromEvents(meta.meters);
-    const keys = pointsFromEvents(meta.keys);
-    const tempos = pointsFromEvents(meta.tempos);
-    const pickup = options.pickupTicks == null ? null : toScaled(options.pickupTicks);
-    if (pickup !== null && (!isTick(options.pickupTicks) || pickup < 1 ||
-        pickup >= meters[0].beats*divisions*4/meters[0].unit)) throw new RangeError('Pickup must be shorter than one first bar');
+    const scaled = tick => tick * divisions / meta.ppq;
+    const boundary = tick => Math.round(scaled(tick) / notationUnit) * notationUnit;
+    const {toTick} = timeMapper(meta);
+    // Only split notes/rests on representable boundaries. If two changes collapse
+    // to the same position, retain the last one. Tempo directions need no split.
+    const boundaries = events => [...new Map(events.map(e => {
+      const at = boundary(e.tick);
+      return [at, {...e, at}];
+    })).values()];
+    const meters = boundaries(meta.meters);
+    const keys = boundaries(meta.keys);
+    const tempos = meta.tempos.map(e => ({...e,at:Math.round(scaled(e.tick))}));
+    let pickup = null;
+    if (options.pickupTicks != null) {
+      const full = meters[0].beats*divisions*4/meters[0].unit;
+      if (!isTick(options.pickupTicks) || !options.pickupTicks || scaled(options.pickupTicks) >= full)
+        throw new RangeError('Pickup must be shorter than one first bar');
+      pickup = Math.max(notationUnit,Math.min(full-notationUnit,boundary(options.pickupTicks)));
+    }
     const notes = [];
     for (const [idx,n] of (seq || []).entries()) {
       if (!Number.isFinite(n.midi) || n.midi < 21 || n.midi > 108 ||
@@ -200,6 +238,7 @@
       const g = {start:n.start, end:n.end, pitches:[n.midi], fifths:keys[spellingKey-1]?.fifths};
       lane.groups.push(g); lane.last = g;
     }
+    let voiceOffset = 0;
     for (let staff = 1; staff <= staffCount; staff++) {
       const pool = lanes[staff-1];
       if (!pool.length) pool.push({voice:1,groups:[]});
@@ -214,23 +253,23 @@
               end:Math.min(bar.end,g.end)-bar.start,pitches:g.pitches,fifths:g.fifths,
               incoming:g.start < bar.start, outgoing:g.end > bar.end});
           }
-          if (portions.length || lane.voice === 1) bar.groups.push({voice:lane.voice+(staff-1)*100,
+          if (portions.length || lane.voice === 1) bar.groups.push({voice:lane.voice+voiceOffset,
             staff,portions});
         }
       }
+      voiceOffset += pool.length;
     }
     return {divisions,measures,staffCount,tempos,notes,meta};
   }
 
   const escape = s => String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&apos;'}[c]));
-  const types = [['whole',1920],['half',960],['quarter',480],['eighth',240],['16th',120],['32nd',60],['64th',30],['128th',15]];
+  const types = [['whole',1920],['half',960],['quarter',480],['eighth',240],['16th',120],['32nd',60],['64th',30],['128th',notationUnit]];
   const readable = types.flatMap(([type,len]) => [{type,len},{type,len:len*1.5,dot:true}])
     .filter(t => Number.isInteger(t.len)).sort((a,b)=>b.len-a.len);
   function durationParts(ticks) {
     const result = [];
     for (const value of readable) while (ticks >= value.len) { result.push(value); ticks -= value.len; }
-    // Exact fallback for an explicit metadata boundary not on the notation grid.
-    if (ticks) result.push({len:ticks});
+    if (ticks) throw new RangeError('Duration outside the notation grid');
     return result;
   }
   const sharp = ['C','C#','D','D#','E','F','F#','G','G#','A','A#','B'];
@@ -290,9 +329,12 @@
     const title = credit(options.title || 'Piano');
     const composer = credit(options.composer || '');
     const identification = composer ? '<identification><creator type="composer">'+composer+'</creator></identification>' : '';
-    const tempoXml = e => '<direction placement="above"><direction-type><metronome><beat-unit>quarter</beat-unit><per-minute>'+
-      e.bpm.toFixed(4).replace(/\.?0+$/,'')+'</per-minute></metronome></direction-type>'+
-      (e.offset ? '<offset>'+e.offset+'</offset>' : '')+'<sound tempo="'+e.bpm+'"/></direction>';
+    const tempoXml = e => {
+      const tempo = e.bpm.toLocaleString('en-US',{useGrouping:false,maximumSignificantDigits:12});
+      return '<direction placement="above"><direction-type><metronome><beat-unit>quarter</beat-unit><per-minute>'+
+        tempo+'</per-minute></metronome></direction-type>'+
+        (e.offset ? '<offset sound="yes">'+e.offset+'</offset>' : '')+'<sound tempo="'+tempo+'"/></direction>';
+    };
     function segment(length, pitches, lane, fifths, tiesIn = false, tiesOut = false, beam = null) {
       return durationParts(length).map((part,j,parts) => {
         const sound = pitches || [null];
@@ -302,7 +344,7 @@
           const ties = (tag)=> (incoming ? '<'+tag+' type="stop"/>' : '')+(outgoing ? '<'+tag+' type="start"/>' : '');
           return '<note>'+(i ? '<chord/>' : '')+(midi === null ? '<rest/>' : pitchXml(midi,fifths))+
             '<duration>'+part.len+'</duration>'+ties('tie')+'<voice>'+lane.voice+'</voice>'+
-            (part.type ? '<type>'+part.type+'</type>' : '')+(part.dot ? '<dot/>' : '')+
+            '<type>'+part.type+'</type>'+(part.dot ? '<dot/>' : '')+
             '<staff>'+lane.staff+'</staff>'+(beam && !i ? '<beam number="1">'+beam+'</beam>' : '')+
             (incoming||outgoing ? '<notations>'+ties('tied')+'</notations>' : '')+
             '</note>';
@@ -360,5 +402,5 @@
       '</score-part></part-list><part id="P1">'+body+'</part></score-partwise>';
   }
 
-  return {readMidiMeta,normalizeMeta,makeScore,exportMusicXml};
+  return {readMidiMeta,normalizeMeta,quantizeEighths,makeScore,exportMusicXml};
 });

@@ -3,7 +3,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
-import {execFileSync} from 'node:child_process';
+import {extractAudio} from './local-media.mjs';
 
 const SR=22050, STEP=0.008, MAX_SECS=600;
 const median=a=>{const b=[...a].sort((x,y)=>x-y),i=b.length>>1;return b.length%2?b[i]:(b[i-1]+b[i])/2;};
@@ -80,7 +80,7 @@ if(process.argv[1] && path.resolve(process.argv[1])===fileURLToPath(import.meta.
   const doc=JSON.parse(fs.readFileSync(jsonFile,'utf8'));
   const limit=Number(doc.meta?.sourceAnalyzedSeconds);
   if(!Number.isFinite(limit)||limit<=0||limit>MAX_SECS)throw Error('Missing/invalid analyzed duration');
-  const pcm=execFileSync('ffmpeg',['-nostdin','-v','error','-i',audioFile,'-t',String(limit),'-ac','1','-ar',String(SR),'-f','f32le','pipe:1'],{maxBuffer:Math.ceil((limit+1)*SR*4)+65536,timeout:120000});
+  const pcm=extractAudio(audioFile,{seconds:limit,channels:1,sampleRate:SR});
   if(!pcm.length||pcm.length%4||Math.abs(pcm.length/4/SR-limit)>.06)throw Error('Audio duration mismatch; use the original input');
   const samples=new Float32Array(pcm.length/4);for(let i=0;i<samples.length;i++)samples[i]=pcm.readFloatLE(i*4);
   const {notes,stats}=refineDurations(samples,SR,doc.notes);
