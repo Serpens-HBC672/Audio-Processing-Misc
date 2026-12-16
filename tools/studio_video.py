@@ -1,12 +1,14 @@
 """Deterministic, offline MIDI-note movie. No microphone, screen capture or samples."""
+from contextlib import contextmanager
 import errno
+import json
 import math
+from pathlib import Path
 import subprocess
 import threading
 import wave
 
 import numpy as np
-from PIL import Image, ImageDraw, ImageColor
 
 if __package__:
     from .studio_process import _stop_tree, child
@@ -21,9 +23,6 @@ ENCODE_TIMEOUT = 1800  # seconds, including blocked writes to FFmpeg stdin
 # Geometry and palette match src/keyboard-layout.js and src/piano-impact.js.
 # LumenoteApp (2026), MIT; see docs/licenses/Lumenote-MIT.txt.
 BLACK = {1: -.1, 3: .1, 6: -.12, 8: 0., 10: .12}
-SPECTRUM = ("#ffb465", "#ef8a4d", "#fd657b", "#ff849f", "#ec78ce", "#cb81fb",
-            "#a097ff", "#818eff", "#629af2", "#6cc5ff", "#7ad7ee", "#f2d06d")
-HANDS = {"left": "#ffbc6b", "right": "#b498ff"}
 
 
 def checked(data):
@@ -44,10 +43,10 @@ def checked(data):
                 or not all(type(x) in (float, int) and 0 <= x <= 1e6 for x in (t, d, v))
                 or not 0 < v <= 1 or not 0 < d <= 600):
             raise ValueError("音符超出 88 键、时间或力度范围，请先校对")
-        tint = SPECTRUM[p % 12]
-        if data.get("palette") == "hands":
-            tint = HANDS.get(str(n.get("hand")), "#79b7ff")
-        events.append((t, t+d, p, v, tint))
+        # Pass only a validated hand tag. The shared JS palette chooses every color.
+        side = n.get("hand")
+        tag = (side if side in ("left", "right") else "raw") if data.get("palette") == "hands" else ""
+        events.append((t, t+d, p, v, tag))
     shift = INTRO + FALL - min(e[0] for e in events)
     events = sorted((start+shift, end+shift, p, v, c) for start, end, p, v, c in events)
     span = max(e[1] for e in events)
@@ -128,164 +127,31 @@ def keys(width):
         idx += not dark
 
 
-def _mix(a, b, weight):
-    return tuple(round(x + (y-x)*weight) for x, y in zip(a, b))
+WRITER = Path(__file__).resolve().parents[1]/"desktop"/"roll-frames.cjs"
 
 
-def _roll_look(w, h, strike, keyboard):
-    """Static paint only. The playback clock, geometry, and note source stay unchanged."""
-    image = Image.new("RGB", (w, h), "#152132")
-    g = ImageDraw.Draw(image)
-    dusk, horizon = (8, 11, 18), (26, 51, 70)
-    glow = max(1, round(strike * .06))
-    for y in range(strike):
-        tint = _mix(dusk, horizon, (y / strike) ** 1.35)
-        if y >= strike-glow:
-            tint = _mix(tint, (121, 200, 233), .22 * ((y-strike+glow)/glow)**1.6)
-        g.line((0, y, w, y), fill=tint)
-    for p, (x, _, dark) in keyboard.items():
-        if not dark and p % 12 == 0:
-            g.line((x, 0, x, strike-1), fill="#465f76" if p == 60 else "#273e52")
-    g.line((0, strike-1, w, strike-1), fill="#bbdff3", width=max(1, round(h/620)))
-    for black in (False, True):
-        for x, right, dark in keyboard.values():
-            if dark != black:
-                continue
-            top = strike + 2
-            bottom = round(strike + (h-strike)*(.62 if dark else 1.) - 2)
-            hi, lo = ((17,25,37), (39,51,69)) if dark else ((173,190,207), (238,243,248))
-            for y in range(top, bottom+1):
-                t = (y-top)/max(1,bottom-top)
-                shade = _mix(hi, lo, min(1, t*2.4))
-                if t > .86:
-                    shade = _mix(shade, hi, (t-.86)*3)
-                inset = 1 if t == 0 or t == 1 else 0
-                g.line((x+inset,y,right-inset,y), fill=shade)
-            g.line((right,top+1,right,bottom-1), fill="#111927" if dark else "#95a5b6")
-    return image
+def frame_job(events, frames, fps, h, particles, labels=False):
+    return json.dumps(dict(events=events, frames=frames, fps=fps, height=h,
+                           effects=particles, labels=labels)).encode()
 
 
-def _note_tints(color):
-    base = ImageColor.getrgb(color)
-    white = (255, 255, 255)
-    return base, _mix(base, (7, 21, 36), .35), _mix(base, white, .46), _mix(base, white, .73)
-
-
-def _paint_ribbon(g, box, paints):
-    x, top, right, bottom = box
-    body, shadow, rim, cap = paints
-    r = min(5, (right-x)//4, (bottom-top)//2)
-    g.rounded_rectangle(box, radius=r, fill=shadow, outline=rim)
-    if right-x >= 5 and bottom-top >= 4:
-        g.rounded_rectangle((x+1, top+1, right-2, bottom-1), radius=max(0,r-1), fill=body)
-        if right-x >= 9 and bottom-top >= 8:
-            g.line((x+2, top+r, x+2, bottom-r), fill=_mix(body, rim, .63))
-            g.line((right-2, top+r, right-2, bottom-r), fill=_mix(body, shadow, .62))
-        n = max(2, r)
-        if x+n < right-n:
-            g.line((x+n, bottom-1, right-n, bottom-1), fill=cap)
-
-
-def _spark_sprite(tint, radius, level):
-    """Small white core, tinted halo, transparent edge. Cached per movie."""
-    y, x = np.ogrid[-radius:radius+1, -radius:radius+1]
-    distance = np.sqrt(x*x + y*y) / radius
-    core = np.clip(1 - distance/.3, 0, 1)[..., None]
-    rgb = tint + core * (255 - np.asarray(tint))
-    alpha = (255 * level/24) * np.clip(1 - distance, 0, 1)**1.6
-    return Image.fromarray(np.dstack((rgb, alpha)).round().astype(np.uint8))
-
-
-def _paint_sparks(img, visible, t, strike, keyboard, paints, cache):
-    w, h = img.size
-    radius = max(4, round(h * .011))
-    # Cap only effects, never the notes. Newest attacks win at high density.
-    budget = 20
-    for start, _, p, vel, color in reversed(visible):
-        if start > t:
-            continue
-        age = (t-start)/.48
-        if age >= 1 or not budget:
-            break
-        level = round(24 * (1-age)**2 * (.64+.36*vel))
-        if not level:
-            continue
-        budget -= 1
-        key = (color, level)
-        if key not in cache:
-            cache[key] = _spark_sprite(paints[color][0], radius, level)
-        sprite = cache[key]
-        x, x2, _ = keyboard[p]
-        for j in range(7):
-            dx = (j-3)*w*.016*age
-            dy = (h*.08 + h*.09*(j*7%5)/5) * age * (1.6-age)
-            center = round((x+x2)/2+dx), round(strike-4-dy)
-            img.paste(sprite, (center[0]-radius, center[1]-radius), sprite)
-
-
-def movie(events, frames, fps, h, particles):
-    w = RESOLUTIONS[h]
-    keyboard, strike = dict(keys(w)), round(h*.815)
-    base = _roll_look(w, h, strike, keyboard)
-    paints = {color: _note_tints(color) for color in {e[4] for e in events}}
-    cursor, visible, sparks = 0, [], {}
-    for i in range(frames):
-        t = i / fps
-        while cursor < len(events) and events[cursor][0] - FALL <= t:
-            visible.append(events[cursor])
-            cursor += 1
-        visible = [e for e in visible if max(e[1], e[0]+.48) >= t]
-        img = base.copy()
-        g = ImageDraw.Draw(img)
-        pressed = {}
-        # Use the same layering as the keyboard: a later white-key onset
-        # must not cover the adjacent black-key ribbon.
-        last_top = {}
-        for black in (False, True):
-            for start, end, p, _, color in visible:
-                x, x2, dark = keyboard[p]
-                if dark != black:
-                    continue
-                top = max(0, round(strike*(1-(end-t)/FALL)))
-                bottom = min(strike, round(strike*(1-(start-t)/FALL)))
-                # Separate touching attacks by two empty rows. Only trim a
-                # future ribbon; never move the key-down or note-off clock.
-                if (start > t and p in last_top and 0 <= last_top[p]-bottom < 3
-                        and bottom-top >= 4):
-                    bottom = last_top[p] - 3
-                if bottom > top:
-                    _paint_ribbon(g, (x+1, top, x2-1, bottom), paints[color])
-                    last_top[p] = top
-                if start <= t < max(end, start+1/fps):
-                    pressed[p] = color
-        if particles:
-            _paint_sparks(img, visible, t, strike, keyboard, paints, sparks)
-        # Only pressed keys get fresh paint. Ivory highlights respect the
-        # neighboring ebony silhouette; ebony highlights are painted last.
-        for black in (False, True):
-            for p, color in pressed.items():
-                x, x2, dark = keyboard[p]
-                if dark != black:
-                    continue
-                y = round(strike + (h-strike)*(.62 if dark else 1.)-2)
-                neutral = (34,46,63) if dark else (237,243,248)
-                tint = _mix(neutral, paints[color][0], .78 if dark else .6)
-                if not dark:
-                    left, right = x+1, x2-1
-                    for neighbor in (p-1, p+1):
-                        other = keyboard.get(neighbor)
-                        if other and other[2]:
-                            if neighbor < p:
-                                left = max(left, other[1]+1)
-                            else:
-                                right = min(right, other[0]-1)
-                    lower = round(strike+(h-strike)*.62)-1
-                    if left <= right:
-                        g.rectangle((left,strike+3,right,lower), fill=tint)
-                    g.rounded_rectangle((x+1,lower,x2-1,y-1), radius=2, fill=tint)
-                else:
-                    g.rounded_rectangle((x+1,strike+3,x2-1,y-1), radius=2, fill=tint)
-        yield img.tobytes()
+def movie(events, frames, fps, h, particles, labels=False):
+    """Read RGB frames for diagnostics. Production pipes RGBA directly to FFmpeg."""
+    size = RESOLUTIONS[h]*h*4
+    with subprocess.Popen(["node", str(WRITER)], stdin=subprocess.PIPE, stdout=subprocess.PIPE) as proc:
+        try:
+            proc.stdin.write(frame_job(events, frames, fps, h, particles, labels))
+            proc.stdin.close()
+            for _ in range(frames):
+                frame = proc.stdout.read(size)
+                if len(frame) != size:
+                    raise RuntimeError("钢琴卷帘帧不完整")
+                yield np.frombuffer(frame, np.uint8).reshape(-1, 4)[:, :3].tobytes()
+            if proc.wait(timeout=30):
+                raise RuntimeError("钢琴卷帘渲染失败")
+        finally:
+            if proc.poll() is None:
+                proc.kill()
 
 
 def _read_tail(pipe, tail):
@@ -295,8 +161,25 @@ def _read_tail(pipe, tail):
         del tail[:-4096]
 
 
+@contextmanager
+def _stage(args, tail, *, stdout, cancelled):
+    """Supervise both pipeline stages, including a writer blocked on a full pipe."""
+    with child(args, timeout=ENCODE_TIMEOUT, cancelled=cancelled, stdin=subprocess.PIPE,
+               stdout=stdout, stderr=subprocess.PIPE) as proc:
+        reader = threading.Thread(target=_read_tail, args=(proc.stderr, tail), daemon=True)
+        reader.start()
+        try:
+            yield proc
+        except BaseException:
+            _stop_tree(proc)
+            proc.wait()
+            raise
+        finally:
+            reader.join()
+
+
 def _feed_encoder(pipe, frames):
-    """Only translate errors from FFmpeg stdin, not from the frame generator."""
+    """Only translate write/flush errors, not exceptions producing the input."""
     error = None
     try:
         for frame in frames:
@@ -323,33 +206,32 @@ def render(data, directory, *, cancelled=None):
     audio, output = directory/"keys.wav", directory/"performance.mp4"
     synth(events, round(frames*RATE/fps), audio, cancelled=cancelled)
     args = ["ffmpeg", "-hide_banner", "-loglevel", "error", "-nostdin", "-n",
-            "-f", "rawvideo", "-pixel_format", "rgb24", "-video_size",
+            "-f", "rawvideo", "-pixel_format", "rgba", "-video_size",
             f"{RESOLUTIONS[h]}x{h}", "-framerate", str(fps), "-i", "pipe:0",
             "-i", str(audio), "-map", "0:v:0", "-map", "1:a:0",
-            "-c:v", "libx264", "-threads", "2", "-crf", "18", "-preset", "veryfast",
+            "-c:v", "libx264", "-threads", "4", "-crf", "18", "-preset", "veryfast",
             "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "160k", "-movflags", "+faststart", str(output)]
-    tail = bytearray()
+    job = frame_job(events, frames, fps, h, data.get("particles") is True,
+                    data.get("labels") is True)
+    tail, writer_tail = bytearray(), bytearray()
     try:
-        with child(args, timeout=ENCODE_TIMEOUT, cancelled=cancelled, stdin=subprocess.PIPE,
-                   stdout=subprocess.DEVNULL, stderr=subprocess.PIPE) as proc:
-            reader = threading.Thread(target=_read_tail, args=(proc.stderr, tail), daemon=True)
-            reader.start()
-            try:
-                pipe_error = _feed_encoder(proc.stdin, movie(events, frames, fps, h,
-                                                            data.get("particles") is True))
-                code = proc.wait(timeout=60)
-            except BaseException:
-                # Killing the child first gives the stderr reader an EOF. Join
-                # before leaving the Popen context, which closes the pipes.
-                _stop_tree(proc)
-                proc.wait()
-                raise
-            finally:
-                reader.join()
+        with _stage(args, tail, stdout=subprocess.DEVNULL, cancelled=cancelled) as encoder:
+            # The OS pipes raw RGBA directly from the shared scene into FFmpeg.
+            # Python writes only one bounded JSON job. Close our copy of the
+            # frame pipe immediately, so even an early Node exit delivers EOF.
+            with _stage(["node", str(WRITER)], writer_tail, stdout=encoder.stdin,
+                        cancelled=cancelled) as writer:
+                encoder.stdin.close()
+                pipe_error = _feed_encoder(writer.stdin, (job,))
+                writer_code = writer.wait(timeout=ENCODE_TIMEOUT + 1)
+            code = encoder.wait(timeout=60)
     except subprocess.TimeoutExpired as exc:
-        exc.stderr = bytes(tail)
+        exc.stderr = bytes(tail or writer_tail)
         raise
-    if code or pipe_error:
+    if code:
         detail = tail.decode("utf-8", errors="replace").strip()
         raise RuntimeError("FFmpeg 视频编码失败：" + detail) from pipe_error
+    if writer_code or pipe_error:
+        detail = writer_tail.decode("utf-8", errors="replace").strip()
+        raise RuntimeError("钢琴卷帘渲染失败：" + detail) from pipe_error
     return output

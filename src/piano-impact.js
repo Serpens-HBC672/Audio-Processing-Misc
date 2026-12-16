@@ -10,8 +10,7 @@
     '#a097ff','#818eff','#629af2','#6cc5ff','#7ad7ee','#f2d06d'];
   const hand={left:'#ffbc6b',right:'#b498ff',raw:'#79b7ff'};
   function color(midi,side,mode='spectrum'){
-    if(mode==='hands')return Object.prototype.hasOwnProperty.call(hand,side)?hand[side]:hand.raw;
-    return pitch[((midi%12)+12)%12]||hand.raw;
+    return mode==='hands' ? (side==='left'||side==='right'?hand[side]:hand.raw) : pitch[((midi%12)+12)%12]||hand.raw;
   }
   class Impact {
     constructor({limit=144,random=Math.random,createCanvas=()=>{
@@ -38,17 +37,17 @@
       const vel=Math.max(.08,Math.min(1,velocity??.7)),rng=this.random;
       // Lumenote couples initial spread, upward acceleration and color with the
       // key/attack. This 2D adaptation omits held-key trickling to bound work.
-      const sparks=Math.round(4+8*vel);let count=0, slot=0;
+      const sparks=Math.round(6+9*vel);let count=0, slot=0;
       for(let i=0;i<sparks+2;i++){
         while(slot<this.limit&&this.slots[slot].end>now)slot++;
         if(slot===this.limit)break;
         const p=this.slots[slot++];
-        const plume=i===1, ring=i===0, ttl=ring?.22:plume?.65:.31+rng()*.28;
+        const plume=i===1, ring=i===0, ttl=ring?.31:plume?.65:.37+rng()*.28;
         p.x=k.x+k.w*.5+(ring||plume?0:(rng()-.5)*k.w*.73);
         p.y=y-2;p.vx=ring?0:plume?(rng()-.5)*31:(rng()-.5)*194;
-        p.vy=ring?0:plume?-62:-(74+rng()*180)*(.68+vel*.55);
+        p.vy=ring?0:plume?-90:-(110+rng()*265)*(.78+vel*.46);
         p.ttl=ttl;p.start=now;p.end=now+ttl;p.tint=tint;
-        p.kind=ring?'ring':plume?'plume':'spark';p.radius=ring?k.w*.95:plume?k.w*.76:2.1+rng()*3.3;p.vel=vel;count++;
+        p.kind=ring?'ring':plume?'plume':'spark';p.radius=ring?k.w*1.2:plume?k.w*1.12:1.2+rng()*2.2;p.vel=vel;count++;
       }
       return count;
     }
@@ -65,10 +64,16 @@
         g.globalCompositeOperation=p.kind==='plume'?'source-over':'lighter';
         g.globalAlpha=rem*rem*(p.kind==='plume'?.37:p.kind==='ring'?.66:.92)*(.64+.36*p.vel);
         if(p.kind==='spark'){
-          g.fillStyle=p.tint; g.fillRect(x-r*.43,y-r*.43,Math.max(1,r),Math.max(1,r*1.55));
-          g.globalAlpha*=.82; g.drawImage(this.sprite(p.tint),x-r*2,y-r*2,r*4,r*4);
+          // Short velocity streak, a bright core and a diffuse halo.
+          const speed=Math.max(0,-p.vy-270*age);
+          const length=r+speed*.016;
+          g.fillStyle=p.tint;
+          g.fillRect(x-r*.3,y,r*.6,length);
+          g.drawImage(this.sprite(p.tint),x-r*2.6,y-r*2.6,r*5.2,r*5.2);
+          g.fillStyle='#fffdf7';
+          g.fillRect(x-.6,y-.8,1.2,1.6);
         }else{
-          const w=r*2.8,h=r*(p.kind==='ring'?.8:2.3);
+          const w=r*(p.kind==='ring'?4.2:2.6),h=r*(p.kind==='ring'?.53:3.9);
           g.drawImage(this.sprite(p.tint),x-w*.5,y-h*.55,w,h);
         }
       }

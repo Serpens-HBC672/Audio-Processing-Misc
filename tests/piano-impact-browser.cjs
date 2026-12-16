@@ -36,9 +36,16 @@ const assert=require('node:assert/strict');
    await page.locator('#btnDemo').click();
    await new Promise(r=>setTimeout(r,2500));
    assert.equal(await page.evaluate(()=>_impactStats.hitCalls.length),8);
+   // Stop the still-running manual-off demo first. Re-enabling effects in
+   // the middle of that demo intentionally reconstructs its live particles;
+   // those hits occurred before the OS reduced-motion flag took effect.
+   await page.locator('#btnStopPlayback').evaluate(button => button.click());
    await page.locator('#pianoEffects').check();
    await page.emulateMedia({reducedMotion:'reduce'});
+   await page.waitForFunction(()=>matchMedia('(prefers-reduced-motion: reduce)').matches);
    await page.locator('#btnDemo').click();
+   await page.waitForFunction(()=>document.querySelector('#pianoEffects').disabled);
+   assert(await page.locator('#pianoEffects').isChecked());
    await new Promise(r=>setTimeout(r,2500));
    assert.equal(await page.evaluate(()=>_impactStats.hitCalls.length),8);
    assert.deepEqual(errors,[]);

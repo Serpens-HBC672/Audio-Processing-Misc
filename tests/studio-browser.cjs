@@ -20,9 +20,10 @@ const midi=()=>{
 };
 function checkMovie(file,height,fps){
   const probe=JSON.parse(execFileSync('ffprobe',['-v','error','-show_entries',
-    'stream=codec_type,codec_name,width,height,avg_frame_rate,duration,nb_frames','-of','json',file]));
+    'stream=codec_type,codec_name,width,height,avg_frame_rate,duration,nb_frames,channels,sample_rate','-of','json',file]));
   const [v,a]=probe.streams;
   assert.equal(probe.streams.length,2);
+  assert.deepEqual([a.channels,a.sample_rate],[2,"44100"]);
   assert.deepEqual([v.codec_name,v.height,v.width,v.avg_frame_rate,a.codec_name],['h264',height,height*16/9,fps+'/1','aac']);
   assert.equal(+v.nb_frames,Math.ceil((1.84+4+.68)*fps));
   assert(Math.abs(a.duration-v.duration)<.03);
@@ -128,6 +129,24 @@ async function run(){
       await dl('exportMovie',name);
       checkMovie(save(name),h,fps);
     }
+    await page.emulateMedia({reducedMotion:'reduce'});
+    await page.waitForFunction(()=>document.querySelector('#pianoEffects').disabled);
+    assert(await el('motionHint').textContent());
+    // Inspect the real export request without paying for two extra encodes.
+    const settings=[];
+    await page.route('**/api/movie',async route=>{
+      settings.push(route.request().postDataJSON());
+      await route.fulfill({status:400,json:{error:'test intercept'}});
+    });
+    for (const reduce of [true,false]) {
+      await page.emulateMedia({reducedMotion:reduce?'reduce':'no-preference'});
+      await page.waitForFunction(v=>document.querySelector('#pianoEffects').disabled===v,reduce);
+      await el('exportMovie').click();
+      await page.waitForFunction(()=>!document.querySelector('#exportMovie').disabled);
+      assert.equal(settings.at(-1).particles,!reduce);
+      assert.equal(settings.at(-1).labels,await el('chkLabels').isChecked());
+    }
+    await page.unroute('**/api/movie');
     await page.emulateMedia({reducedMotion:'reduce'});
     const tab=page.getByRole('tab',{name:/琴谱/});await tab.focus();await page.keyboard.press('ArrowLeft');
     assert(await page.getByRole('tab',{name:/时间轴/}).evaluate(e=>e===document.activeElement && e.getAttribute('aria-selected')==='true'));

@@ -37,14 +37,20 @@ app.whenReady().then(async () => {
   ses.webRequest.onBeforeRequest({ urls: ['http://*/*', 'https://*/*', 'ws://*/*', 'wss://*/*'] },
     (_details, callback) => callback({ cancel: true }));
   win = new BrowserWindow({
-    width: 1260, height: 890, minWidth: 480, minHeight: 560,
+    show: false, width: 1260, height: 890, minWidth: 480, minHeight: 560,
     autoHideMenuBar: true, backgroundColor: '#101323',
     webPreferences: { sandbox: true, contextIsolation: true, nodeIntegration: false, webSecurity: true },
   });
   win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
   win.webContents.on('will-navigate', event => event.preventDefault());
   win.webContents.on('will-attach-webview', event => event.preventDefault());
+  // A document title appears before its scripts finish. Do not expose a
+  // closeable native window while loadURL can still reject on interruption.
   await win.loadURL('piano://app/index.html');
+  if (!await win.webContents.executeJavaScript('window.__appReady === true')) {
+    throw new Error('Piano renderer did not finish initialization');
+  }
+  win.show();
 }).catch(error => {
   console.error(error);
   app.exit(1);

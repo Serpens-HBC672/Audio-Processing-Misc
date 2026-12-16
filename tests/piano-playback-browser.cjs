@@ -23,7 +23,7 @@ async function main() {
       .replace(/<script [^>]*src="https:[^"]+"[^>]*><\/script>/g, '')
       .replace('window.__appReady = true;', `window.qa = {
         audioHost, playback, triggerSynth, triggerFastSynth, renderSequenceOffline, ensureGestureUnlocked,
-        noteOn, noteOff, playSequence, playbackTick, highlightNote, sequenceKeys, keyElementsByMidi,
+        noteOn, noteOff, playSequence, playbackTick, scene, drawRoll, fall, keyElementsByMidi,
         decodeSelectedFile, getWave: () => wavesurfer
       }; window.__appReady = true;`);
     const samples = process.env.QA_SALAMANDER_DIR;
@@ -102,12 +102,11 @@ async function main() {
     });
     assert.deepEqual(held, [true,true,true]);
     await page.waitForFunction(() => !qa.audioHost.activeVoices.size, null, {timeout: 2000});
-    await page.evaluate(() => {
-      qa.highlightNote({midi: 60}, 0, .05);
-      qa.highlightNote({midi: 60}, 0, 2);
+    await page.evaluate(async () => {
+      await qa.playSequence([{midi:60,start:0,dur:.05}, {midi:60,start:0,dur:2}]);
     });
-    await page.waitForTimeout(150);
-    assert(await page.evaluate(() => qa.sequenceKeys.get(60)?.size === 1 &&
+    await page.waitForFunction(() => qa.audioHost.ctx.currentTime - qa.playback.startAt >= .15);
+    assert(await page.evaluate(() => qa.scene.visible.filter(e=>e[2]===60).length === 1 &&
       qa.keyElementsByMidi.get(60).classList.contains('key-pressed-white')));
     const hidden = await page.evaluate(async seq => {
       await qa.playSequence(seq);

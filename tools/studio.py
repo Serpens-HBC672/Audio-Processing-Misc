@@ -68,10 +68,51 @@ def analyze(source, route, seconds, python, *, cancelled=None):
     return data
 
 
+class StudioServer(ThreadingHTTPServer):
+    # server_close() must wait for the child() and TemporaryDirectory contexts.
+    daemon_threads = False
+
+    def __init__(self, *args, **kwargs):
+        self.stopping = threading.Event()
+        self._clients = set()
+        self._lock = threading.Lock()
+        super().__init__(*args, **kwargs)
+
+    def process_request_thread(self, request, client_address):
+        with self._lock:
+            if self.stopping.is_set():
+                self.shutdown_request(request)
+                return
+            self._clients.add(request)
+        try:
+            super().process_request_thread(request, client_address)
+        finally:
+            with self._lock:
+                self._clients.discard(request)
+
+    def server_close(self):
+        # Wake idle headers, partial uploads and blocked responses too. A job's
+        # watchdog observes stopping even when a client still has buffered data.
+        self.stopping.set()
+        with self._lock:
+            clients = tuple(self._clients)
+        for stream in clients:
+            try:
+                stream.shutdown(socket.SHUT_RDWR)
+            except OSError:
+                pass  # Handler already closed its connection.
+        super().server_close()
+
+
 class Studio(BaseHTTPRequestHandler):
     timeout = 30  # Applies before the first request line and headers are read.
 
+    def stopping(self):
+        return isinstance(self.server, StudioServer) and self.server.stopping.is_set()
+
     def disconnected(self):
+        if self.stopping():
+            return True
         # POST bodies have been read in full. Peek without consuming socket data.
         try:
             return bool(select.select([self.connection], [], [], 0)[0]) and not self.connection.recv(1, socket.MSG_PEEK)
@@ -82,6 +123,9 @@ class Studio(BaseHTTPRequestHandler):
         pass  # No filenames or request bodies in logs.
 
     def send_data(self, status, data, mime="application/json", *, movie=False):
+        if self.stopping():
+            self.close_connection = True
+            return
         self.send_response(status)
         self.send_header("Content-Type", mime)
         self.send_header("Content-Length", str(data.stat().st_size if movie else len(data)))
@@ -175,13 +219,18 @@ def serve(port, python=None):
             raise SystemExit(f"未安装 {tool}")
     if not (STAGE/"index.html").is_file():
         raise SystemExit("先运行 npm --prefix desktop ci --ignore-scripts 和 node desktop/stage.cjs")
+    if not (ROOT/"desktop/node_modules/@napi-rs/canvas").is_dir():
+        raise SystemExit("请运行 npm --prefix desktop ci --ignore-scripts 安装视频渲染依赖")
+    for name in ("piano-roll.js", "piano-impact.js", "keyboard-layout.js", "studio.js"):
+        staged = STAGE/"src"/name
+        if not staged.is_file() or staged.read_bytes() != (ROOT/"src"/name).read_bytes():
+            raise SystemExit("预览资源已过期，请运行 node desktop/stage.cjs 后重启")
     assets = {"/": STAGE/"index.html", "/index.html": STAGE/"index.html"}
     for folder in ("vendor", "src"):
         for file in (STAGE/folder).iterdir():
             if file.suffix in TYPES and file.is_file() and not file.is_symlink():
                 assets["/"+folder+"/"+file.name] = file
-    with ThreadingHTTPServer(("127.0.0.1", port), Studio) as server:
-        server.daemon_threads = True
+    with StudioServer(("127.0.0.1", port), Studio) as server:
         server.host = "127.0.0.1:"+str(server.server_port)
         server.assets = assets
         server.job = threading.Lock()

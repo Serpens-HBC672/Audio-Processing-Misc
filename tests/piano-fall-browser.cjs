@@ -24,7 +24,7 @@ function sustainedMidi() {
   const browser = await chromium.launch({executablePath: process.env.CHROMIUM || undefined,
     args: ['--allow-file-access-from-files', '--autoplay-policy=no-user-gesture-required']});
   try {
-    const page = await browser.newPage({viewport: {width: 1440, height: 920}, deviceScaleFactor: 2});
+    const page = await browser.newPage({viewport: {width: 1440, height: 920}, deviceScaleFactor: 1.5});
     const errors = [];
     page.on('pageerror', e => errors.push(e.message));
     if (process.env.QA_VENDOR_MAP) {
@@ -40,28 +40,36 @@ function sustainedMidi() {
     await page.evaluate(() => {
       const cv = document.querySelector('#fallCanvas'), ctx = cv.getContext('2d');
       const key = document.querySelector('#pianoSvg rect[data-midi="60"]').getBBox();
-      const oldAdvance = PianoImpact.advance, oldGradient = ctx.createLinearGradient;
-      const oldDraw = PianoImpact.Impact.prototype.draw;
+      const oldDraw = PianoRoll.Scene.prototype.draw;
       const times = [.6, 2.8, 3.6, 4.05];
-      let time = -Infinity, gradients = 0;
+      let gradients = 0, painting = false;
       window.framesQA = [];
-      PianoImpact.advance = function(...args) {
-        time = args[2];
-        return oldAdvance.apply(this, args);
+      const oldRibbon = PianoRoll.Scene.prototype.ribbon;
+      const oldGradient = ctx.createLinearGradient;
+      PianoRoll.Scene.prototype.ribbon = function(...args) {
+        painting = true;
+        try { return oldRibbon.apply(this, args); } finally { painting = false; }
       };
       ctx.createLinearGradient = function(...args) {
-        gradients++;
+        if (painting) gradients++;
         return oldGradient.apply(this, args);
       };
-      PianoImpact.Impact.prototype.draw = function(...args) {
+      PianoRoll.Scene.prototype.draw = function(...args) {
         const result = oldDraw.apply(this, args);
+        const time = args[0] - PianoRoll.intro - PianoRoll.lead;
         if (time >= times[framesQA.length]) {
-          const x = Math.floor((key.x + key.width/2) * cv.width / 1800);
-          const column = ctx.getImageData(x, 0, 1, cv.height).data;
-          const pixels = column.filter((value, i) => i%4 === 3 && value).length;
-          const {width, height} = cv.getBoundingClientRect();
+          const x = Math.floor((key.x + key.width/2) * cv.width / PianoRoll.W);
+          const height = Math.floor(PianoRoll.rail * cv.width / PianoRoll.W);
+          const column = ctx.getImageData(x, 0, 1, height).data;
+          const base = this.base.getContext('2d').getImageData(x, 0, 1, height).data;
+          // Opaque 16:9 scene: compare the bright C4 body against the actual
+          // cached backdrop; counting alpha would include the entire stage.
+          let pixels = 0;
+          for (let i=0;i<column.length;i+=4) if (column[i]-base[i]>80) pixels++;
+          const px = cv.clientWidth * devicePixelRatio;
+          const width = px > 1440 ? 1920 : px > 1000 ? 1280 : 960;
           framesQA.push({time, pixels, gradients, bitmap:[cv.width, cv.height],
-            target:[Math.round(width*devicePixelRatio), Math.round(height*devicePixelRatio)]});
+            target:[width, width*9/16]});
         }
         return result;
       };
@@ -84,9 +92,9 @@ function sustainedMidi() {
     assert(held.pixels > tail.pixels && end.pixels === 0, 'C4 must shrink and disappear at note-off');
     for (const s of samples) {
       assert.deepEqual(s.bitmap, s.target);
-      // 402 logical units of travel in 1.6s. Allow antialiasing + outline.
-      const height = Math.min(412, Math.max(0, 4-s.time) * 402 / 1.6);
-      assert(Math.abs(s.pixels - height * s.bitmap[1] / 620) < 4, 'incorrect remaining duration');
+      // 587 logical units of travel in 1.6s. Allow antialiasing + outline.
+      const height = Math.min(587, Math.max(0, 4-s.time) * 587 / 1.6);
+      assert(Math.abs(s.pixels - height * s.bitmap[1] / 720) < 4, 'incorrect remaining duration');
     }
     assert(held.bitmap[0] < first.bitmap[0], 'canvas did not follow CSS resize');
     assert(end.gradients <= 34, 'ribbons should reuse gradients across frames');

@@ -97,14 +97,15 @@ class TestStudio(unittest.TestCase):
                         raise OSError(errno.EINVAL, "closed")
 
             @contextmanager
-            def encoder(*args, **kwargs):
+            def encoder(args, **kwargs):
                 with failed_encoder() as proc:
-                    proc.stdin = WinPipe()
+                    if args[0] == 'node':
+                        proc.stdin = WinPipe()
                     yield proc
                     self.assertTrue(proc.stdin.closed)
 
             with self.subTest(phase=phase), tempfile.TemporaryDirectory() as tmp, \
-                 patch("studio_video.child", encoder), patch("studio_video.movie", return_value=[b"frame"]):
+                 patch("studio_video.child", encoder):
                 with self.assertRaisesRegex(RuntimeError, "encoder error$") as error:
                     render(self.input, Path(tmp))
                 self.assertEqual(error.exception.__cause__.errno, errno.EINVAL)
@@ -131,7 +132,7 @@ class TestStudio(unittest.TestCase):
             @contextmanager
             def encoder(args, **kwargs):
                 self.assertEqual(kwargs['timeout'], .8)
-                with child(stalled, **kwargs) as proc:
+                with child(stalled if args[0] == "ffmpeg" else args, **kwargs) as proc:
                     children.append(proc)
                     started.set()
                     yield proc
@@ -143,9 +144,11 @@ class TestStudio(unittest.TestCase):
                     render(self.input, Path(tmp), cancelled=started.is_set if cancel else None)
                 if not cancel:
                     self.assertIn(b"stalled", result.exception.stderr)
-                self.assertIsNotNone(children[0].poll())
-                self.assertTrue(children[0].stdin.closed)
-                self.assertTrue(children[0].stderr.closed)
+                self.assertEqual(len(children), 2)
+                for proc in children:
+                    self.assertIsNotNone(proc.poll())
+                    self.assertTrue(proc.stdin.closed)
+                    self.assertTrue(proc.stderr.closed)
 
     def test_cancel_reaps_child(self):
         with self.assertRaises(ConnectionAbortedError):

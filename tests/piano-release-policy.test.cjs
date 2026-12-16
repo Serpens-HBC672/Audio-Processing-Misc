@@ -88,12 +88,12 @@ async function preview(seq) {
   const noop = () => {};
   const {playSequence, playback, playbackTick, preparePlaybackSeq} = vm.runInNewContext(
     section('function sequenceEnd(', '// ---------- Offline render') +
-    section('const seqHighlightTimers', '// ---------- Timeline editor') +
+    section('const playback = {', '// ---------- Timeline editor') +
     '\n({playSequence, playback, playbackTick, preparePlaybackSeq})', {
       audioHost: host, triggerFastSynth: trigger(true), triggerPianoVoice: trigger(false),
       ensureGestureUnlocked: async () => true, document: {hidden: false}, $: noop,
       setInterval: noop, clearInterval: noop, setTimeout: noop, clearTimeout: noop,
-      sequenceKeys: new Map(), fall: {}, startFallAnimation: noop, stopFallAnimation: noop,
+      PianoRoll: {intro: .24, lead: 1.6}, startFallAnimation: noop, stopFallAnimation: noop,
       setStatus: noop
     });
   await playSequence(seq);

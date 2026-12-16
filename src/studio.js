@@ -21,7 +21,7 @@
   const ready = local && ['studioBox','studioRoute','studioSeconds','transcriptionOptions',
     'studioHint','studioLimit','btnAnalyze'].every(id => $(id));
   const movieReady = local && ['moviePanel','exportMovie','movieStatus','movieFps',
-    'movieHeight','pianoPalette'].every(id => $(id));
+    'movieHeight','pianoPalette','chkLabels'].every(id => $(id));
   let controller = null;
   function displayRoute() {
     const client = route.value === 'browser';
@@ -94,7 +94,7 @@
         status.textContent = '正在本机逐帧渲染，长曲请保留此页…';
         try {
           const data = {fps:$('movieFps').value*1, height:$('movieHeight').value*1,
-            notes, palette:$('pianoPalette').value, particles:actions.effects()};
+            notes, labels:$('chkLabels').checked, palette:$('pianoPalette').value, particles:actions.effects()};
           const res = await post('/api/movie','application/json',JSON.stringify(data),job.signal);
           const movie = await res.blob();
           if (job.signal.aborted) return;

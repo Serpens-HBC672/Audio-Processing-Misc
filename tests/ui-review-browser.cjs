@@ -75,10 +75,14 @@ async function run() {
       c.style.width='340px';c.style.height='220px';await wait();
       const matchesDpr=()=>c.width===Math.round(c.clientWidth*devicePixelRatio)
         && c.height===Math.round(c.clientHeight*devicePixelRatio);
+      // ResizeObserver schedules the canvas paint in the following frame;
+      // wait for that paint as well when the resize began during an RAF.
+      if(!matchesDpr())await wait();
       const first=matchesDpr();
       const field=document.querySelector('#noteMidi');
       field.focus();field.value='77';
       c.style.width='300px';await wait();
+      if(!matchesDpr())await wait();
       const resolution=first && matchesDpr();
       const pendingEdit=field.value==='77';
       const pointer=(type,id,x,y)=>{

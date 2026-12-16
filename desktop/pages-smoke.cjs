@@ -37,11 +37,11 @@ async function smoke() {
       route.continue() : route.abort());
     await page.goto(base, { waitUntil: 'load', timeout: 20000 });
     assert.deepEqual(errors, []);
-    for (const file of ['studio.css', 'score-kernel.js', 'keyboard-layout.js', 'piano-impact.js', 'studio.js']) {
+    for (const file of ['studio.css', 'score-kernel.js', 'keyboard-layout.js', 'piano-impact.js', 'piano-roll.js', 'studio.js']) {
       assert(loaded.has(base + 'src/' + file), 'missing: ' + file);
     }
     assert(await page.evaluate(() => Boolean(window.__appReady && window.ScoreKernel &&
-      window.PianoKeyLayout && window.PianoImpact && window.PianoStudio && !window.PianoStudio.active &&
+      window.PianoKeyLayout && window.PianoImpact && window.PianoRoll && window.PianoStudio && !window.PianoStudio.active &&
       window.opensheetmusicdisplay && window.lamejs && window.saveAs && window.jspdf && window.JSZip &&
       document.querySelector('#btnLoadSamples:not([disabled])'))), 'Pages startup failed');
     console.log('Pages OK: __appReady and ' + loaded.size + ' local responses at ' + prefix);
