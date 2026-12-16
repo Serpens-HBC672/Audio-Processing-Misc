@@ -24,3 +24,38 @@ test('portable smoke includes a local synthetic MP4 fixture', () => {
   assert(manifest.build.files.includes(fixture));
   assert.equal(fs.readFileSync(path.join(__dirname, fixture)).toString('ascii', 4, 8), 'ftyp');
 });
+
+test('shared roll is reproducible across frame rates, reduced motion and seeks', () => {
+  const {createCanvas}=require('@napi-rs/canvas');
+  require('../src/keyboard-layout.js');
+  globalThis.PianoImpact=require('../src/piano-impact.js');
+  require('../src/piano-roll.js');
+  const {Scene,eventsFor}=PianoRoll;
+  const notes=[
+    {midi:60,start:7,dur:5,vel:.65,hand:'left'},
+    {midi:61,start:8,dur:.2,vel:.8,hand:'right'},
+    {midi:61,start:8.15,dur:.4,vel:.7,hand:'right'}
+  ];
+  const events=eventsFor(notes,'hands');
+  assert(Math.abs(events[0][0]-1.84)<1e-9);
+  const target=createCanvas(960,540);
+  const scene=new Scene(target,createCanvas);
+  scene.setEvents(events);
+  const at=(t,effects=true,labels=false)=>{
+    scene.draw(t,{effects,labels});
+    return Buffer.from(target.data());
+  };
+  const hit=at(3.1);
+  assert(scene.impact.count(3.1)>0);
+  const quiet=at(3.1,false);
+  assert.equal(scene.impact.count(3.1),0);
+  assert(!hit.equals(quiet));
+  assert(!quiet.equals(at(3.1,false,true)));
+  for(const fps of [24,30,60]) {
+    for(let n=0;n<3.1*fps;n++) scene.draw(n/fps);
+    assert(hit.equals(at(3.1)), 'same attacks should replay the same sparks');
+  }
+  assert.deepEqual([...scene.draw(5).keys()],[60]);
+  assert.equal(scene.draw(7).size,0);
+  assert(hit.equals(at(3.1)));
+});

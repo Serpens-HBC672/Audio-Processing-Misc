@@ -12,6 +12,7 @@
     "dist:win": "npm run stage && electron-builder --win portable --x64 --publish never"
   },
   "devDependencies": {
+    "@napi-rs/canvas": "0.1.80",
     "@tailwindcss/browser": "4.3.5",
     "electron": "45.6.1",
     "electron-builder": "26.18.0",

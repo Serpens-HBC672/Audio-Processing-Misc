@@ -112,6 +112,24 @@ async function run(){
       checkMovie(save(name),h,fps);
     }
     await page.emulateMedia({reducedMotion:'reduce'});
+    await page.waitForFunction(()=>document.querySelector('#pianoEffects').disabled);
+    assert(await el('motionHint').textContent());
+    // Inspect the real export request without paying for two extra encodes.
+    const settings=[];
+    await page.route('**/api/movie',async route=>{
+      settings.push(route.request().postDataJSON());
+      await route.fulfill({status:400,json:{error:'test intercept'}});
+    });
+    for (const reduce of [true,false]) {
+      await page.emulateMedia({reducedMotion:reduce?'reduce':'no-preference'});
+      await page.waitForFunction(v=>document.querySelector('#pianoEffects').disabled===v,reduce);
+      await el('exportMovie').click();
+      await page.waitForFunction(()=>!document.querySelector('#exportMovie').disabled);
+      assert.equal(settings.at(-1).particles,!reduce);
+      assert.equal(settings.at(-1).labels,await el('chkLabels').isChecked());
+    }
+    await page.unroute('**/api/movie');
+    await page.emulateMedia({reducedMotion:'reduce'});
     const tab=page.getByRole('tab',{name:/琴谱/});await tab.focus();await page.keyboard.press('ArrowLeft');
     assert(await page.getByRole('tab',{name:/时间轴/}).evaluate(e=>e===document.activeElement && e.getAttribute('aria-selected')==='true'));
     assert(await tab.evaluate(e=>getComputedStyle(e).transitionDuration==='0s'));

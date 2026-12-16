@@ -15,7 +15,7 @@ async function main() {
   const vendor = process.env.QA_VENDOR_MAP ? JSON.parse(await fs.readFile(process.env.QA_VENDOR_MAP)) : {};
   const serve = http.createServer(async(req,res)=>{
     const files = {'/app':html};
-    for(const name of ['score-kernel.js','keyboard-layout.js','piano-impact.js','studio.js','studio.css']) files['/src/'+name]=path.join(root,'src',name);
+    for(const name of ['score-kernel.js','keyboard-layout.js','piano-impact.js','piano-roll.js','studio.js','studio.css']) files['/src/'+name]=path.join(root,'src',name);
     const file=files[req.url];
     if(!file){res.writeHead(404).end();return;}
     try {res.setHeader('Content-Type',req.url==='/app'?'text/html; charset=utf-8':req.url.endsWith('.css')?'text/css':'application/javascript');res.end(await fs.readFile(file));}

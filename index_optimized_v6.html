@@ -18,12 +18,7 @@
     :root { color-scheme: dark; }
     body { background: #0b1020; }
     .glass { background: rgba(255,255,255,0.06); backdrop-filter: blur(10px); border: 1px solid rgba(255,255,255,0.10); }
-    .key-white { fill: url(#rollIvory); stroke: rgba(15,23,42,0.45); stroke-width: 1; }
-    .key-black { fill: url(#rollEbony); stroke: rgba(255,255,255,0.08); stroke-width: 1; }
-    .key-pressed-white { fill: #c7d2fe; }
-    .key-pressed-black { fill: #60a5fa; }
-    .key-label { font-size: 10px; fill: rgba(15,23,42,0.6); user-select: none; pointer-events: none; }
-    .key-label-dark { fill: rgba(255,255,255,0.55); }
+
     .no-select { -webkit-user-select: none; user-select: none; }
     .btn { @apply px-3 py-2 rounded-xl text-sm font-medium; }
     .btn-primary { background: rgb(79 70 229 / 0.9); }
@@ -245,18 +240,19 @@ input[type=range],.accent-indigo-500{accent-color:var(--accent)}
         </div>
         <div class="p-2 md:p-3">
           <div id="pianoStage" class="w-full">
-            <div class="text-[11px] text-slate-400 mb-1 flex items-center justify-between">
+            <div class="text-[11px] text-slate-400 mb-1 flex flex-wrap items-center justify-between">
               <span>可视化预览：音符下落 → 触键发声（点击播放会自动滚动到此处）</span>
               <div class="piano-fx-controls">
                 <label>音符配色 <select id="pianoPalette"><option value="spectrum">彩色音高</option><option value="hands">左手琥珀 / 右手紫</option></select></label>
                 <label><input id="pianoEffects" type="checkbox" checked> 触键光效</label>
+                <span id="motionHint" role="status"></span>
                 <span class="mono" id="fallHint">—</span>
               </div>
             </div>
             <div id="pianoVisualWrap" class="relative w-full rounded-xl border border-white/10 bg-slate-950/40" style="overflow-x:auto;overflow-y:hidden">
-              <div id="pianoInner" style="position:relative;width:1144px;margin:0 auto;aspect-ratio:1800/620">
-                <svg id="pianoSvg" class="absolute inset-0 w-full h-full select-none no-select touch-none" viewBox="0 0 1800 620" preserveAspectRatio="xMidYMid meet" role="img" aria-label="SVG piano"></svg>
-                <canvas id="fallCanvas" class="absolute inset-0 w-full h-full pointer-events-none" width="1800" height="620"></canvas>
+              <div id="pianoInner" style="position:relative;width:100%;min-width:800px;margin:0 auto;aspect-ratio:16/9">
+                <svg id="pianoSvg" class="absolute inset-0 w-full h-full select-none no-select touch-none" viewBox="0 0 1280 720" preserveAspectRatio="xMidYMid meet" role="img" aria-label="可弹奏的 88 键钢琴"></svg>
+                <canvas id="fallCanvas" class="absolute inset-0 w-full h-full pointer-events-none" width="1280" height="720"></canvas>
               </div>
             </div>
           </div>
@@ -435,7 +431,7 @@ input[type=range],.accent-indigo-500{accent-color:var(--accent)}
                   <label>帧率<select id="movieFps"><option value="24">24 帧/秒</option><option value="30" selected>30 帧/秒</option><option value="60">60 帧/秒</option></select></label>
                 </div>
                 <button class="btn-solid" type="button" id="exportMovie" disabled>导出有声 MP4</button>
-                <p class="studio-hint" id="movieStatus" role="status">用当前音符合成钢琴声，颜色与触键光效跟随下方钢琴设置。</p>
+                <p class="studio-hint" id="movieStatus" role="status">用当前音符合成钢琴声，配色、键名与触键光效以点击导出时的预览设置为准。</p>
               </div>
               <div class="h-2 rounded-full bg-white/10 overflow-hidden"><div id="progress" role="progressbar" aria-label="音频分析进度" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" class="h-2 bg-indigo-500 w-0"></div></div>
               <div id="status" role="status" aria-live="polite" aria-atomic="true" class="mt-2 text-xs text-slate-300">就绪</div>
@@ -962,6 +958,7 @@ input[type=range],.accent-indigo-500{accent-color:var(--accent)}
   <script src="./src/score-kernel.js"></script>
   <script src="./src/keyboard-layout.js"></script>
   <script src="./src/piano-impact.js"></script>
+  <script src="./src/piano-roll.js"></script>
   <script src="./src/studio.js"></script>
   <script type="module">
     // ========== 全局错误边界 ==========
@@ -1991,24 +1988,12 @@ input[type=range],.accent-indigo-500{accent-color:var(--accent)}
     // ---------- SVG Piano ----------
     const pianoSvg = $('pianoSvg');
     const keyRects = []; // {midi, x,y,w,h,isBlack}
-    const keyRectByMidi = new Map();
     const keyElementsByMidi = new Map();
-
-    // Keep keyboard layout info for fall animation alignment
-    const pianoLayout = {
-      viewW: 1800,
-      viewH: 360,
-      baseY: 0,      // keyboard top
-      whiteH: 0,
-      blackH: 0,
-      whiteW: 0,
-      blackW: 0,
-    };
+    const liveKeys = new Map();
 
     function pcColorForMidi(midi, hand) {
       return PianoImpact.color(midi,hand,$('pianoPalette')?.value||'spectrum');
     }
-    const keyTints = new Map();
 
     function hexToRgb(hex) {
       const h = String(hex || '').replace('#', '').trim();
@@ -2018,189 +2003,27 @@ input[type=range],.accent-indigo-500{accent-color:var(--accent)}
       return { r, g, b };
     }
 
-    function rgbToHex(r,g,b) {
-      const to = (x)=>Math.max(0,Math.min(255,Math.round(x))).toString(16).padStart(2,'0');
-      return `#${to(r)}${to(g)}${to(b)}`;
-    }
-
-    function mixHex(baseHex, accentHex, t=0.4) {
-      const a = hexToRgb(baseHex);
-      const b = hexToRgb(accentHex);
-      const tt = clamp(t, 0, 1);
-      return rgbToHex(
-        a.r + (b.r - a.r) * tt,
-        a.g + (b.g - a.g) * tt,
-        a.b + (b.b - a.b) * tt
-      );
-    }
-
-    function isBlackKey(midi) {
-      const pc = midi % 12;
-      return pc === 1 || pc === 3 || pc === 6 || pc === 8 || pc === 10;
-    }
-
+    // SVG keeps pointer capture and hit testing; Canvas owns every visible pixel.
     function buildPiano() {
-      pianoSvg.innerHTML = '';
-      keyRects.length = 0;
-      keyRectByMidi.clear();
-      keyElementsByMidi.clear();
-
-      const viewW = 1800;
-      // Keep in sync with <svg viewBox="0 0 1800 360">.
-      // We intentionally make the keyboard occupy the lower portion so there is enough space above for falling notes.
-      const viewH = 620; // 1 个逻辑单位 = 0.636px，白键 22×132px（约 1:6，接近真实钢琴）；上方为下落区
-      // Tune keyboard proportions: less "too tall" keys and slightly wider look.
-      // Keep the keyboard anchored at the bottom while improving the aspect ratio.
-      const whiteH = 208;
-      const blackH = 130;
-      const padY = 2;
-      const baseY = viewH - whiteH - padY; // keyboard top Y
-
-      const startMidi = MIDI_A0;
-      const endMidi = MIDI_C8;
-
-      const keyColumns = PianoKeyLayout.columns(startMidi,endMidi,viewW);
-      const {whiteW,blackW}=keyColumns;
-
-      // expose layout for fall animation alignment
-      pianoLayout.viewW = viewW;
-      pianoLayout.viewH = viewH;
-      pianoLayout.baseY = baseY;
-      pianoLayout.whiteH = whiteH;
-      pianoLayout.blackH = blackH;
-      pianoLayout.whiteW = whiteW;
-      pianoLayout.blackW = blackW;
-
-      // Static stage lighting and octave guides: repaint only when the key layout is rebuilt.
-      const stage = (tag, attrs, parent = pianoSvg) => {
-        const el = document.createElementNS('http://www.w3.org/2000/svg', tag);
-        for (const [name, value] of Object.entries(attrs)) el.setAttribute(name, String(value));
-        parent.appendChild(el);
-        return el;
-      };
-      const defs = stage('defs', {});
-      function vertical(id, stops) {
-        const grad = stage('linearGradient', {id, x1:'0%', y1:'0%', x2:'0%', y2:'100%'}, defs);
-        for (const [offset, color, opacity = 1] of stops) stage('stop', {
-          offset, 'stop-color':color, 'stop-opacity':opacity
-        }, grad);
-      }
-      vertical('rollBackdrop', [['0%','#080b12'],['67%','#111b29'],['100%','#1a3346']]);
-      vertical('rollRailGlow', [['0%','#79c8e9',0],['100%','#79c8e9',.27]]);
-      vertical('rollIvory', [['0%','#a6b6c7'],['19%','#d9e2ed'],['86%','#eff2f5'],['100%','#b8c7d6']]);
-      vertical('rollEbony', [['0%','#111925'],['72%','#202c3e'],['100%','#0a101a']]);
-      stage('rect', {x:0,y:0,width:viewW,height:viewH,fill:'#101927','pointer-events':'none'});
-      stage('rect', {x:0,y:0,width:viewW,height:baseY,fill:'url(#rollBackdrop)','pointer-events':'none'});
-      for (const [m, key] of keyColumns.keys) {
-        if (m % 12 !== 0) continue;
-        const x = key.cx - whiteW * .5;
-        stage('path',{d:`M${x} 0V${baseY}`,stroke:m===60?'#465f76':'#2a4054',
-          'stroke-opacity':m===60?.84:.6,'stroke-width':m===60?1.6:1,'pointer-events':'none'});
-      }
-      stage('rect',{x:0,y:baseY-25,width:viewW,height:25,fill:'url(#rollRailGlow)','pointer-events':'none'});
-
-      // Update fall canvas logical height to match piano viewBox height.
-      // This keeps falling notes and keys in the same coordinate system.
-      try {
-        if (typeof fall !== 'undefined' && fall) {
-          fall.baseH = viewH;
-        }
-      } catch (e) {}
-
-      // white keys
-      for (let m = startMidi; m <= endMidi; m++) {
-        if (isBlackKey(m)) continue;
-        const x = keyColumns.keys.get(m).cx - whiteW * .5;
-        const rect = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
-        rect.setAttribute('x', String(x));
-        rect.setAttribute('y', String(baseY));
-        rect.setAttribute('rx', '8');
-        rect.setAttribute('ry', '8');
-        rect.setAttribute('width', String(whiteW + 0.5));
-        rect.setAttribute('height', String(whiteH));
-        rect.setAttribute('class', 'key-white');
-        rect.dataset.midi = String(m);
-        rect.dataset.black = '0';
+      for (const k of PianoRoll.keys.values()) {
+        const rect = document.createElementNS('http://www.w3.org/2000/svg','rect');
+        rect.setAttribute('x',k.x);
+        rect.setAttribute('y',k.y);
+        rect.setAttribute('width',k.w);
+        rect.setAttribute('height',k.h);
+        rect.dataset.midi = String(k.midi);
+        rect.setAttribute('fill','transparent');
         pianoSvg.appendChild(rect);
-
-        const kr = { midi: m, x, y: baseY, w: whiteW, h: whiteH, isBlack: false };
-        keyRects.push(kr);
-        keyRectByMidi.set(m, kr);
-        keyElementsByMidi.set(m, rect);
-
-        const lbl = document.createElementNS('http://www.w3.org/2000/svg', 'text');
-        lbl.setAttribute('x', String(x + whiteW * 0.5));
-        lbl.setAttribute('y', String(baseY + whiteH - 10));
-        lbl.setAttribute('text-anchor', 'middle');
-        lbl.setAttribute('class', 'key-label');
-        lbl.textContent = midiToName(m);
-        lbl.dataset.midiLabel = String(m);
-        pianoSvg.appendChild(lbl);
+        keyRects.push(k);
+        keyElementsByMidi.set(k.midi,rect);
       }
-
-      // black keys
-      for (let m = startMidi; m <= endMidi; m++) {
-        if (!isBlackKey(m)) continue;
-        const x = keyColumns.keys.get(m).cx - blackW * .5;
-
-        const rect = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
-        rect.setAttribute('x', String(x));
-        // Black keys start at the same top as white keys and extend downward
-        rect.setAttribute('y', String(baseY));
-        rect.setAttribute('rx', '6');
-        rect.setAttribute('ry', '6');
-        rect.setAttribute('width', String(blackW));
-        rect.setAttribute('height', String(blackH));
-        rect.setAttribute('class', 'key-black');
-        rect.dataset.midi = String(m);
-        rect.dataset.black = '1';
-        pianoSvg.appendChild(rect);
-
-        const kr = { midi: m, x, y: baseY, w: blackW, h: blackH, isBlack: true };
-        keyRects.push(kr);
-        keyRectByMidi.set(m, kr);
-        keyElementsByMidi.set(m, rect);
-        const lbl = document.createElementNS('http://www.w3.org/2000/svg', 'text');
-        lbl.setAttribute('x', String(x + blackW * 0.5));
-        lbl.setAttribute('y', String(baseY + blackH - 10));
-        lbl.setAttribute('text-anchor', 'middle');
-        lbl.setAttribute('class', 'key-label key-label-dark');
-        lbl.textContent = midiToName(m);
-        lbl.dataset.midiLabel = String(m);
-        pianoSvg.appendChild(lbl);
-      }
-
-      // Keep the fixed rail at the original hit coordinate; it cannot intercept input.
-      stage('path',{d:`M0 ${baseY+2}H${viewW}`,stroke:'#bbdff3','stroke-width':1.4,
-        'stroke-opacity':.84,'pointer-events':'none'});
-
-      updateLabelsVisibility();
-    }
-
-    function updateLabelsVisibility() {
-      const show = $('chkLabels').checked;
-      pianoSvg.querySelectorAll('[data-midi-label]').forEach(t => t.setAttribute('opacity', show ? '1' : '0'));
+      drawRoll();
     }
 
     function setKeyPressed(midi, pressed, hand) {
-      const el = keyElementsByMidi.get(midi);
-      if (!el) return;
-      const isBlack = el.dataset.black === '1';
-
-      // Keep the existing pressed classes (for basic highlight), but also allow a pitch-color tint.
-      // The tint gets applied via inline style so it can follow the falling note palette.
-      if (pressed) {
-        el.classList.toggle('key-pressed-black', isBlack);
-        el.classList.toggle('key-pressed-white', !isBlack);
-        const hue = pcColorForMidi(midi,hand), cacheKey = (isBlack?'b':'w')+hue;
-        if(!keyTints.has(cacheKey)) keyTints.set(cacheKey,mixHex(isBlack?'#0b1220':'#f8fafc',hue,isBlack?.78:.6));
-        el.style.fill = keyTints.get(cacheKey);
-      } else {
-        el.classList.remove('key-pressed-black');
-        el.classList.remove('key-pressed-white');
-        // restore default fill (use CSS class fill)
-        el.style.fill = '';
-      }
+      if (pressed) liveKeys.set(midi,pcColorForMidi(midi,hand));
+      else liveKeys.delete(midi);
+      if (!fall.running) drawRoll();
     }
 
     function setLiveNote(midi) {
@@ -2364,233 +2187,85 @@ input[type=range],.accent-indigo-500{accent-color:var(--accent)}
       }
     });
 
-    // ---------- Falling notes visualization (Synthesia-like) ----------
-    const fall = {
-      canvas: $('fallCanvas'),
-      ctx: null,
-      raf: 0,
-      idleRaf: 0,
-      nextOnset: 0,
-      lastHint: -Infinity,
-      running: false,
-      leadSec: 1.6, // how long a note takes to fall from top to keys
-      seq: [],
-      startedAtCtxTime: 0,
-      baseW: 1800,
-      baseH: 620,
-      dpr: Math.max(1, Math.min(2.5, window.devicePixelRatio || 1)),
-    };
-    fall.ctx = fall.canvas.getContext('2d');
-
-    const coarsePointer = matchMedia('(pointer: coarse)');
+    // ---------- Shared piano roll ----------
+    const fall = {canvas:$('fallCanvas'), raf:0, running:false, seq:[], lastHint:-Infinity};
+    const scene = new PianoRoll.Scene(fall.canvas);
     const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)');
-    const impact = new PianoImpact.Impact({limit:coarsePointer.matches?84:144});
-    const effectEnabled=()=>!reduceMotion.matches && $('pianoEffects').checked;
-    const hitYForPiano=()=>clamp(pianoLayout.baseY+2,28,fall.baseH-10);
-    function syncImpact(){
-      impact.enabled=effectEnabled(); if(!impact.enabled)impact.reset();
-      if(!fall.running&&!impact.enabled)clearFallCanvas();
+    const coarsePointer = matchMedia('(pointer: coarse)');
+    const effectEnabled = () => !reduceMotion.matches && $('pianoEffects').checked;
+    const liveImpact = new PianoImpact.Impact();
+    let lastKeys = new Map();
+    function drawRoll(now=performance.now()) {
+      const time = fall.running ? Math.max(0,audioHost.ctx.currentTime-fall.origin) : 0;
+      const held = scene.draw(time,{effects:effectEnabled(), labels:$('chkLabels').checked, live:liveKeys});
+      for (const p of lastKeys.keys()) {
+        if (!held.has(p)) keyElementsByMidi.get(p)?.removeAttribute('class');
+      }
+      for (const p of held.keys()) {
+        if (!lastKeys.has(p)) keyElementsByMidi.get(p)?.setAttribute('class',
+          PianoRoll.keys.get(p).isBlack?'key-pressed-black':'key-pressed-white');
+      }
+      lastKeys = held;
+      if (fall.running && now-fall.lastHint>=160) {
+        fall.lastHint=now;
+        $('fallHint').textContent = '预落 1.6 秒 · '+Math.max(0,time-PianoRoll.intro-PianoRoll.lead).toFixed(1)+' 秒';
+      }
+      return liveImpact.draw(scene.g,now/1000);
     }
-    function contactFx(note){
-      if(!impact.enabled||document.hidden)return;
-      const hitAt=performance.now()/1000;
-      impact.hit(keyRectByMidi.get(note.midi),hitYForPiano(),pcColorForMidi(note.midi,note.hand),note.vel,hitAt);
-      if(fall.running||fall.idleRaf)return;
-      const draw=(now)=>{
-        fall.idleRaf=0;
-        if(fall.running)return;
-        clearFallCanvas();
-        if(!document.hidden&&impact.draw(fall.ctx,now/1000))fall.idleRaf=requestAnimationFrame(draw);
-      };
-      fall.idleRaf=requestAnimationFrame(draw);
+    function animateRoll(now) {
+      fall.raf=0;
+      if (document.hidden) return;
+      const step=1000/(coarsePointer.matches?45:60);
+      if (now-fall.lastFrame>=step-.5) {
+        fall.lastFrame=now;
+        if (!drawRoll(now) && !fall.running) return;
+      }
+      fall.raf=requestAnimationFrame(animateRoll);
+    }
+    function requestRoll() {
+      fall.lastFrame=-Infinity;
+      if (!fall.raf) fall.raf=requestAnimationFrame(animateRoll);
+    }
+    function syncImpact() {
+      liveImpact.enabled=effectEnabled();
+      if (!liveImpact.enabled) liveImpact.reset();
+      $('pianoEffects').disabled=reduceMotion.matches;
+      $('motionHint').textContent=reduceMotion.matches?'系统已减少动效 · 预览和视频均关闭光效':'';
+      requestRoll();
+    }
+    function contactFx(note) {
+      if (!effectEnabled()||document.hidden) return;
+      liveImpact.hit(PianoRoll.keys.get(note.midi),PianoRoll.rail,
+        pcColorForMidi(note.midi,note.hand),note.vel,performance.now()/1000);
+      requestRoll();
+    }
+    function updateRollEvents() {
+      scene.setEvents(PianoRoll.eventsFor(fall.seq,$('pianoPalette').value));
+      requestRoll();
     }
     $('pianoEffects').addEventListener('change',syncImpact);
     reduceMotion.addEventListener?.('change',syncImpact);
-    $('pianoPalette').addEventListener('change',()=>{impact.reset();redrawTimeline();});
-    document.addEventListener('visibilitychange',()=>{if(document.hidden)impact.reset();});
+    $('pianoPalette').addEventListener('change',()=>{liveImpact.reset();updateRollEvents();redrawTimeline();});
+    document.addEventListener('visibilitychange',()=>{
+      if(document.hidden) liveImpact.reset();
+      else requestRoll();
+    });
     syncImpact();
 
-    function resizeFallCanvasIfNeeded() {
-      const el = fall.canvas;
-      if (!el) return;
-      // We draw in a fixed logical coordinate system (1800x260), then scale by DPR for crispness.
-      const targetW = Math.round(fall.baseW * fall.dpr);
-      const targetH = Math.round(fall.baseH * fall.dpr);
-      if (el.width !== targetW || el.height !== targetH) {
-        el.width = targetW;
-        el.height = targetH;
-      }
-      fall.ctx.setTransform(fall.dpr, 0, 0, fall.dpr, 0, 0);
+    function startFallAnimation(seq, origin) {
+      fall.running=true;
+      fall.seq=seq;
+      fall.origin=origin;
+      fall.lastHint=-Infinity;
+      updateRollEvents();
     }
-
-    function clearFallCanvas() {
-      // IMPORTANT: keep canvas transparent so it doesn't dim the SVG piano underneath.
-      // (Previously we filled a dark background every frame, making the keyboard look "too dark".)
-      resizeFallCanvasIfNeeded();
-      const g = fall.ctx;
-      g.clearRect(0, 0, fall.baseW, fall.baseH);
-    }
-
-    function midiToKeyRect(midi) {
-      // Use precomputed map for speed.
-      const k = keyRectByMidi.get(midi);
-      if (k) return k;
-      // fallback: nearest
-      let best = null;
-      let bestD = 1e9;
-      for (const r of keyRects) {
-        const d = Math.abs(r.midi - midi);
-        if (d < bestD) { bestD = d; best = r; }
-      }
-      return best;
-    }
-
-    function startFallAnimation(seq, startedAtCtxTime) {
-      fall.seq = (seq || []).slice().sort((a,b)=>a.start-b.start || a.midi-b.midi);
-      fall.startedAtCtxTime = startedAtCtxTime;
-      fall.running = true;
-      fall.nextOnset = 0;
-      fall.lastHint = -Infinity;
-      impact.reset();
-      cancelAnimationFrame(fall.idleRaf); fall.idleRaf=0;
-      cancelAnimationFrame(fall.raf);
-      
-      // ========== 性能优化：帧率限制 ==========
-      let lastFrameTime = 0;
-      const TARGET_FPS = coarsePointer.matches ? 45 : 60;
-      const FRAME_INTERVAL = 1000 / TARGET_FPS; // ~16.67ms
-      
-      const loop = (currentTime) => {
-        fall.raf = requestAnimationFrame(loop);
-        
-        // 帧率限制：避免过度渲染消耗资源
-        const elapsed = currentTime - lastFrameTime;
-        if (elapsed < FRAME_INTERVAL) return;
-        
-        lastFrameTime = currentTime - (elapsed % FRAME_INTERVAL);
-        
-        try {
-          if(!document.hidden)drawFallFrame(currentTime);
-        } catch (e) {
-          console.error('[动画帧渲染错误]', e);
-          // 继续运行，不让单次错误中断整个动画
-        }
-      };
-      loop(performance.now());
-    }
-
     function stopFallAnimation() {
-      fall.running = false;
-      cancelAnimationFrame(fall.raf);
-      fall.raf = 0;
-      cancelAnimationFrame(fall.idleRaf);fall.idleRaf=0;impact.reset();
-      clearFallCanvas();
-      $('fallHint').textContent = '—';
-    }
-
-    const rollTints = new Map();
-    function rollTint(base) {
-      if (!rollTints.has(base)) rollTints.set(base, [
-        mixHex(base,'#ffffff',.43), mixHex(base,'#ffffff',.18),
-        mixHex(base,'#071524',.42), mixHex(base,'#ffffff',.57), mixHex(base,'#ffffff',.72)
-      ]);
-      return rollTints.get(base);
-    }
-
-    function drawFallFrame(frameMs) {
-      const g = fall.ctx;
-      const H = fall.baseH;
-      clearFallCanvas();
-
-      const ctx = audioHost.ctx;
-      if (!ctx || !fall.running) return;
-
-      const now = ctx.currentTime;
-      const t = now - fall.startedAtCtxTime; // time inside sequence (sec), can be negative
-      const lead = fall.leadSec;
-
-      const topPad = 10;
-      // Align the hit line with the keyboard TOP edge (so notes visually touch keys).
-      const hitY = hitYForPiano();
-      fall.nextOnset=PianoImpact.advance(fall.seq,fall.nextOnset,t,contactFx);
-      const travel = Math.max(20, hitY - topPad);
-
-      // Draw visible notes window: show notes that will hit within lead seconds, plus tail after hit
-      const windowAhead = lead;
-      const windowAfter = Math.max(0.22, lead * 0.18);
-
-      // Find rough start index via binary search (helps for big sequences)
-      let lo = 0, hi = fall.seq.length - 1;
-      const target = t - windowAfter;
-      while (lo < hi) {
-        const mid = (lo + hi) >> 1;
-        if (fall.seq[mid].start < target) lo = mid + 1; else hi = mid;
-      }
-      const startIdx = Math.max(0, lo - 96);
-
-      for (let i = startIdx; i < fall.seq.length; i++) {
-        const n = fall.seq[i];
-        const timeUntilHit = n.start - t;
-        if (timeUntilHit > windowAhead) break;
-        if (timeUntilHit < -windowAfter) continue;
-
-        const k = midiToKeyRect(n.midi);
-        if (!k) continue;
-
-        // Progress 0..1: at lead sec => top, at 0 => hit line
-        const p = 1 - (timeUntilHit / lead);
-        const pClamped = clamp(p, 0, 1);
-        const y = topPad + pClamped * travel;
-
-        const baseW = k.w * (k.isBlack ? 0.86 : 0.94);
-        const x = k.x + (k.w - baseW) * 0.5;
-
-        // Note height proportional to duration (Synthesia-like). Allow it to extend above the top.
-        const fullDurPx = clamp((Math.max(0.04, n.dur) / lead) * travel, 12, H * 1.4);
-
-        // After hit: consume from the bottom (so long notes shrink gradually until gone)
-        let bottomY = y;
-        let visiblePx = fullDurPx;
-        if (timeUntilHit < 0) {
-          const consumed = (-timeUntilHit / lead) * travel;
-          visiblePx = fullDurPx - consumed;
-          if (visiblePx <= 0.6) continue;
-          bottomY = hitY;
-        }
-        const yTop = bottomY - visiblePx;
-
-        const base = pcColorForMidi(n.midi,n.hand);
-        const vel = clamp(n.vel ?? 0.8, 0.05, 1);
-        const tailFade = timeUntilHit<0 ? clamp(visiblePx/(fullDurPx+1e-6),0,1) : 1;
-        const alpha = clamp(.35+vel*.63,.35,.98)*tailFade;
-        // Satin-glass ribbon, with a bright leading edge at the end closest to the keys.
-        // Clamp small details to the drawn note so release tails never leave a detached glint.
-        const [edge, face, shadow, rim, cap] = rollTint(base);
-        const shine = g.createLinearGradient(x, 0, x + baseW, 0);
-        shine.addColorStop(0, hexToRgba(edge, alpha));
-        shine.addColorStop(.16, hexToRgba(face, alpha));
-        shine.addColorStop(.56, hexToRgba(base, alpha));
-        shine.addColorStop(1, hexToRgba(shadow, alpha));
-        const radius = Math.min(7, baseW*.25, visiblePx*.5);
-        g.fillStyle = shine;
-        g.strokeStyle = hexToRgba(rim, alpha*.88);
-        g.lineWidth = 1.4;
-        roundRect(g, x, yTop, baseW, visiblePx, radius);
-        g.fill();
-        g.stroke();
-        if (visiblePx >= 5 && baseW >= 8) {
-          const inset = Math.max(2, radius*.7), h = Math.min(2.5, visiblePx*.25);
-          g.fillStyle = hexToRgba(cap, alpha);
-          roundRect(g, x + inset, bottomY - h - 1.6, baseW - inset*2, h, h*.5);
-          g.fill();
-        }
-      }
-
-      impact.draw(g,frameMs/1000);
-      if(frameMs-fall.lastHint>=160){
-        fall.lastHint=frameMs;
-        $('fallHint').textContent = `预落 ${lead.toFixed(1)} 秒 · ${Math.max(0,t).toFixed(1)} 秒`;
-      }
+      fall.running=false;
+      fall.seq=[];
+      liveImpact.reset();
+      updateRollEvents();
+      drawRoll();
+      $('fallHint').textContent='—';
     }
 
     function hexToRgba(hex, a) {
@@ -2599,14 +2274,16 @@ input[type=range],.accent-indigo-500{accent-color:var(--accent)}
       return `rgba(${r},${g},${b},${clamp(a, 0, 1)})`;
     }
 
-    // keep crisp on resize
-    window.addEventListener('resize', () => {
-      // update dpr in case of zoom changes
-      fall.dpr = Math.max(1, Math.min(2.5, window.devicePixelRatio || 1));
-      clearFallCanvas();
-    });
-
-    clearFallCanvas();
+    // Match the export aspect ratio. Bound the backing store on HiDPI displays.
+    new ResizeObserver(() => {
+      const px=fall.canvas.clientWidth*(window.devicePixelRatio||1);
+      const w=px>1440?1920:px>1000?1280:960;
+      if (w!==fall.canvas.width) {
+        fall.canvas.width=w;
+        fall.canvas.height=w*9/16;
+        requestRoll();
+      }
+    }).observe(fall.canvas);
 
     // ---------- Worker (FFT/YIN analysis off main thread) ----------
     const WORKER_SRC = `
@@ -4152,7 +3829,7 @@ if (typeof module !== 'undefined') module.exports = { yin: yin, hps: hps, fft: f
     }
 
     // ---------- Playback result (lookahead scheduler; fixes "only first note audible") ----------
-    let seqHighlightTimers = [];
+
     const playback = {
       active: false,
       timer: null,
@@ -4166,13 +3843,6 @@ if (typeof module !== 'undefined') module.exports = { yin: yin, hps: hps, fft: f
       polyCap: 14, // max notes in the same tiny time bucket (prevents CPU dropouts on dense MIDI)
     };
 
-    function clearSeqHighlights() {
-      for (const t of seqHighlightTimers) clearTimeout(t);
-      seqHighlightTimers = [];
-      for (let m = MIDI_A0; m <= MIDI_C8; m++) setKeyPressed(m, false);
-      for (const m of sustainDown) setKeyPressed(m, true);
-    }
-
     function stopSequencePlayback(immediate = true) {
       if (playback.timer) {
         clearInterval(playback.timer);
@@ -4183,7 +3853,7 @@ if (typeof module !== 'undefined') module.exports = { yin: yin, hps: hps, fft: f
       playback.idx = 0;
       playback.fastMode = false;
       try { audioHost.stopAllVoices(immediate); } catch (e) {}
-      clearSeqHighlights();
+
       // stop falling-notes animation
       try { stopFallAnimation(); } catch (e) {}
     }
@@ -4260,15 +3930,6 @@ if (typeof module !== 'undefined') module.exports = { yin: yin, hps: hps, fft: f
           scheduleVoiceCleanup(voice);
         }
 
-        // schedule highlight close to audio time (small delays, stable even for huge sequences)
-        const onDelay = Math.max(0, (when - now) * 1000);
-        const offDelay = Math.max(0, (when - now + Math.max(0.04, n.dur)) * 1000);
-        seqHighlightTimers.push(setTimeout(() => setKeyPressed(n.midi, true, n.hand), onDelay));
-        seqHighlightTimers.push(setTimeout(() => {
-          const stillHeld = Array.from(pointerToVoice.values()).some(v => v.midi === n.midi);
-          if (!stillHeld && !sustainDown.has(n.midi)) setKeyPressed(n.midi, false);
-        }, offDelay));
-
         playback.idx++;
       }
 
@@ -4312,14 +3973,14 @@ if (typeof module !== 'undefined') module.exports = { yin: yin, hps: hps, fft: f
       playback.idx = 0;
 
       // Visual lead time: notes fall first, then hit the keys and sound.
-      const lead = Number(fall?.leadSec || 1.6);
-      playback.startAt = ctx.currentTime + 0.18 + lead;
+      const lead = PianoRoll.lead;
+      const origin = ctx.currentTime;
+      const first = seq.reduce((t,n)=>Math.min(t,n.start),Infinity);
+      playback.startAt = origin + PianoRoll.intro + lead - first;
 
-      // Start the falling-notes animation now, with the sequence time anchored at audio start.
-      try { startFallAnimation(prepared, playback.startAt); } catch (e) {}
-
-      const last = prepared[prepared.length - 1];
-      playback.lastEnd = playback.startAt + last.start + Math.max(0.04, last.dur) + 0.9;
+      // Polyphony caps protect audio only. Keep every visual event, including long holds.
+      startFallAnimation(seq, origin);
+      playback.lastEnd = playback.startAt + seq.reduce((end,n)=>Math.max(end,n.start+n.dur),0) + .33;
       playback.active = true;
 
       if (playback.fastMode) {
@@ -4965,7 +4626,7 @@ if (typeof module !== 'undefined') module.exports = { yin: yin, hps: hps, fft: f
     }
 
     PianoStudio.movie({ notes:()=>noteSeq, effects:effectEnabled, save:triggerDownloadBlob });
-    $('chkLabels').addEventListener('change', updateLabelsVisibility);
+    $('chkLabels').addEventListener('change', requestRoll);
     $('thr').addEventListener('input', () => $('thrLabel').textContent = Number($('thr').value).toFixed(2));
     $('smooth').addEventListener('input', () => $('smoothLabel').textContent = String($('smooth').value));
 
