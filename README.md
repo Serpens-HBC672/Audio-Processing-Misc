@@ -6,7 +6,13 @@
 
 先读 [钢琴工作室需求与验收](docs/钢琴工作室需求与验收.md)：在仓库根目录按说明安装 Python、Node.js 和 FFmpeg，执行 `npm --prefix desktop ci --ignore-scripts`、`node desktop/stage.cjs`、`python -m pip install -r tools/requirements-studio.txt`，再用 `python tools/studio.py` 启动。浏览器打开终端显示的回环地址。**网页版和 Windows 便携版不包含本机 Python 后端。**
 
-可选连贯的器乐主旋律草稿或最强音对照，默认继续保留原音符。琴谱支持编辑曲名与作曲者。导入 MIDI 后，在“播放与导出”可下载带合成钢琴声的 16:9 MP4。训练权重的许可和使用条件参见 [模型清单](docs/model-redistribution.md)；研究用分轨权重不打包、不自动下载。另见 [真实声乐＋钢琴反例](docs/swd-benchmark.md)。
+可选连贯的器乐主旋律草稿或最强音对照，默认继续保留原音符。琴谱支持编辑曲名与作曲者。导入 MIDI 后，在“播放与导出”可下载带钢琴声的 16:9 MP4。
+
+- 更新旧工作室后，重新运行 `node desktop/stage.cjs` 并重启 Python 服务。网页、桌面版和本地工作室的打包版本都包含 [Salamander Grand Piano](docs/licenses/Salamander.txt)（Alexander Holm，CC BY 3.0）30 个采样。首次播放时自动加载，也可提前点“加载采样”。选择“合成器（轻量）”可节省资源。
+- 在“钢琴键盘”选择纯净卷帘、左上角歌曲信息或带进度条的顶部通栏，填写歌曲名与歌手 / 演奏者。两个字段独立于琴谱。推荐在本机安装思源宋体或 Noto Serif CJK SC，缺少时使用系统宋体或衬线字体。
+- 本地工作室使用同一套浏览器音源渲染试听和视频声音，将 44.1 kHz 双声道 PCM 发送到本机回环地址。仅传音符的旧 JSON 接口仍可用合成音色。长曲会占用额外内存。
+
+训练权重的许可和使用条件参见 [模型清单](docs/model-redistribution.md)；研究用分轨权重不打包、不自动下载。另见 [真实声乐＋钢琴反例](docs/swd-benchmark.md)。
 
 ## Windows x64：便携版下载
 

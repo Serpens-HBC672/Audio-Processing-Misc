@@ -20,9 +20,9 @@ Use a Windows x64 runner for the reproducible build and verification. For a
 local Electron developer session, run `npm start` from `desktop/`. Desktop
 copies the web app and its local source files into staging, replacing the
 documented CDN browser dependencies with pinned npm assets. Packaged audio-track decoding and WAV/MP3
-processing and score generation need no external service; the optional
-Salamander network piano samples are not bundled, and built-in synth voices
-remain available. This is a Windows x64 artifact, not an Android APK.
+processing and score generation need no external service. The 30 Salamander
+Grand Piano MP3 samples are bundled with credits in licenses/Salamander.txt.
+The lightweight synthesizer remains selectable. This is a Windows x64 artifact, not an Android APK.
 
 CI checks FFmpeg, Node and Python tests before packaging. It launches the
 portable EXE and checks its window and clean exit. In a separate pass, the

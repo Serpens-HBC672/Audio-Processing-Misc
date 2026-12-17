@@ -53,6 +53,23 @@
     }
     return res;
   }
+  // UTF-8 JSON line followed by headerless interleaved stereo PCM. Avoid
+  // base64 expansion and keep scratch space bounded on longer pieces.
+  function movieBody(data, audio) {
+    const parts=[JSON.stringify(data)+'\n'];
+    const left=audio.getChannelData(0), right=audio.getChannelData(1);
+    const pcm=x=>Math.round(Math.max(-1,Math.min(1,x))*32767);
+    for (let i=0;i<audio.length;i+=65536) {
+      const count=Math.min(65536,audio.length-i);
+      const bytes=new DataView(new ArrayBuffer(count*4));
+      for(let j=0;j<count;j++){
+        bytes.setInt16(4*j,pcm(left[i+j]),true);
+        bytes.setInt16(4*j+2,pcm(right[i+j]),true);
+      }
+      parts.push(bytes);
+    }
+    return new Blob(parts);
+  }
   root.PianoStudio = {
     get active() { return ready && route.value !== 'browser'; },
     abort(){ controller?.abort(); },
@@ -91,16 +108,20 @@
         const job = new AbortController();
         cancel.onclick = () => job.abort();
         button.after(cancel);
-        status.textContent = '正在本机逐帧渲染，长曲请保留此页…';
         try {
           const data = {fps:$('movieFps').value*1, height:$('movieHeight').value*1,
-            notes, labels:$('chkLabels').checked, palette:$('pianoPalette').value, particles:actions.effects()};
-          const res = await post('/api/movie','application/json',JSON.stringify(data),job.signal);
+            notes:notes.map(n=>({...n})), card:actions.card(), instrument:$('selInstrument').value,
+            labels:$('chkLabels').checked, palette:$('pianoPalette').value, particles:actions.effects()};
+          status.textContent='正在生成与试听一致的双声道音轨…';
+          const audio=await actions.renderAudio(data,job.signal);
+          if (job.signal.aborted) return;
+          status.textContent='正在本机逐帧渲染，长曲请保留此页…';
+          const res = await post('/api/movie','application/octet-stream',movieBody(data,audio),job.signal);
           const movie = await res.blob();
           if (job.signal.aborted) return;
           if (!movie.size || movie.type !== 'video/mp4') throw Error('视频响应无效');
           actions.save(movie, 'piano.mp4');
-          status.textContent = '已导出 '+data.height+'p · '+data.fps+' 帧/秒 · 合成钢琴音轨';
+          status.textContent = '已导出 '+data.height+'p · '+data.fps+' 帧/秒 · '+(data.instrument==='sample'?'真实钢琴采样':'合成钢琴');
         } catch(e) {
           if (!job.signal.aborted) status.textContent = '未导出：'+e.message;
         } finally {

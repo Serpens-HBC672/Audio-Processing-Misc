@@ -12,7 +12,7 @@ import unittest
 from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]/"tools"))
-from studio import Studio, ThreadingHTTPServer, _decimal
+from studio import read_movie, Studio, ThreadingHTTPServer, _decimal
 from studio_process import child
 from studio_video import _feed_encoder, checked, keys, movie, render
 from PIL import Image
@@ -37,6 +37,27 @@ def failed_encoder(*args, **kwargs):
 class TestStudio(unittest.TestCase):
     def setUp(self):
         self.input = dict(fps=30, height=540, notes=[dict(start=9, dur=.5, midi=60, vel=.7)])
+
+    def test_movie_pcm(self):
+        import wave
+        data = dict(self.input, instrument="sample", card=dict(style="corner", title="钢琴曲"))
+        header = json.dumps(data).encode()+b"\n"
+        pcm = bytes.fromhex("0123abcd")*(91*1470)
+        with tempfile.TemporaryDirectory() as tmp:
+            directory = Path(tmp)
+            body = header+pcm
+            settings, audio = read_movie(io.BytesIO(body), len(body), directory)
+            self.assertEqual(settings, data)
+            with wave.open(str(audio)) as reader:
+                self.assertEqual(reader.getparams()[:3], (2, 2, 44100))
+                self.assertEqual(reader.readframes(reader.getnframes()), pcm)
+            for broken in (header, body[:-1], body+b"x"*8000):
+                with self.assertRaises(ValueError):
+                    read_movie(io.BytesIO(broken), len(broken), directory)
+            with self.assertRaises(ValueError):
+                render(data, directory)  # never substitute synth for a missing sample mix
+            with self.assertRaises(ValueError):
+                checked(dict(data, card={"style":"banner", "artist":"x"*81}))
 
     def test_clock(self):
         events, count, fps, height = checked(self.input)

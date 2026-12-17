@@ -35,13 +35,9 @@ for (const [pkg, source, local] of vendor) {
     fs.copyFileSync(path.join(dir, f), path.join(notices, pkg.replace(/[^\w.-]/g, '_') + '-' + f));
   }
 }
-if (!pages) {
-  html = html.replace('https://tonejs.github.io/audio/salamander/', 'piano://app/unavailable-samples/');
-  html = html.replace('<option value="sample" selected>真实钢琴采样</option>',
-    '<option value="sample" disabled>真实钢琴采样（离线版未包含）</option>');
-  html = html.replace('<option value="synth">', '<option value="synth" selected>');
-  html = html.replace('id="btnLoadSamples"', 'id="btnLoadSamples" disabled hidden');
-}
+// Use the same locally served bank for Pages, Studio and packaged Electron.
+html = html.replace('https://tonejs.github.io/audio/salamander/', './samples/salamander/');
+fs.cpSync(path.join(project,'samples','salamander'),path.join(stage,'samples','salamander'),{recursive:true});
 // Copy only the front-end files referenced by the entry point, not CLI modules.
 fs.mkdirSync(path.join(stage, 'src'));
 for (const [, file] of html.matchAll(/(?:src|href)="\.\/src\/([\w.-]+\.(?:js|css))"/g)) {
@@ -49,7 +45,7 @@ for (const [, file] of html.matchAll(/(?:src|href)="\.\/src\/([\w.-]+\.(?:js|css
 }
 fs.writeFileSync(path.join(stage, 'index.html'), html);
 fs.writeFileSync(path.join(stage, 'ABOUT.txt'),
-  'Audio Processing Misc Piano. The optional online Salamander samples are not bundled.\n' +
+  'Audio Processing Misc Piano. Salamander Grand Piano by Alexander Holm, CC BY 3.0. See licenses/Salamander.txt.\n' +
   'Third-party browser notices are in licenses/.\n' +
   'LAME (https://lame.sourceforge.io/) and lamejs 1.2.1 (https://github.com/zhuker/lamejs) provide MP3 encoding.\n' +
   'Unmodified lamejs (LGPL-3.0) is loaded as a separately replaceable JS library.\n');

@@ -113,6 +113,9 @@ async function run(){
     await page.waitForFunction(()=>document.querySelector('#downloadMp3').href.startsWith('blob:'));
     const encoders = await Promise.all(page.workers().map(w=>w.evaluate(()=>Boolean(self.lamejs))));
     assert(encoders.includes(true), 'local MP3 encoder was not loaded by a worker');
+    await el('rollStyle').selectOption('banner');
+    await el('rollTitle').fill('小小练习曲');
+    await el('rollArtist').fill('原创示例');
     const started = page.waitForRequest(req=>req.url().endsWith('/api/movie'));
     await el('movieHeight').selectOption('1080');
     await el('movieFps').selectOption('60');
@@ -135,7 +138,12 @@ async function run(){
     // Inspect the real export request without paying for two extra encodes.
     const settings=[];
     await page.route('**/api/movie',async route=>{
-      settings.push(route.request().postDataJSON());
+      const body=route.request().postDataBuffer();
+      const header=JSON.parse(body.subarray(0,body.indexOf(10)).toString());
+      assert.equal(header.instrument,'sample');
+      assert.equal(header.card.title,'小小练习曲');
+      assert.equal(header.card.style,'banner');
+      settings.push(header);
       await route.fulfill({status:400,json:{error:'test intercept'}});
     });
     for (const reduce of [true,false]) {

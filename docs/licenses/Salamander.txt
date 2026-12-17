@@ -1,0 +1,9 @@
+Salamander Grand Piano by Alexander Holm
+Creative Commons Attribution 3.0 Unported (CC BY 3.0)
+https://creativecommons.org/licenses/by/3.0/
+https://sfzinstruments.github.io/pianos/salamander/
+
+30 stereo MP3 samples from the Tone.js distribution
+https://tonejs.github.io/audio/salamander/ (A0.mp3 through C8.mp3)
+MP3 files copied without changes. The player trims leading silence, balances
+attack levels, resamples notes and applies filtering, envelopes and room effects.

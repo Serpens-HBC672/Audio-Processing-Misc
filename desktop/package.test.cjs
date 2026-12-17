@@ -4,7 +4,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const assert = require('node:assert/strict');
 const staging = path.join(__dirname, 'stage');
-test('desktop stage is offline, retains worker/audio dependencies, and defaults to synth', () => {
+test('desktop stage is offline, retains worker/audio dependencies, and includes the offline sample bank', () => {
   execFileSync(process.execPath, [path.join(__dirname, 'stage.cjs')]);
   const html = fs.readFileSync(path.join(staging, 'index.html'), 'utf8');
   assert.doesNotMatch(html, /<script[^>]+src="https?:/i);
@@ -12,9 +12,10 @@ test('desktop stage is offline, retains worker/audio dependencies, and defaults 
   assert.doesNotMatch(html, /cdn\.jsdelivr\.net/);
   assert.deepEqual(fs.readdirSync(path.join(staging, 'src')).sort(),
     ['keyboard-layout.js', 'piano-impact.js', 'piano-roll.js', 'score-kernel.js', 'studio.css', 'studio.js']);
-  assert.match(html, /value="synth" selected/);
-  assert.match(html, /id="btnLoadSamples" disabled hidden/);
-  assert.match(html, /value="sample" disabled/);
+  assert.match(html, /value="sample" selected/);
+  assert.match(html, /SALAMANDER_BASE = '\.\/samples\/salamander\//);
+  assert.equal(fs.readdirSync(path.join(staging,'samples','salamander')).filter(x=>x.endsWith('.mp3')).length,30);
+  assert.ok(fs.existsSync(path.join(staging,'licenses','Salamander.txt')));
   assert.match(html, /src="\.\/src\/score-kernel.js"/);
   for (const asset of ['tailwind.js', 'lame.min.js', 'osmd.js', 'jspdf.js', 'jszip.js', 'file-saver.js']) {
     assert(fs.statSync(path.join(staging, 'vendor', asset)).size > 1000);
@@ -63,4 +64,26 @@ test('shared roll is reproducible across frame rates, reduced motion and seeks',
   assert.deepEqual([...scene.draw(5).keys()],[60]);
   assert.equal(scene.draw(7).size,0);
   assert(hit.equals(at(3.1)));
+});
+
+test('song credits render with a moving underline only in banner mode', () => {
+  const {createCanvas}=require('@napi-rs/canvas');
+  globalThis.PianoKeyLayout=require('../src/keyboard-layout.js');
+  globalThis.PianoImpact=require('../src/piano-impact.js');
+  require('../src/piano-roll.js');
+  const canvas=createCanvas(1280,720), scene=new PianoRoll.Scene(canvas,createCanvas);
+  const render=(style,progress,title='一切按计划进行')=>{
+    scene.draw(1,{card:{style,title,artist:'钢琴改编'},progress,effects:false});
+    return Buffer.from(canvas.data());
+  };
+  const plain=render('none',0),corner=render('corner',0);
+  assert.ok(!plain.equals(corner));
+  assert.ok(corner.equals(render('corner',.7)));
+  assert.ok(plain.subarray(144*1280*4).equals(corner.subarray(144*1280*4)));
+  const banner=render('banner',.25), later=render('banner',.75);
+  assert.ok(banner.subarray(0,74*1280*4).equals(later.subarray(0,74*1280*4)));
+  assert.ok(banner.subarray(76*1280*4).equals(plain.subarray(76*1280*4)));
+  const mid=(74*1280+640)*4;
+  assert.notEqual(banner[mid],later[mid]);
+  assert.ok(!banner.equals(render('banner',.25,'Love Story')));
 });

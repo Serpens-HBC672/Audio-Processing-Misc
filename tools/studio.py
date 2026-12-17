@@ -11,12 +11,13 @@ import sys
 import tempfile
 import threading
 import time
+import wave
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import urlsplit
 
 from studio_process import child
-from studio_video import render
+from studio_video import render, checked, RATE
 from check_vocals import vocals_ready
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -66,6 +67,30 @@ def analyze(source, route, seconds, python, *, cancelled=None):
     data = json.loads(lead)
     data["meta"].update(ms=round(1000*(time.monotonic()-start)), algo="bp", studio=route)
     return data
+
+
+def read_movie(stream, size, directory):
+    """Only accept raw PCM with a known rate and length. Never accept a file path."""
+    header = stream.readline(min(size, 6*1024*1024+1))
+    if not header.endswith(b"\n") or len(header) > 6*1024*1024:
+        raise ValueError("视频参数过长或缺失")
+    data = json.loads(header)
+    _, frames, fps, _ = checked(data)
+    remaining = size-len(header)
+    expected = round(frames*RATE/fps)
+    # JS/Python may round an exact frame boundary differently by one frame.
+    if remaining % 4 or abs(remaining//4-expected) > RATE//fps + 1:
+        raise ValueError("音轨与卷帘时长不一致")
+    audio = directory/"preview.wav"
+    with wave.open(str(audio), "wb") as out:
+        out.setparams((2, 2, RATE, 0, 'NONE', 'not compressed'))
+        while remaining:
+            chunk = stream.read(min(remaining, 512*1024))
+            if not chunk:
+                raise ValueError("钢琴音轨传输中断")
+            out.writeframesraw(chunk)
+            remaining -= len(chunk)
+    return data, audio
 
 
 class StudioServer(ThreadingHTTPServer):
@@ -164,7 +189,7 @@ class Studio(BaseHTTPRequestHandler):
         data = file.read_bytes()
         if file.suffix == ".html":
             data = data.replace(b"<head>", b'<head><meta name="piano-studio" content="local">')
-        self.send_data(200, data, TYPES[file.suffix]+"; charset=utf-8")
+        self.send_data(200, data, "audio/mpeg" if file.suffix == ".mp3" else TYPES[file.suffix]+"; charset=utf-8")
 
     def do_POST(self):
         if not self.valid(True):
@@ -174,11 +199,12 @@ class Studio(BaseHTTPRequestHandler):
         if not video and not (len(url)==6 and url[1:3]==["api","lead"] and url[3] in METHODS
                               and url[4] in FORMATS and _decimal(url[5], 3)):
             return self.send_data(404, b"")
-        if self.headers.get_content_type() != ("application/json" if video else "application/octet-stream"):
+        pcm = video and self.headers.get_content_type() == "application/octet-stream"
+        if not pcm and self.headers.get_content_type() != ("application/json" if video else "application/octet-stream"):
             return self.send_data(415, b"")
         lengths = self.headers.get_all("Content-Length") or []
         if (len(lengths)!=1 or "Transfer-Encoding" in self.headers or not _decimal(lengths[0], 10)
-                or not 0 < int(lengths[0]) <= (6 if video else 200)*1024*1024):
+                or not 0 < int(lengths[0]) <= (108 if pcm else 6 if video else 200)*1024*1024):
             return self.send_data(413, b"")
         if not self.server.job.acquire(blocking=False):
             return self.json(409, {"error": "本地工作室正忙，请等待当前任务完成"})
@@ -187,6 +213,10 @@ class Studio(BaseHTTPRequestHandler):
             size = int(lengths[0])
             with tempfile.TemporaryDirectory(prefix="piano-studio-") as tmp:
                 directory = Path(tmp)
+                if pcm:
+                    data, audio = read_movie(self.rfile, size, directory)
+                    output = render(data, directory, cancelled=self.disconnected, piano_audio=audio)
+                    return self.send_data(200, output, "video/mp4", movie=True)
                 if video:
                     body = self.rfile.read(size)
                     if len(body) != size:
@@ -230,6 +260,12 @@ def serve(port, python=None):
         for file in (STAGE/folder).iterdir():
             if file.suffix in TYPES and file.is_file() and not file.is_symlink():
                 assets["/"+folder+"/"+file.name] = file
+    bank = STAGE/"samples"/"salamander"
+    if not bank.is_dir():
+        raise SystemExit("请重新运行 node desktop/stage.cjs，安装钢琴采样后再启动工作室")
+    for file in bank.glob("*.mp3"):
+        if file.is_file() and not file.is_symlink():
+            assets["/samples/salamander/"+file.name] = file
     with StudioServer(("127.0.0.1", port), Studio) as server:
         server.host = "127.0.0.1:"+str(server.server_port)
         server.assets = assets

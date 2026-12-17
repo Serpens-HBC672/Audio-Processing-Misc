@@ -88,6 +88,52 @@
     for (const e of events) { e[0]+=shift; e[1]+=shift; }
     return events;
   }
+  // Work in the same 1280 × 720 design coordinates for Canvas and Skia.
+  function drawCredits(g, card, progress) {
+    if (!card || !['corner','banner'].includes(card.style)) return;
+    const banner=card.style==='banner';
+    const serif='"Noto Serif CJK SC", "Songti SC", "SimSun", "Source Han Serif SC", "Times New Roman", serif';
+    const font=(weight,size)=>{g.font=weight+' '+size+'px '+serif;};
+    function fit(text, width) {
+      if (g.measureText(text).width<=width) return text;
+      const chars=Array.from(text);
+      while (chars.length && g.measureText(chars.join('')+'…').width>width) chars.pop();
+      return chars.join('')+'…';
+    }
+    g.save();
+    g.textAlign='left';
+    g.textBaseline='middle';
+    font(700,banner?28:32);
+    const title=fit(card.title||'',banner?(card.artist?820:1180):660);
+    const tw=g.measureText(title).width;
+    font(400,16);
+    const artistX=title?Math.ceil(48+tw+26):48;
+    const artist=fit(card.artist||'',banner?W-artistX-30:660);
+    if (banner) {
+      g.fillStyle='#070b15'; g.fillRect(0,0,W,76);
+      g.fillStyle='#ffc879'; g.fillRect(30,21,3,35);
+      g.fillStyle='#253243'; g.fillRect(0,74,W,2);
+      g.fillStyle='#70d8cd'; g.fillRect(0,74,W*Math.max(0,Math.min(1,progress)),2);
+    } else {
+      const width=Math.ceil(Math.max(tw,g.measureText(artist).width))+84;
+      const h=title&&artist?144:112;
+      // Feather both edges so passing notes remain visible outside the text.
+      const shadow=fade(g,0,h-44,0,h,[[0,'#060910eb'],[1,'#06091000']]);
+      g.fillStyle=shadow; g.fillRect(0,0,width-40,h);
+      for(let i=0;i<40;i++) {
+        g.globalAlpha=1-i/40;
+        g.fillRect(width-40+i,0,1,h);
+      }
+      g.globalAlpha=1;
+      g.fillStyle='#f7bc64'; g.fillRect(36,h-38,35,2);
+    }
+    g.fillStyle='#aeb9cb';
+    if (artist) g.fillText(artist,banner?artistX:36,banner?38:title?84:44);
+    font(700,banner?28:32);
+    g.fillStyle='#faf6ed';
+    if (title) g.fillText(title,banner?48:35,banner?35:42);
+    g.restore();
+  }
   class Scene {
     constructor(target,create=canvas) {
       this.target=target;
@@ -99,6 +145,7 @@
     }
     setEvents(events) {
       this.events=events;
+      this.duration=events.reduce((end,e)=>Math.max(end,e[1]),0)+.68;
       this.reset();
     }
     reset() {
@@ -130,7 +177,7 @@
       }
       g.globalAlpha=1;
     }
-    draw(time,{effects=true,labels=false,live=null}={}) {
+    draw(time,{effects=true,labels=false,live=null,card=null,progress=null}={}) {
       const {target,g,events,impact}=this, scale=target.width/W;
       if (time<this.last || effects!==this.effects) this.reset();
       this.effects=effects;
@@ -221,6 +268,7 @@
         g.restore();
         impact.draw(g,time);
       }
+      drawCredits(g,card,progress??time/this.duration);
       return held;
     }
   }

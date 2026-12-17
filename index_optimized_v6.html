@@ -235,6 +235,15 @@ input[type=range],.accent-indigo-500{accent-color:var(--accent)}
             <button id="btnLoadSamples" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs">加载采样</button>
           </div>
         </div>
+        <div class="roll-credits">
+          <label>画面样式<select id="rollStyle">
+            <option value="none">纯净卷帘</option>
+            <option value="corner">左上角 · 歌曲信息</option>
+            <option value="banner">顶部通栏 · 带进度条</option>
+          </select></label>
+          <label>歌曲名<input id="rollTitle" type="text" maxlength="100" placeholder="输入歌曲名"></label>
+          <label>歌手 / 演奏者<input id="rollArtist" type="text" maxlength="80" placeholder="可留空"></label>
+        </div>
         <div class="p-2 md:p-3">
           <div id="pianoStage" class="w-full">
             <div class="text-[11px] text-slate-400 mb-1 flex flex-wrap items-center justify-between">
@@ -258,7 +267,7 @@ input[type=range],.accent-indigo-500{accent-color:var(--accent)}
 
       <div class="mt-3 flex flex-col md:flex-row md:items-center md:justify-between gap-2">
         <div class="text-xs text-slate-400">
-          提示：采样加载后音质更真实；合成器模式更省资源。延音关闭时将强制快速释音（修复不断音问题）。
+          播放时自动加载采样。手动弹奏前可先点“加载采样”。采样来自 Alexander Holm 的 Salamander Grand Piano（CC BY 3.0）。
         </div>
         <div class="flex gap-2">
           <button id="btnPanic" class="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 active:bg-slate-900 text-sm">全部松开（Panic）</button>
@@ -428,7 +437,7 @@ input[type=range],.accent-indigo-500{accent-color:var(--accent)}
                   <label>帧率<select id="movieFps"><option value="24">24 帧/秒</option><option value="30" selected>30 帧/秒</option><option value="60">60 帧/秒</option></select></label>
                 </div>
                 <button class="btn-solid" type="button" id="exportMovie" disabled>导出有声 MP4</button>
-                <p class="studio-hint" id="movieStatus" role="status">用当前音符合成钢琴声，配色、键名与触键光效以点击导出时的预览设置为准。</p>
+                <p class="studio-hint" id="movieStatus" role="status">沿用钢琴区的音色、歌曲信息、键名和光效。采样音源为 Alexander Holm 的 Salamander Grand Piano（CC BY 3.0）。</p>
               </div>
               <div class="h-2 rounded-full bg-white/10 overflow-hidden"><div id="progress" role="progressbar" aria-label="音频分析进度" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" class="h-2 bg-indigo-500 w-0"></div></div>
               <div id="status" role="status" aria-live="polite" aria-atomic="true" class="mt-2 text-xs text-slate-300">就绪</div>
@@ -2021,7 +2030,7 @@ input[type=range],.accent-indigo-500{accent-color:var(--accent)}
         let bestD = 1e9;
         for (const sm of this.buffers.keys()) {
           const d = Math.abs(sm - midi);
-          if (d < bestD) { bestD = d; best = sm; }
+          if (d < bestD || (d === bestD && sm < best)) { bestD = d; best = sm; }
         }
         return best;
       }
@@ -2033,6 +2042,7 @@ input[type=range],.accent-indigo-500{accent-color:var(--accent)}
         if (!buf) return null;
 
         const src = context.createBufferSource();
+        const attack=sampleAttack(buf);
         src.buffer = buf;
         src.playbackRate.setValueAtTime(Math.pow(2, (midi - sm) / 12), when);
 
@@ -2040,19 +2050,20 @@ input[type=range],.accent-indigo-500{accent-color:var(--accent)}
         const v = clamp(vel ?? .8, 0, 1);
         const filter = context.createBiquadFilter();
         filter.type = 'lowpass';
-        filter.frequency.setValueAtTime(Math.min(context.sampleRate * .46, midiToFreq(midi) * 1.8 + 900 + 12500 * v*v), when);
-        const level = Math.max(.0001, v ** 1.6);
+        filter.frequency.setValueAtTime(Math.min(context.sampleRate * .46, midiToFreq(midi) * 1.6 + 1150 + 5000 * v*v), when);
+        filter.Q.value = -2;
+        const level = Math.max(.0001, attack.gain * v ** 1.485);
         gain.gain.setValueAtTime(.00001, when);
         gain.gain.linearRampToValueAtTime(level, when + .003);
         const end = when + Math.max(.03, dur);
-        const release = releaseOverride ?? pianoRelease(midi, sustain);
+        const release = releaseOverride ?? (.33 + .38 * (108-midi)/87 + .14*Math.min(1,dur) + (sustain ? .15 : 0));
         const stopAt = end + release + .01;
         if (Number.isFinite(end)) {
           gain.gain.setValueAtTime(level, end);
           gain.gain.exponentialRampToValueAtTime(.00001, end + release);
         }
-        src.connect(filter).connect(gain).connect(destination);
-        src.start(when);
+        src.connect(filter).connect(gain).connect(pianoRoom(context,destination));
+        src.start(when,attack.offset);
         if (Number.isFinite(stopAt)) src.stop(stopAt);
         return { src, gain, filter, when, stopAt };
       }
@@ -2063,6 +2074,57 @@ input[type=range],.accent-indigo-500{accent-color:var(--accent)}
         this.buffers.clear();
         this.loaded = false;
       }
+    }
+
+    // Detect the attack on either stereo channel. Keep a little pre-roll for
+    // the hammer and match the first 180ms, not a file's much longer tail.
+    const attackInfo = new WeakMap();
+    function sampleAttack(buffer) {
+      if (attackInfo.has(buffer)) return attackInfo.get(buffer);
+      const channels=Array.from({length:buffer.numberOfChannels},(_,i)=>buffer.getChannelData(i));
+      const rate=buffer.sampleRate, count=Math.min(buffer.length,Math.round(rate*.35));
+      let peak=0, start=count;
+      for (const ch of channels) for (let i=0;i<count;i++) peak=Math.max(peak,Math.abs(ch[i]));
+      for (const ch of channels) for (let i=0;i<start;i++) {
+        if (Math.abs(ch[i])>peak*.025) { start=i; break; }
+      }
+      start=Math.max(0,start-Math.round(rate*.002));
+      const end=Math.min(buffer.length,start+Math.round(rate*.18));
+      let power=0;
+      for (const ch of channels) for (let i=start;i<end;i++) power+=ch[i]*ch[i];
+      const rms=Math.sqrt(power/((end-start)*channels.length));
+      const info={offset:start/rate, gain:clamp(.14/Math.max(.001,rms),.45,10)};
+      attackInfo.set(buffer,info);
+      return info;
+    }
+
+    // One deterministic short stereo room per mix. Never route the original
+    // recording through the piano effects.
+    const rooms=new WeakMap();
+    function pianoRoom(ctx, output) {
+      if (rooms.has(output)) return rooms.get(output);
+      const input=ctx.createGain(), reverb=ctx.createConvolver(), wet=ctx.createGain();
+      const ir=ctx.createBuffer(2,Math.round(.49*ctx.sampleRate),ctx.sampleRate);
+      let seed=715;
+      for (let c=0;c<2;c++) {
+        const channel=ir.getChannelData(c);
+        for (let i=Math.round(.013*ctx.sampleRate);i<channel.length;i++) {
+          seed=Math.imul(1664525,seed)+1013904223|0;
+          channel[i]=(seed/2147483648)*Math.exp(-12*i/ctx.sampleRate);
+        }
+      }
+      reverb.buffer=ir;
+      wet.gain.value=.24;
+      input.connect(output);
+      input.connect(reverb).connect(wet).connect(output);
+      rooms.set(output,input);
+      return input;
+    }
+
+    async function ensurePianoBank() {
+      const piano=audioHost.samplePiano ??= new SamplePiano(audioHost.ensure());
+      if (!piano.loaded) await piano.load();
+      return piano;
     }
 
     function pianoRelease(midi, sustain) {
@@ -2283,6 +2345,7 @@ input[type=range],.accent-indigo-500{accent-color:var(--accent)}
         pendingPresses.set(id, press);
         try {
           const ok = await ensureGestureUnlocked();
+          if (ok && $('selInstrument').value==='sample') await ensurePianoBank();
           if (pendingPresses.get(id) !== press || document.hidden) return;
           if (!ok) { showGestureGate(); return; }
           const { x, y } = svgPointFromClient(pianoSvg, e.clientX, e.clientY);
@@ -2342,9 +2405,16 @@ input[type=range],.accent-indigo-500{accent-color:var(--accent)}
     const effectEnabled = () => !reduceMotion.matches && $('pianoEffects').checked;
     const liveImpact = new PianoImpact.Impact();
     let lastKeys = new Map();
+    function rollCard() {
+      const clean=id=>$(id).value.replace(/[\u0000-\u001f\u007f]/g,' ').trim();
+      return {style:$('rollStyle').value,title:clean('rollTitle'),artist:clean('rollArtist')};
+    }
+    for (const id of ['rollStyle','rollTitle','rollArtist']) {
+      $(id).addEventListener('input',requestRoll);
+    }
     function drawRoll(now=performance.now()) {
       const time = fall.running ? Math.max(0,audioHost.ctx.currentTime-fall.origin) : 0;
-      const held = scene.draw(time,{effects:effectEnabled(), labels:$('chkLabels').checked, live:liveKeys});
+      const held = scene.draw(time,{effects:effectEnabled(), labels:$('chkLabels').checked, live:liveKeys, card:rollCard()});
       for (const p of lastKeys.keys()) {
         if (!held.has(p)) keyElementsByMidi.get(p)?.removeAttribute('class');
       }
@@ -3922,21 +3992,23 @@ if (typeof module !== 'undefined') module.exports = { yin: yin, hps: hps, fft: f
     }
 
     // ---------- Offline render using sample/synth engine ----------
-    async function renderSequenceOffline(seq, targetSampleRate = 44100, current = () => true) {
+    async function renderSequenceOffline(seq, targetSampleRate = 44100, current = () => true, movie = null) {
       if (!current()) return null;
       if (!seq?.length) throw new Error('没有音符可渲染');
 
-      // Performance redundancy:      // - when notes are huge, node-scheduling overhead dominates and users think it "hangs".
-      // - provide a fast offline synth path + lower sample-rate as fallback.
+      // Only an explicitly selected synth may use the lightweight voice.
       const NOTE_HARD_LIMIT = 12000;
       const FAST_NOTE_LIMIT = 8500;
-      const fastMode = seq.length >= FAST_NOTE_LIMIT;
-      const tooMany = seq.length >= NOTE_HARD_LIMIT;
+      const instrument=movie?.instrument ?? $('selInstrument').value;
+      const sp=instrument==='sample' ? await ensurePianoBank() : null;
+      if (!current()) return null;
+      const fastMode = !movie && !sp && seq.length >= FAST_NOTE_LIMIT;
+      const tooMany = fastMode && seq.length >= NOTE_HARD_LIMIT;
 
       const renderSr = tooMany ? 24000 : (fastMode ? 32000 : targetSampleRate);
 
       const duration = Math.max(1.0, sequenceEnd(seq) + 1.2);
-      const length = Math.ceil(duration * renderSr);
+      const length = movie?.samples ?? Math.ceil(duration * renderSr);
 
       setStatus(`离线渲染准备…（${seq.length} 音符，sr=${renderSr}${fastMode ? '，快速模式' : ''}）`, 78);
 
@@ -3952,34 +4024,34 @@ if (typeof module !== 'undefined') module.exports = { yin: yin, hps: hps, fft: f
       mg.connect(comp);
       comp.connect(offline.destination);
 
-      // useSamples only when not in fastMode and sample is loaded.
-      const useSamples = !fastMode && ($('selInstrument').value === 'sample') && audioHost.samplePiano?.loaded;
-      const sp = audioHost.samplePiano;
-
-      const yieldEvery = (seq.length > 12000) ? 2200 : 1200;
-
-      for (let i = 0; i < seq.length; i++) {
-        const n = seq[i];
-        const when = n.start;
-        const dur = n.dur;
-        const vel = n.vel ?? 0.8;
-
-        if (fastMode) triggerFastSynth(offline, mg, n.midi, when, dur, vel);
-        else if (!useSamples || !sp.trigger(offline, mg, n.midi, when, dur, vel)) {
-          triggerSynth(offline, mg, n.midi, when, dur, vel);
+      // Schedule in small windows. Suspending the same graph keeps release,
+      // compressor and room state continuous across each scheduling boundary.
+      const notes=seq.slice().sort((a,b)=>a.start-b.start);
+      const shift=movie?.shift ?? 0;
+      const windowSize=typeof offline.suspend==='function' ? 3 : Infinity;
+      let i=0, rendering;
+      for (let until=windowSize; ; until+=windowSize) {
+        if (!current()) {
+          if (rendering) { mg.disconnect(); await offline.resume(); }
+          return null;
         }
-
-        if (i % yieldEvery === 0) {
-          if (!current()) return null;
-          setStatus(`离线渲染排程中… ${Math.round((i / seq.length) * 100)}%`, 78 + 6 * (i / seq.length));
-          await new Promise(r => setTimeout(r, 0));
-          if (!current()) return null;
+        while (i<notes.length && notes[i].start+shift<until) {
+          const {midi,start,dur,vel=.8}=notes[i++];
+          const when=start+shift;
+          if (fastMode) triggerFastSynth(offline,mg,midi,when,dur,vel);
+          else if (sp) {
+            if (!sp.trigger(offline,mg,midi,when,dur,vel,true)) throw Error('钢琴采样已释放，请重试');
+          } else triggerSynth(offline,mg,midi,when,dur,vel,true);
         }
+        const pause=i<notes.length ? offline.suspend(until-.05) : null;
+        if (!rendering) rendering=offline.startRendering();
+        else await offline.resume();
+        if (!pause) break;
+        await Promise.race([pause,rendering]);
+        if (offline.state==='closed') break;
+        if (current()) setStatus('正在渲染钢琴音轨… '+Math.floor(100*until*renderSr/length)+'%',null);
       }
-
-      if (!current()) return null;
-      setStatus('离线渲染中…（OfflineAudioContext startRendering）', 84);
-      const rendered = await offline.startRendering();
+      const rendered=await rendering;
       return current() ? rendered : null;
     }
 
@@ -4084,7 +4156,7 @@ if (typeof module !== 'undefined') module.exports = { yin: yin, hps: hps, fft: f
         const load = audioHost.activeVoices.size;
         if (load >= playback.fullVoiceBudget) playback.fastMode = true;
         else if (load <= playback.fullVoiceBudget - playback.polyCap) playback.fastMode = false;
-        const voice = playback.fastMode
+        const voice = playback.fastMode && $('selInstrument')?.value!=='sample'
           ? triggerFastSynth(ctx, audioHost.master, n.midi, when, dur, vel)
           : triggerPianoVoice(ctx, audioHost.master, n.midi, when, dur, vel, true);
         if (voice) audioHost.track(voice);
@@ -4111,6 +4183,11 @@ if (typeof module !== 'undefined') module.exports = { yin: yin, hps: hps, fft: f
         return;
       }
 
+      if ($('selInstrument')?.value==='sample') {
+        try { await ensurePianoBank(); }
+        catch (e) { setStatus('钢琴采样不可用，请重试或选择合成器：'+e.message,null); return; }
+        if (generation!==playback.generation || document.hidden) return;
+      }
       // stop previous playback + highlights
       stopSequencePlayback(true);
 
@@ -4774,7 +4851,17 @@ if (typeof module !== 'undefined') module.exports = { yin: yin, hps: hps, fft: f
       });
     }
 
-    PianoStudio.movie({ notes:()=>noteSeq, effects:effectEnabled, save:triggerDownloadBlob });
+    PianoStudio.movie({ notes:()=>noteSeq, effects:effectEnabled, card:rollCard, save:triggerDownloadBlob,
+      renderAudio:(data,signal)=>{
+        const first=data.notes.reduce((min,n)=>Math.min(min,n.start),Infinity);
+        const shift=PianoRoll.intro+PianoRoll.lead-first;
+        const duration=sequenceEnd(data.notes)+shift+.68;
+        if (data.notes.length>30000 || duration>602.521 || !Number.isFinite(duration)) throw Error('视频最长 10 分钟，最多 30000 个音符');
+        const frames=Math.ceil(duration*data.fps);
+        return renderSequenceOffline(preparePlaybackSeq(data.notes).seq,44100,()=>!signal.aborted,
+          {instrument:data.instrument,shift,samples:Math.round(frames*44100/data.fps)});
+      }
+    });
     $('chkLabels').addEventListener('change', requestRoll);
     $('thr').addEventListener('input', () => $('thrLabel').textContent = Number($('thr').value).toFixed(2));
     $('smooth').addEventListener('input', () => $('smoothLabel').textContent = String($('smooth').value));
@@ -4798,6 +4885,10 @@ if (typeof module !== 'undefined') module.exports = { yin: yin, hps: hps, fft: f
       setStatus('已释放 AudioContext 与采样缓存（可重新启用）', null);
     });
 
+    $('selInstrument').addEventListener('change',()=>{
+      stopSequencePlayback(true);
+      if ($('selInstrument').value==='sample') $('btnLoadSamples').click();
+    });
     $('btnLoadSamples').addEventListener('click', async () => {
       try {
         if (!await ensureGestureUnlocked()) { showGestureGate(); return; }

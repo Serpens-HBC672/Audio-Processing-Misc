@@ -1,4 +1,4 @@
-"""Deterministic, offline MIDI-note movie. No microphone, screen capture or samples."""
+"""Deterministic, offline MIDI-note movie. Browser stereo mix or legacy synthetic track."""
 from contextlib import contextmanager
 import errno
 import json
@@ -31,6 +31,14 @@ def checked(data):
     fps, h = data.get("fps"), data.get("height")
     if type(fps) is not int or type(h) is not int or fps not in FPS or h not in RESOLUTIONS:
         raise ValueError("不支持的帧率或清晰度")
+    card = data.get("card")
+    if card is not None:
+        if not isinstance(card, dict) or card.get("style") not in ("none", "corner", "banner"):
+            raise ValueError("无效的歌曲信息样式")
+        for field, limit in (("title", 100), ("artist", 80)):
+            value = card.get(field, "")
+            if not isinstance(value, str) or len(value) > limit or any(ord(c)<32 for c in value):
+                raise ValueError("歌曲名或歌手名无效")
     notes = data.get("notes")
     if not isinstance(notes, list) or not 1 <= len(notes) <= 30000:
         raise ValueError("视频需要 1–30000 个有效音符")
@@ -130,9 +138,9 @@ def keys(width):
 WRITER = Path(__file__).resolve().parents[1]/"desktop"/"roll-frames.cjs"
 
 
-def frame_job(events, frames, fps, h, particles, labels=False):
+def frame_job(events, frames, fps, h, particles, labels=False, card=None):
     return json.dumps(dict(events=events, frames=frames, fps=fps, height=h,
-                           effects=particles, labels=labels)).encode()
+                           effects=particles, labels=labels, card=card)).encode()
 
 
 def movie(events, frames, fps, h, particles, labels=False):
@@ -201,18 +209,28 @@ def _feed_encoder(pipe, frames):
     return error
 
 
-def render(data, directory, *, cancelled=None):
+def render(data, directory, *, cancelled=None, piano_audio=None):
     events, frames, fps, h = checked(data)
     audio, output = directory/"keys.wav", directory/"performance.mp4"
-    synth(events, round(frames*RATE/fps), audio, cancelled=cancelled)
+    if piano_audio is not None:
+        audio = piano_audio
+    elif data.get("instrument") == "sample":
+        raise ValueError("采样模式需要浏览器提供音轨")
+    else:
+        synth(events, round(frames*RATE/fps), audio, cancelled=cancelled)
     args = ["ffmpeg", "-hide_banner", "-loglevel", "error", "-nostdin", "-n",
             "-f", "rawvideo", "-pixel_format", "rgba", "-video_size",
             f"{RESOLUTIONS[h]}x{h}", "-framerate", str(fps), "-i", "pipe:0",
             "-i", str(audio), "-map", "0:v:0", "-map", "1:a:0",
             "-c:v", "libx264", "-threads", "4", "-crf", "18", "-preset", "veryfast",
             "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "160k", "-movflags", "+faststart", str(output)]
+    if data.get("instrument") == "sample":
+        args[-1:-1] = ["-metadata", "comment=Salamander Grand Piano by Alexander Holm, "
+                       "CC BY 3.0 https://creativecommons.org/licenses/by/3.0/ "
+                       "https://sfzinstruments.github.io/pianos/salamander/ "
+                       "(Tone.js samples, trimmed, pitched, filtered and mixed)"]
     job = frame_job(events, frames, fps, h, data.get("particles") is True,
-                    data.get("labels") is True)
+                    data.get("labels") is True, data.get("card"))
     tail, writer_tail = bytearray(), bytearray()
     try:
         with _stage(args, tail, stdout=subprocess.DEVNULL, cancelled=cancelled) as encoder:
