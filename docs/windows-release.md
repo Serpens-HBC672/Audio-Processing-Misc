@@ -48,3 +48,13 @@ https://github.com/zhuker/lamejs. To replace the encoder, unpack the portable
 EXE with 7-Zip, unpack its embedded x64 app archive to a persistent folder,
 replace `resources/app.asar.unpacked/stage/vendor/lame.min.js` with a
 compatible build, and start the inner app EXE from that folder.
+
+## Preparing a release
+
+After both main push workflows pass, create an empty draft for the version
+tag with its target set to that exact commit SHA. Push the matching version
+tag (for example, `v0.2.0`). The release workflow checks the two runs,
+the Actions ZIP digest, Windows smoke result and executable checksum before
+attaching the original ZIP, EXE and checksums. It never publishes the draft.
+Compare the uploaded digests with the build before publishing. A maintainer
+can retry the workflow on the same tag if the draft is still empty.

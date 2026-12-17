@@ -1,0 +1,59 @@
+name: Attach verified Windows build to release draft
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  actions: read
+  contents: write
+
+jobs:
+  attach:
+    if: github.ref_type == 'tag'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      TAG: ${{ github.ref_name }}
+    steps:
+      # No checkout or execution of repository code in this privileged job.
+      - name: Verify draft, tag and successful main builds
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          sha=$(gh api "repos/$GH_REPO/commits/$TAG" --jq .sha)
+          test "$sha" = "$GITHUB_SHA"
+          gh release view "$TAG" --json isDraft,targetCommitish |
+            jq -e --arg sha "$sha" '.isDraft and .targetCommitish == $sha'
+          for workflow in pages windows-portable; do
+            run=$(gh api "repos/$GH_REPO/actions/workflows/$workflow.yml/runs?branch=main&event=push&head_sha=$sha" |
+              jq -er --arg sha "$sha" '.workflow_runs[0] | select(.head_sha == $sha and .conclusion == "success") | .id')
+            echo "$workflow run $run passed for $sha"
+          done
+          echo "WINDOWS_RUN=$run" >> "$GITHUB_ENV"
+      - name: Check original ZIP, portable executable and smoke test
+        shell: bash
+        run: |
+          set -euo pipefail
+          read -r id digest < <(gh api "repos/$GH_REPO/actions/runs/$WINDOWS_RUN/artifacts" |
+            jq -er '.artifacts[] | select(.name == "Audio-Processing-Misc-Windows-x64" and .expired == false) | [.id,.digest] | @tsv')
+          [[ "$id" =~ ^[0-9]+$ && "$digest" =~ ^sha256:[0-9a-f]{64}$ ]]
+          zip="Audio-Processing-Misc-Piano-$TAG-Windows-x64-Portable.zip"
+          exe=Audio-Processing-Misc-Piano-Windows-x64-Portable.exe
+          gh api "repos/$GH_REPO/actions/artifacts/$id/zip" > "$zip"
+          echo "${digest#sha256:}  $zip" | sha256sum -c -
+          unzip -p "$zip" windows-smoke.json | jq -e '.ok == true and .platform == "win32" and .arch == "x64"'
+          unzip -p "$zip" "$exe" > "$exe"
+          test -s "$exe"
+          test "$(unzip -p "$zip" SHA256SUMS.txt | tr -d '\r')" = "$(sha256sum "$exe")"
+          sha256sum "$exe" "$zip" > SHA256SUMS.txt
+      - name: Upload without publishing or replacing existing files
+        shell: bash
+        run: |
+          set -euo pipefail
+          gh release view "$TAG" --json isDraft | jq -e .isDraft
+          gh release upload "$TAG" Audio-Processing-Misc-Piano-*.zip Audio-Processing-Misc-Piano-*.exe SHA256SUMS.txt
