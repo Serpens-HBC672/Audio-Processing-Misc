@@ -74,3 +74,11 @@ testWithFfmpeg('3/4 chord draft flags multiple harmonies and rejects a grid long
    assert.equal(fs.existsSync(out+'2'),false);
  }finally{fs.rmSync(dir,{recursive:true,force:true});}
 });
+
+test('silence has insufficient evidence and no competing chords',async()=>{
+ const {draftChords}=await import('../src/chord-draft.mjs');
+ const [bar]=draftChords(new Float32Array(sr*2),{bpm,beatsPerBar,bars:1},()=>assert.fail('FFT on silence'));
+ assert.deepEqual(bar.flags,['insufficient-evidence']);
+ assert.equal(bar.suggested,null);
+ assert.deepEqual(bar.alternatives,[]);
+});

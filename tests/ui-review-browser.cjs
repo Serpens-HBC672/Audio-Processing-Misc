@@ -118,6 +118,27 @@ async function run() {
       const committed=qa.notes[0].midi===82 && qa.notes[0].start===.5 && tl.selectedIndex===0;
       return {sorted,resolution,pendingEdit,browse,wheel,tolerance,owner,stable,cancelled,committed};
     }));
+    Object.assign(report, await page.evaluate(()=>{
+      const play=document.getElementById('btnPlayNotes');
+      play.disabled=false;
+      let starts=0;
+      play.click=()=>{starts++;};
+      const press=(target,opts={})=>target.dispatchEvent(new KeyboardEvent('keydown',
+        {bubbles:true,cancelable:true,key:' ',...opts}));
+      const gate=document.getElementById('gestureGate');
+      gate.classList.add('show'); press(document.body);
+      gate.classList.remove('show');
+      press(document.body,{isComposing:true});
+      const media=document.body.appendChild(document.createElement('audio'));
+      press(media); media.remove();
+      const guarded=starts===0;
+      press(document.body);
+      const alert=()=>Array.from(document.querySelectorAll('[role=alert]')).find(el=>el.textContent.includes('probe-'));
+      const notify=message=>window.dispatchEvent(new ErrorEvent('error',{message}));
+      notify('probe-one'); alert()?.click(); notify('probe-two');
+      const second=alert()?.textContent.includes('probe-two'); alert()?.click();
+      return {guarded,space:starts===1,second};
+    }));
     console.log(browser.version(),report);
     assert.deepEqual(errors,[]);
     assert.deepEqual(Object.keys(report).filter(k=>!report[k]),[]);

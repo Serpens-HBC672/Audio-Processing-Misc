@@ -292,7 +292,7 @@ input[type=range],.accent-indigo-500{accent-color:var(--accent)}
         <div class="mt-2 text-xs text-slate-400">调整参数后点“分析音符”，结果会写入历史，可撤销/重做。</div>
 
         <div class="mt-4 space-y-3">
-          <div class="rounded-xl border border-white/10 bg-slate-950/30 p-3">
+          <div id="pitchCard" class="rounded-xl border border-white/10 bg-slate-950/30 p-3">
             <div class="text-sm font-medium">算法</div>
             <div id="studioBox" hidden>
               <label class="studio-label">目标声部
@@ -373,7 +373,7 @@ input[type=range],.accent-indigo-500{accent-color:var(--accent)}
             </div>
           </div>
 
-          <div class="rounded-xl border border-white/10 bg-slate-950/30 p-3">
+          <div id="chordCard" class="rounded-xl border border-white/10 bg-slate-950/30 p-3">
             <div class="text-sm font-medium">和弦检测</div>
             <div class="mt-2 grid grid-cols-2 gap-2 text-sm">
               <label class="flex items-center gap-2 col-span-2">
@@ -399,7 +399,7 @@ input[type=range],.accent-indigo-500{accent-color:var(--accent)}
             </div>
           </div>
 
-          <div class="rounded-xl border border-white/10 bg-slate-950/30 p-3">
+          <div id="presetCard" class="rounded-xl border border-white/10 bg-slate-950/30 p-3">
             <div class="text-sm font-medium">预设管理</div>
             <div class="mt-2 grid grid-cols-1 gap-2">
               <select id="selPreset" class="w-full rounded-lg bg-slate-900 border border-white/10 px-2 py-2 text-sm"></select>
@@ -412,7 +412,7 @@ input[type=range],.accent-indigo-500{accent-color:var(--accent)}
             </div>
           </div>
 
-          <div class="rounded-xl border border-white/10 bg-slate-950/30 p-3">
+          <div id="analysisCard" class="rounded-xl border border-white/10 bg-slate-950/30 p-3">
             <div class="flex items-center justify-between">
               <div class="text-sm font-medium">操作</div>
               <div id="renderMeta" class="text-xs text-slate-400">—</div>
@@ -459,7 +459,7 @@ input[type=range],.accent-indigo-500{accent-color:var(--accent)}
           </div>
 
           <div class="mt-4 grid grid-cols-1 md:grid-cols-2 gap-3">
-            <div class="rounded-xl border border-white/10 bg-slate-950/30 p-3">
+            <div id="importCard" class="rounded-xl border border-white/10 bg-slate-950/30 p-3">
               <div class="text-sm font-medium">1) 选择音频或视频</div>
               <input id="fileInput" type="file" accept=".mp3,.wav,.flac,.ogg,.oga,.opus,.mp4,.m4a,.webm,audio/mpeg,audio/mp3,audio/wav,audio/x-wav,audio/flac,audio/ogg,audio/mp4,video/mp4,audio/webm,video/webm" class="mt-2 block w-full text-sm file:mr-3 file:rounded-lg file:border-0 file:bg-indigo-600 file:px-3 file:py-2 file:text-sm file:font-medium file:text-white hover:file:bg-indigo-500" />
               <div id="fileMeta" class="mt-2 text-xs text-slate-400">未选择文件</div>
@@ -764,7 +764,7 @@ input[type=range],.accent-indigo-500{accent-color:var(--accent)}
 
       // 2) 导入区：一个拖放区 + 原生 <label for> 回退；两个 <input> 移入其中（不依赖任何脚本也能选文件）
       step(function () {
-        var fileCard = $('fileInput').closest('.rounded-xl'), midiCard = $('btnLoadMidi').parentElement.closest('.rounded-xl'), step1 = el('div', 'step'); // 先查找再移动：游离节点 getElementById 查不到
+        var fileCard = $('importCard'), step1 = el('div', 'step');
         step1.innerHTML = '<h2 class="step-h"><span class="stepno">1</span>导入</h2>' +
           '<div id="dropzone" class="dropzone"><div class="dz-title">拖入歌曲、带音轨的视频或 MIDI</div>' +
           '<div class="dz-sub">MP3、WAV、FLAC、Ogg，或带可解码音轨的 MP4/M4A、WebM。文件在本机读取，上限 200 MiB；MIDI 直接载入。混音识别后需要校对，暂不支持整首歌自动改编。</div>' +
@@ -774,7 +774,6 @@ input[type=range],.accent-indigo-500{accent-color:var(--accent)}
         var dz = step1.querySelector('#dropzone'), box = el('span', 'sr-only-in');
         box.appendChild($('fileInput')); box.appendChild($('midiInput')); dz.appendChild(box);
         step1.querySelector('details').appendChild(fileCard);
-        if (midiCard && !fileCard.contains(midiCard)) step1.querySelector('details').appendChild(midiCard);
         var side = $('sidebar'); side.insertBefore(step1, side.children[0]);
         // 隐藏旧的卡片标题里的编号（1) 1b)）
         [].forEach.call(fileCard.querySelectorAll('.text-sm.font-medium'), function (d) { d.textContent = d.textContent.replace(/^1b?\)\s*/, ''); });
@@ -817,7 +816,7 @@ input[type=range],.accent-indigo-500{accent-color:var(--accent)}
 
       // 3) 分析区：基础参数 + 主按钮；高级参数折叠；操作改名
       step(function () {
-        var algo = $('selPitchAlgo').closest('.rounded-xl'), act = $('btnAnalyze').parentElement.closest('.rounded-xl'); // 注意：按钮自身也带 rounded-xl，须从父级找起
+        var algo = $('pitchCard'), act = $('analysisCard');
         algo.firstElementChild.innerHTML = '<span class="step-h" style="margin:0"><span class="stepno">2</span>转写录音</span>'; algo.firstElementChild.className = '';
         var adv = el('details', 'adv', '<summary>高级参数（采样率、帧长、频率范围…）</summary><div class="adv-body"></div>'), body = adv.lastChild;
         ['selTargetSr', 'selFrame', 'selHop', 'minFreq', 'maxFreq', 'yinThreshold', 'maxSec'].forEach(function (id) { var l = $(id) && $(id).closest('label'); if (l) body.appendChild(l); });
@@ -854,7 +853,7 @@ input[type=range],.accent-indigo-500{accent-color:var(--accent)}
         side.querySelector('.space-y-3').insertBefore(algo, side.querySelector('.space-y-3').firstChild);
         side.querySelector('.space-y-3').insertBefore(act, algo.nextSibling);
         var more = el('details', 'adv', '<summary>和弦识别与参数预设</summary><div class="space-y-3" style="margin-top:8px"></div>'), mb = more.lastChild;
-        [$('chkChord').closest('.rounded-xl'), $('selPreset').closest('.rounded-xl')].forEach(function (c) { if (c) mb.appendChild(c); });
+        [$('chordCard'), $('presetCard')].forEach(function (c) { if (c) mb.appendChild(c); });
         side.querySelector('.space-y-3').appendChild(more);
         side.insertBefore(side.querySelector('.space-y-3'), step1.nextSibling);
         var hdRow = side.querySelector(':scope > .flex'), hint = side.querySelector(':scope > .mt-2'); // 旧的“参数面板 + 撤销/重做”行与说明
@@ -892,7 +891,10 @@ input[type=range],.accent-indigo-500{accent-color:var(--accent)}
         document.addEventListener('dragleave', function (e) { if (hasFiles(e) && --depth <= 0) off(); });
         document.addEventListener('drop', off); window.addEventListener('blur', off);
         document.addEventListener('keydown', function (e) {
-          var t = e.target, tag = t && t.tagName; if (/^(INPUT|SELECT|TEXTAREA)$/.test(tag) || (t && t.isContentEditable)) return;
+          if (e.defaultPrevented || e.isComposing || e.keyCode === 229 || ov.classList.contains('on')) return;
+          var t = e.target, tag = t && t.tagName;
+          if (t?.isContentEditable || t?.closest?.('input,select,textarea,audio,video,[role="textbox"]')) return;
+          if (document.querySelector('#gestureGate.show,dialog[open],[aria-modal="true"]:not([hidden])')) return;
           var mod = e.ctrlKey || e.metaKey, k = e.key, b;
           if (mod && (k === 'z' || k === 'Z')) { b = e.shiftKey ? $('btnRedo') : $('btnUndo'); if (b && !b.disabled) { e.preventDefault(); b.click(); } return; }
           if (mod && (k === 'y' || k === 'Y')) { b = $('btnRedo'); if (b && !b.disabled) { e.preventDefault(); b.click(); } return; }
@@ -958,7 +960,8 @@ input[type=range],.accent-indigo-500{accent-color:var(--accent)}
         var d = document.createElement('div');
         d.style.cssText = 'position:fixed;left:8px;right:8px;top:8px;z-index:100;background:#7f1d1d;color:#fff;font:12px/1.5 system-ui;padding:8px 12px;border-radius:8px;white-space:pre-wrap;cursor:pointer';
         d.textContent = '页面脚本出错（可截图反馈，点击关闭）：' + (e.message || '') + '  @' + (e.lineno || '?') + ':' + (e.colno || '?');
-        d.onclick = function () { d.remove(); };
+        d.setAttribute('role', 'alert');
+        d.onclick = function () { d.remove(); shown = false; };
         (document.body || document.documentElement).appendChild(d);
       });
     })();
@@ -3160,7 +3163,14 @@ function reduceForPiano(seq) {
     .sort(function(a, b) { return a.start-b.start || a.midi-b.midi; });
   while (i < notes.length) {
     var t = notes[i].start, end = i+1;
-    while (end < notes.length && notes[end].start === t) end++;
+    // Rank slightly staggered chord attacks together without shifting their timing.
+    // A later attack of the same key starts a new group, preserving repeats.
+    var seen = new Set([notes[i].midi]);
+    while (end < notes.length && notes[end].start-t <= .022) {
+      var next = notes[end];
+      if (next.start > t && seen.has(next.midi)) break;
+      seen.add(next.midi); end++;
+    }
     for (var j = 0; j < 2; j++) active[j] = active[j].filter(function(n) { return n.start+n.dur > t; });
     var group = notes.slice(i, end), low=group[0].midi, high=low;
     for (var g of group) { low=Math.min(low,g.midi); high=Math.max(high,g.midi); }
@@ -3178,7 +3188,12 @@ function reduceForPiano(seq) {
       }
       var best=-1, cost=Infinity;
       for (var hand=0; hand<2; hand++) {
-        var chord=active[hand].filter(function(n){return n.start+n.dur>note.start;});
+        if (hand===0 && note.midi===high && high-low>12 && !active[1].length) continue;
+        var overlaps=function(n){return n.start+n.dur>note.start && note.start+note.dur>n.start;};
+        if (active[1-hand].some(function(n){
+          return overlaps(n) && (hand===0 ? note.midi>=n.midi : note.midi<=n.midi);
+        })) continue;
+        var chord=active[hand].filter(overlaps);
         if(chord.length>=5 || chord.some(function(n){return n.midi===note.midi;})) continue;
         var min=note.midi,max=min;
         for (var n of chord) {min=Math.min(min,n.midi);max=Math.max(max,n.midi);}
@@ -3208,6 +3223,7 @@ function bpnotesTask(m) { // 拼接各窗口输出 → 音符事件 → 页面�
 
 var TASKS = { bpwin: bpwinTask, bpnotes: bpnotesTask, prep: prepTask, pitch: pitchTask, post: postTask, chord: chordTask, wav: wavTask, mp3: mp3Task, bench: benchTask };
 if (typeof self !== 'undefined' && typeof self.postMessage === 'function') {
+  self.onmessageerror = function () { throw new Error('Worker 无法读取任务数据'); };
   self.onmessage = async function (e) {
     var m = e.data;
     try { if (m.net) await bpPrepare(m.net); var r = TASKS[m.type](m); postMessage({ id: m.id, type: 'done', result: r.res }, r.tr); }
@@ -3239,7 +3255,8 @@ if (typeof module !== 'undefined') module.exports = { yin: yin, hps: hps, fft: f
         let n = hc - 1;
         const mem = navigator.deviceMemory;
         if (mem && mem <= 2) n = Math.min(n, 2); else if (mem && mem <= 4) n = Math.min(n, 3);
-        if (/Android|iPhone|iPad|Mobile/i.test(navigator.userAgent)) n = Math.min(n, 3);
+        const touchMac = navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1;
+        if (touchMac || /Android|iPhone|iPad|Mobile/i.test(navigator.userAgent)) n = Math.min(n, 3);
         return Math.max(1, Math.min(n, 4));
       }
       get size() { return this.limit; }
@@ -3267,22 +3284,36 @@ if (typeof module !== 'undefined') module.exports = { yin: yin, hps: hps, fft: f
       _spawn() {
         if (!this.url || typeof Worker === 'undefined') throw new Error('此浏览器不支持后台分析；请换支持 Web Worker 的浏览器。');
         const w = new Worker(this.url);
-        const rec = { w, task: null };
+        const rec = { w, task: null, idleTimer: null, net: null };
         rec.w.onmessage = (e) => {
           const m = e.data, t = rec.task; if (!t || m.id !== t.id) return;
           if (m.type === 'progress') { if (t.onProgress) t.onProgress(m); return; }
           rec.task = null;
-          if (m.type === 'done') t.resolve(m.result); else t.reject(new Error(m.error || 'Worker 执行失败'));
+          if (m.type === 'done') {
+            if (t.payload?.net) rec.net = t.payload.net;
+            t.resolve(m.result);
+          } else {
+            rec.net = null;
+            t.reject(new Error(m.error || 'Worker 执行失败'));
+          }
+          rec.idleTimer = setTimeout(() => { if (!rec.task) this._drop(rec); }, 30000);
           this._pump();
         };
-        rec.w.onerror = (err) => {
+        rec.w.onmessageerror = rec.w.onerror = (err) => {
           const t = rec.task; rec.task = null; this._drop(rec);
           if (t) t.reject(new Error('Worker 错误: ' + (err && err.message || '执行失败')));
           this._pump();
         };
         this.workers.push(rec); return rec;
       }
-      _drop(rec) { try { rec.w.terminate(); } catch (e) {} const i = this.workers.indexOf(rec); if (i >= 0) this.workers.splice(i, 1); }
+      _drop(rec) {
+        clearTimeout(rec.idleTimer);
+        rec.w.onmessage = rec.w.onerror = rec.w.onmessageerror = null;
+        rec.net = null;
+        try { rec.w.terminate(); } catch (e) {}
+        const i = this.workers.indexOf(rec);
+        if (i >= 0) this.workers.splice(i, 1);
+      }
       _pump() {
         while (this.workers.length > this.limit) { const idle = this.workers.find(r => !r.task); if (!idle) break; this._drop(idle); }
         while (this.queue.length) {
@@ -3296,8 +3327,12 @@ if (typeof module !== 'undefined') module.exports = { yin: yin, hps: hps, fft: f
           }
           if (!rec) break;
           const t = this.queue.shift(); rec.task = t;
-          try { rec.w.postMessage(Object.assign({}, t.payload, { id: t.id, type: t.type }), t.transfer); }
-          catch (e) { rec.task = null; t.reject(new Error('发送数据到Worker失败: ' + e.message)); }
+          clearTimeout(rec.idleTimer);
+          const message = Object.assign({}, t.payload, { id: t.id, type: t.type });
+          // A worker keeps BPENG until termination. Only skip a confirmed, identical payload.
+          if (message.net && message.net === rec.net) delete message.net;
+          try { rec.w.postMessage(message, t.transfer); }
+          catch (e) { rec.task = null; this._drop(rec); t.reject(new Error('发送数据到Worker失败: ' + e.message)); }
         }
       }
       run(type, payload, transfer, opt) {
@@ -3316,7 +3351,8 @@ if (typeof module !== 'undefined') module.exports = { yin: yin, hps: hps, fft: f
       terminate() {
         for (const rec of this.workers.slice()) { const t = rec.task; rec.task = null; this._drop(rec); if (t) t.reject(new Error('Worker 已终止')); }
         for (const t of this.queue.splice(0)) t.reject(new Error('Worker 已终止'));
-        revokeUrl(this.url);
+        this._calib = null;
+        if (this.url) revokeUrl(this.url);
         this.url = null;
       }
     }
@@ -4654,7 +4690,7 @@ if (typeof module !== 'undefined') module.exports = { yin: yin, hps: hps, fft: f
 
     // ---------- Basic Pitch 分析（神经网络，复音）----------
     let bpNetCache = null;
-    function bpNetPayload() { // 权重（base64）只解码一次；随任务一起发给 Worker，Worker 里按 key 缓存网络
+    function bpNetPayload() { // 权重（base64）只解码一次；每个 Worker 首次推理时接收权重并缓存网络
       if (!bpNetCache) {
         const b = atob(window.__BP.w), u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i);
         const dec = (b64) => { const t = atob(b64), v = new Uint8Array(t.length); for (let i = 0; i < t.length; i++) v[i] = t.charCodeAt(i); return v.buffer; };

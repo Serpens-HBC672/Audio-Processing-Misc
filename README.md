@@ -16,11 +16,11 @@
 
 ## Windows x64：便携版下载
 
-1. 登录 GitHub，在 [Windows portable piano 工作流](https://github.com/Serpens-HBC672/Audio-Processing-Misc/actions/workflows/windows-portable.yml?query=branch%3Amain+event%3Apush)中打开最近一次成功的 `main` 推送构建。
-2. 滑到 **Artifacts**，下载 **Audio-Processing-Misc-Windows-x64**，解压 ZIP。
-3. 双击 `Audio-Processing-Misc-Piano-Windows-x64-Portable.exe`。不需安装 Node.js、Python 或浏览器。EXE 未签名，运行前可按[打包说明](docs/windows-release.md)核对随包附带的 `SHA256SUMS.txt`，许可见 ZIP 根目录的 `ABOUT.txt` 和 `licenses/`。
+1. 打开 [v0.2.0 Release](https://github.com/Serpens-HBC672/Audio-Processing-Misc/releases/tag/v0.2.0)，下载 Windows x64 便携版 ZIP 和 `SHA256SUMS.txt`。[查看更新记录](CHANGELOG.md)。
+2. 按[打包说明](docs/windows-release.md)核对 SHA-256，再解压 ZIP。EXE 未签名，Windows 可能提示未知发布者。
+3. 双击 `Audio-Processing-Misc-Piano-Windows-x64-Portable.exe`。许可和编码器源码随 ZIP 提供。
 
-这是 GitHub Actions 构建产物，保留 30 天，不是 GitHub Release。当前没有 Android APK。便携版可离线转写、试听和导出，不附带 Python/Demucs。
+便携版可离线转写、试听和导出音频与琴谱，无需安装 Node.js、Python 或浏览器。MP4 视频渲染需要启动本地钢琴工作室。Transkun 和 Demucs 需单独配置。当前没有 Android APK。
 
 ## 从音频到琴谱
 

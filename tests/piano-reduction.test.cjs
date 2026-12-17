@@ -22,3 +22,13 @@ test('near-opposite stereo keeps a source; matched stereo uses normal mix',()=>{
  assert.equal(ctx.TASKS.prep({chs:[a,b],sr:22050,opts}).res.channelMode,'channel-1');
  assert.equal(ctx.TASKS.prep({chs:[a,a],sr:22050,opts}).res.channelMode,'mix');
 });
+test('staggered chord keeps its outer voices and original timing without crossing hands',()=>{
+ const input=[note(48),note(60,.005),note(72,.01),note(84,.02),note(84,.021)];
+ const {seq}=ctx.reduceForPiano(input);
+ assert(seq.some(n=>n.midi===48 && n.hand==='left'));
+ assert(seq.some(n=>n.midi===84 && n.hand==='right' && n.start===.02));
+ assert.equal(seq.filter(n=>n.midi===84).length,2);
+ for(const l of seq.filter(n=>n.hand==='left')) for(const r of seq.filter(n=>n.hand==='right')){
+  if(l.start+l.dur>r.start && r.start+r.dur>l.start) assert(l.midi<r.midi);
+ }
+});

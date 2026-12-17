@@ -27,7 +27,7 @@ function reviewBar(chroma,bass,beatWinners,supported,beatsPerBar,bar,barSec) {
     const weak=supported<Math.ceil(beatsPerBar/2)||best.score<.59;
     const flags=[];
     if(weak)flags.push('insufficient-evidence');
-    if(margin<.06)flags.push('close-alternatives');
+    if(supported>0&&margin<.06)flags.push('close-alternatives');
     if(supported&&agreement<Math.ceil(supported*.66))flags.push('possible-change-within-bar');
     return {bar:bar+1,start:+(bar*barSec).toFixed(3),end:+((bar+1)*barSec).toFixed(3),
       suggested:weak?null:best.chord,flags,alternatives:supported?ranked.slice(0,3).map(x=>x.chord):[]};

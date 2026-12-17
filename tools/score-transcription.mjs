@@ -84,7 +84,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   const html=fs.readFileSync(new URL('../index_optimized_v6.html',import.meta.url),'utf8').replace(/\r\n/g,'\n');
   const source=html.match(/(class MiniMidi \{[\s\S]*?)\n    const Midi = MiniMidi;/)?.[1];
   if (!source) throw Error('Bundled MIDI reader not found');
-  const Midi=vm.runInNewContext(source+'\nMiniMidi');
+  const Midi=vm.runInNewContext(source+'\nMiniMidi',{TextDecoder,TextEncoder});
   const midi=new Midi(Uint8Array.from(fs.readFileSync(refFile)));
   const good=n=>Number.isInteger(n.midi)&&n.midi>=0&&n.midi<=127&&Number.isFinite(n.start)&&n.start>=0&&Number.isFinite(n.dur)&&n.dur>0;
   const inWindow=n=>n.start>=start&&n.start<end;

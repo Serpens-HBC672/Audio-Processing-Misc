@@ -1,8 +1,9 @@
 # Windows x64 portable build
 
-The **Windows portable piano** workflow builds pushes and pull requests to
-`main`. Use a successful [main push](https://github.com/Serpens-HBC672/Audio-Processing-Misc/actions/workflows/windows-portable.yml?query=branch%3Amain+event%3Apush) to download the
-**Audio-Processing-Misc-Windows-x64** artifact. Extract the ZIP, optionally
+Download the Windows x64 portable ZIP and `SHA256SUMS.txt` from
+[Releases](https://github.com/Serpens-HBC672/Audio-Processing-Misc/releases/latest).
+In PowerShell, run `Get-FileHash -Algorithm SHA256 .\*.zip` and compare the
+matching filename and hash with the published checksum. Extract the ZIP and
 compare the executable's hash to `SHA256SUMS.txt` using PowerShell
 `Get-FileHash -Algorithm SHA256 .\Audio-Processing-Misc-Piano-Windows-x64-Portable.exe`,
 then run the executable. No separate Python, Node.js, browser, or installer is
@@ -31,7 +32,10 @@ synthetic MP4 (AAC audio plus video) and WAV inputs must produce notes, a
 score SVG and valid MusicXML, PNG and PDF signatures. The test driver,
 fixture and output-path switch are not part of the distributed application.
 These are software smoke tests, not accuracy or device performance benchmarks.
-The workflow publishes an Actions artifact, not a GitHub Release.
+The [Windows workflow](https://github.com/Serpens-HBC672/Audio-Processing-Misc/actions/workflows/windows-portable.yml)
+runs on pushes and pull requests to main except changes confined to
+`tests/assets/MP4/`. CI retains the Audio-Processing-Misc-Windows-x64 artifact
+for 30 days. Release builds use the verified artifact from the tagged commit.
 
 ## MP3 encoder source notice
 

@@ -14,3 +14,16 @@ test('duration accuracy is scored separately from note accuracy', async () => {
   const s = evaluateNotes([n(60,.3,.1),n(62,.5,.8)], [n(60,.3,.22),n(62,.53,.9),n(65,.62)], [.4,.7]);
   assert.deepEqual([s.f1,s.onsetOffsetF1,s.shortReference,s.shortHits,s.voiceWindow.spurious],[.8,.4,1,1,1]);
 });
+
+test('CLI scores a MIDI file containing a track name', t => {
+  const fs = require('node:fs'), path = require('node:path');
+  const dir = fs.mkdtempSync(path.join(require('node:os').tmpdir(), 'score-'));
+  t.after(() => fs.rmSync(dir, {recursive:true,force:true}));
+  const midi = path.join(dir,'named.mid'), output = path.join(dir,'notes.json');
+  // Format 0, 96 PPQ, track name "Keys", middle C for one quarter note.
+  fs.writeFileSync(midi,Buffer.from('4d546864000000060000000100604d54726b0000001400ff03044b65797300903c6060803c0000ff2f00','hex'));
+  fs.writeFileSync(output,JSON.stringify({meta:{sourceAnalyzedSeconds:1},notes:[n(60,0,.5)]}));
+  const line = require('node:child_process').execFileSync(process.execPath,
+    [path.resolve(__dirname,'../tools/score-transcription.mjs'),midi,output,'--end','1'],{encoding:'utf8'});
+  assert.equal(JSON.parse(line).onsetOffsetF1,1);
+});
