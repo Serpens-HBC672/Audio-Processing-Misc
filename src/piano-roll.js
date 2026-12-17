@@ -155,14 +155,39 @@
       g.beginPath(); g.rect(0,0,W,rail); g.clip();
       let keep=0;
       for (const e of this.visible) {
-        const [start,end,p,v,c]=e;
-        if (end<=time) continue;
-        this.visible[keep++]=e;
-        if (start<=time) held.set(p,c);
-        this.ribbon(keys.get(p),Math.max(-8,rail*(1-(end-time)/lead)),
-          Math.min(rail,rail*(1-(start-time)/lead)),c,v);
+        if (e[1]>time) this.visible[keep++]=e;
       }
       this.visible.length=keep;
+      const previous=new Map();
+      // Paint ivory first. Glass is translucent, so restore just the obscured
+      // strip behind overlapping ebony notes before painting their highlights.
+      const restore=(k,y,h)=>{
+        const x=Math.round(k.x*scale), w=Math.round((k.x+k.w)*scale)-x;
+        g.save();
+        g.setTransform(1,0,0,1,0,0);
+        g.drawImage(this.base,x,y,w,h,x,y,w,h);
+        g.restore();
+      };
+      for (const black of [false,true]) for (const [start,end,p,v,c] of this.visible) {
+        const k=keys.get(p);
+        if (k.isBlack!==black) continue;
+        if (start<=time) held.set(p,c);
+        const top=Math.max(-8,rail*(1-(end-time)/lead));
+        const bottom=Math.min(rail,rail*(1-(start-time)/lead));
+        if (black && (previous.has(p-1) || previous.has(p+1))) {
+          const y=Math.max(0,Math.floor(top*scale)), h=Math.ceil(bottom*scale)-y;
+          if (h>0) restore(k,y,h);
+        }
+        this.ribbon(k,top,bottom,c,v);
+        // Separate touching retriggers in device pixels without shortening
+        // either audible note or changing key-on / key-off timing.
+        const boundary=previous.get(p);
+        if (start>time && boundary!==undefined && Math.abs(boundary-bottom)<1e-6 &&
+            (bottom-top)*scale>=4 && bottom*scale>=3) {
+          restore(k,Math.round(bottom*scale)-2,2);
+        }
+        previous.set(p,top);
+      }
       g.restore();
       if (live) for (const [p,c] of live) held.set(p,c);
       const blacks=new Set();

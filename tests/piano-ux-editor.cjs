@@ -30,7 +30,7 @@ async function main() {
       try {
         const page=await ctx.newPage();
         const errors=[];page.on('pageerror',e=>errors.push(e.message));
-        await page.route('https://cdn.jsdelivr.net/**',r=>vendor[r.request().url()] ? r.fulfill({path:vendor[r.request().url()],contentType:'application/javascript'}) : r.continue());
+        await page.route('https://cdn.jsdelivr.net/**',r=>vendor[r.request().url()] ? r.fulfill({path:vendor[r.request().url()],contentType:'application/javascript',headers:{'access-control-allow-origin':'*'}}) : r.continue());
         await page.goto('http://127.0.0.1:'+serve.address().port+'/app',{waitUntil:'domcontentloaded'});
         await page.waitForFunction(()=>window.__appReady===true,null,{timeout:10000}).catch(e=>{throw Error(e.message+' app errors: '+errors.join(', '));});
         const id=name=>page.locator('#'+name);

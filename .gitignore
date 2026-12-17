@@ -1,3 +1,4 @@
 /.venv/
 /studio-check/
 __pycache__/
+/_site/

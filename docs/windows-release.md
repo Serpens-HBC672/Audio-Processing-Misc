@@ -1,7 +1,7 @@
 # Windows x64 portable build
 
-The **Windows portable piano** Actions workflow builds the developer branch
-`collab/transcription-pipeline`. Open the successful run and download the
+The **Windows portable piano** workflow builds pushes and pull requests to
+`main`. Use a successful [main push](https://github.com/Serpens-HBC672/Audio-Processing-Misc/actions/workflows/windows-portable.yml?query=branch%3Amain+event%3Apush) to download the
 **Audio-Processing-Misc-Windows-x64** artifact. Extract the ZIP, optionally
 compare the executable's hash to `SHA256SUMS.txt` using PowerShell
 `Get-FileHash -Algorithm SHA256 .\Audio-Processing-Misc-Piano-Windows-x64-Portable.exe`,
@@ -13,6 +13,7 @@ hash from a trusted Actions run before starting it.
 cd desktop
 npm ci
 npm run dist:win
+npm run smoke:win
 ```
 
 Use a Windows x64 runner for the reproducible build and verification. For a
@@ -23,15 +24,20 @@ processing and score generation need no external service; the optional
 Salamander network piano samples are not bundled, and built-in synth voices
 remain available. This is a Windows x64 artifact, not an Android APK.
 
-CI runs the actual packaged executable with synthetic MP4 (AAC audio plus video) and WAV inputs and
-checks detected notes, a rendered score SVG, plus the signatures of the PNG
-and PDF exported by the application. This is a Windows software smoke test,
-not a reference accuracy benchmark or a physical-device performance test.
-The collaboration branch workflow does not publish a GitHub Release.
+CI checks FFmpeg, Node and Python tests before packaging. It launches the
+portable EXE and checks its window and clean exit. In a separate pass, the
+pinned Electron runtime loads the packaged `app.asar` with a CI-only driver:
+synthetic MP4 (AAC audio plus video) and WAV inputs must produce notes, a
+score SVG and valid MusicXML, PNG and PDF signatures. The test driver,
+fixture and output-path switch are not part of the distributed application.
+These are software smoke tests, not accuracy or device performance benchmarks.
+The workflow publishes an Actions artifact, not a GitHub Release.
 
 ## MP3 encoder source notice
 
-The download includes the unmodified `lamejs-1.2.1.tgz` package (LGPL-3.0),
+The ZIP includes `ABOUT.txt` and `licenses/` alongside the executable.
+`lamejs-1.2.1.tgz` is an archive of the installed, lockfile-verified
+`lamejs` package (LGPL-3.0),
 which contains the JavaScript source and upstream build scripts for the MP3
 encoder. LAME: https://lame.sourceforge.io/; lamejs upstream:
 https://github.com/zhuker/lamejs. To replace the encoder, unpack the portable

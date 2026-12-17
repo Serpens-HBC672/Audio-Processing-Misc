@@ -4,15 +4,15 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>钢琴转写与校谱</title>
-  <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4.3.5/dist/index.global.js" integrity="sha384-t+qLIxS5zM/KF99/doWY+dxTsavdvgayaZt8A9ntLsUjEkiXzYl5M3Ij8zVFPL9j" crossorigin="anonymous"></script>
   <!-- MP3 encoder (fix: avoid ESM bundling issues like MPEGMode undefined) -->
-  <script src="https://cdn.jsdelivr.net/npm/lamejs@1.2.1/lame.min.js"></script>
+  <script id="lamejs-script" src="https://cdn.jsdelivr.net/npm/lamejs@1.2.1/lame.min.js" integrity="sha384-xuasJXVcyv3hZq0eYpelEkBC8l4yufatZXDsKuyCU2rqfhDCb+ftuE/mSfZAteiK" crossorigin="anonymous"></script>
 
   <!-- Sheet music rendering (VexFlow via OpenSheetMusicDisplay) + export -->
-  <script src="https://cdn.jsdelivr.net/npm/opensheetmusicdisplay@1.8.9/build/opensheetmusicdisplay.min.js"></script>
-  <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js"></script>
-  <script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
-  <script src="https://cdn.jsdelivr.net/npm/file-saver@2.0.5/dist/FileSaver.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/opensheetmusicdisplay@1.8.9/build/opensheetmusicdisplay.min.js" integrity="sha384-fg0GMOE+ryaeFG8a+kaykJwFk/KI5rLyPkxfxxHjlfBbC8HkEuNcl44thRQD6MzE" crossorigin="anonymous"></script>
+  <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js" integrity="sha384-JcnsjUPPylna1s1fvi1u12X5qjY5OL56iySh75FdtrwhO/SWXgMjoVqcKyIIWOLk" crossorigin="anonymous"></script>
+  <script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js" integrity="sha384-+mbV2IY1Zk/X1p/nWllGySJSUN8uMs+gUAN10Or95UBH0fpj6GfKgPmgC5EXieXG" crossorigin="anonymous"></script>
+  <script src="https://cdn.jsdelivr.net/npm/file-saver@2.0.5/dist/FileSaver.min.js" integrity="sha384-PlRSzpewlarQuj5alIadXwjNUX+2eNMKwr0f07ShWYLy8B6TjEbm7ZlcN/ScSbwy" crossorigin="anonymous"></script>
 
   <style>
     :root { color-scheme: dark; }
@@ -20,7 +20,7 @@
     .glass { background: rgba(255,255,255,0.06); backdrop-filter: blur(10px); border: 1px solid rgba(255,255,255,0.10); }
 
     .no-select { -webkit-user-select: none; user-select: none; }
-    .btn { @apply px-3 py-2 rounded-xl text-sm font-medium; }
+    .btn { padding: .5rem .75rem; border-radius: .75rem; font-size: .875rem; line-height: 1.25rem; font-weight: 500; }
     .btn-primary { background: rgb(79 70 229 / 0.9); }
     .btn-primary:hover { background: rgb(99 102 241 / 0.95); }
     .btn-ghost { background: rgba(30,41,59,0.75); }
@@ -35,6 +35,7 @@
 
     /* Timeline */
     #timelineCanvas {
+      display: block; width: 100%; height: 220px; box-sizing: border-box;
       background: rgba(2,6,23,0.35);
       border: 1px solid rgba(255,255,255,0.10);
       border-radius: 12px;
@@ -48,17 +49,13 @@
     #gestureGate.show { display: flex; }
 
     /* Sheet music (A4-like look) */
-    #scoreContainer {
-      max-width: 920px;
-      margin: 0 auto;
-    }
     #scoreContainer svg {
       display: block;
       margin: 0 auto 16px auto;
       background: #ffffff;
       box-shadow: 0 10px 28px rgba(2,6,23,0.20);
       border-radius: 10px;
-      width: min(100%, 820px); /* ~A4 width at comfortable scale */
+      width: 100%;
       height: auto;
     }
   </style>
@@ -474,6 +471,17 @@ input[type=range],.accent-indigo-500{accent-color:var(--accent)}
                     <option value="-1" selected>全部轨道</option>
                   </select>
                 </div>
+                <div class="mt-2 flex flex-wrap items-center gap-2 text-xs">
+                  <label><input id="includeMidiDrums" type="checkbox"> 包含第 10 通道（鼓轨，默认排除）</label>
+                  <label>双轨手别
+                    <select id="selMidiHands" class="rounded-lg bg-slate-900 border border-white/10 px-2 py-1">
+                      <option value="auto">自动（钢琴轨名 / 平均音高）</option>
+                      <option value="right">所选第一轨右手，第二轨左手</option>
+                      <option value="left">所选第一轨左手，第二轨右手</option>
+                      <option value="none">不分配</option>
+                    </select>
+                  </label>
+                </div>
                 <div class="mt-2 text-xs text-slate-400">提示：可多选轨道；<span class="text-slate-200">选择“全部轨道”会自动取消其它选择</span>。加载后会更新“时间轴编辑器 + 琴谱视图”，并可继续播放/编辑/导出。</div>
               </div>
             </div>
@@ -531,7 +539,7 @@ input[type=range],.accent-indigo-500{accent-color:var(--accent)}
               </div>
             </div>
             <p id="noteSelection" role="status" aria-atomic="true" class="text-xs text-slate-300 mb-2">当前没有音符。</p>
-            <canvas id="timelineCanvas" tabindex="0" aria-label="音符时间轴" aria-describedby="timelineKeys" aria-keyshortcuts="Delete Backspace" class="w-full h-[220px]" width="1100" height="220"></canvas>
+            <canvas id="timelineCanvas" tabindex="0" aria-label="音符时间轴" aria-describedby="timelineKeys" aria-keyshortcuts="Delete Backspace" class="w-full h-[220px]"></canvas>
           </div>
           <div class="mt-2 flex flex-col md:flex-row md:items-center md:justify-between gap-2">
             <div class="text-xs text-slate-400"><span id="timelineKeys">画布内可拖动音符，鼠标双击可新增。焦点在画布内时，Delete 或 Backspace 删除所选音符。</span></div>
@@ -562,8 +570,8 @@ input[type=range],.accent-indigo-500{accent-color:var(--accent)}
             </div>
             <div class="flex flex-wrap items-center gap-2">
               <select id="selScoreExportRange" class="rounded-lg bg-slate-900 border border-white/10 px-2 py-2 text-xs text-slate-200" title="PNG 导出范围">
-                <option value="first" selected>PNG：当前页</option>
-                <option value="all">PNG：全部页（可能被浏览器拦截）</option>
+                <option value="current" selected>PNG：当前页</option>
+                <option value="all">PNG：全部页（ZIP）</option>
               </select>
               <button id="btnExportScoreXml" type="button" class="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs disabled:opacity-50" disabled>导出 MusicXML</button>
               <button id="btnExportScorePng" class="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs" disabled>导出 PNG</button>
@@ -677,7 +685,7 @@ input[type=range],.accent-indigo-500{accent-color:var(--accent)}
               <div><span class="text-slate-200">分析音符</span>：使用当前参数在 Worker 中重新提取音符并写入撤销历史。</div>
               <div class="mt-1"><span class="text-slate-200">播放结果</span>：用当前音色实时播放音符序列（会高亮钢琴键）。</div>
               <div class="mt-1"><span class="text-slate-200">离线渲染</span>：用 OfflineAudioContext 合成整段音频，生成 WAV；并尝试编码 MP3。</div>
-              <div class="mt-1"><span class="text-slate-200">导出 MIDI/MusicXML</span>：用于 DAW/制谱软件进一步编辑（当前为单轨简化格式）。</div>
+              <div class="mt-1"><span class="text-slate-200">导出 MIDI/MusicXML</span>：MIDI 按已分配的手别分轨，MusicXML 使用双谱表，均可继续编辑。</div>
             </div>
           </details>
 
@@ -763,20 +771,16 @@ input[type=range],.accent-indigo-500{accent-color:var(--accent)}
         [].forEach.call(fileCard.querySelectorAll('.text-sm.font-medium'), function (d) { d.textContent = d.textContent.replace(/^1b?\)\s*/, ''); });
 
         function msg(t) { $('dzMsg').textContent = t || ''; }
-        var pickSerial = 0, autoTimer = 0;
-        function ready(inp, go) {
+        var pickSerial = 0;
+        function ready(inp) {
           inp.addEventListener('change', function () {
-            clearInterval(autoTimer); var serial=++pickSerial, tries=0;
-            const file=inp.files && inp.files[0]; if (!file) return;
+            const serial = ++pickSerial;
             msg('');
-            if (!window.__appReady) {
-              window.__flushPicks=function(){if(serial===pickSerial)inp.dispatchEvent(new Event('change',{bubbles:true}));};
-              return;
+            if (!window.__appReady && inp.files?.length) {
+              window.__flushPicks = function () {
+                if (serial === pickSerial) inp.dispatchEvent(new Event('change', { bubbles:true }));
+              };
             }
-            autoTimer=setInterval(function(){
-              if(serial!==pickSerial||inp.files[0]!==file||++tries>40){clearInterval(autoTimer);return;}
-              if(!go.disabled){clearInterval(autoTimer);go.click();}
-            },100);
           });
         }
         for (const [pick, input] of [['pickMedia','fileInput'],['pickMidi','midiInput']]) {
@@ -784,9 +788,9 @@ input[type=range],.accent-indigo-500{accent-color:var(--accent)}
           $(input).tabIndex = -1;
           $(input).setAttribute('aria-label', $(pick).textContent);
         }
-        ready($('fileInput'), $('btnDecode')); ready($('midiInput'), $('btnLoadMidi'));
+        ready($('fileInput')); ready($('midiInput'));
         function deliver(file) {
-          const serial=++pickSerial;clearInterval(autoTimer);
+          const serial = ++pickSerial;
           window.pianoFileKind(file).then(function (kind) {
             if(serial!==pickSerial) return;
             var inp = $(kind === 'midi' ? 'midiInput' : 'fileInput');
@@ -856,21 +860,22 @@ input[type=range],.accent-indigo-500{accent-color:var(--accent)}
         s1.classList.add('p-wave'); s1.children[1].style.cssText = 'grid-template-columns:1fr;margin-top:0';
         var oldT = s1.querySelector('.text-sm.font-medium'); if (oldT) oldT.style.display = 'none';
         var hint = el('div', 'empty-hint', '导入音频后，这里显示波形与频谱'); $('waveWrap').appendChild(hint);
-        new MutationObserver(function () { if ($('fileMeta').textContent.trim()) hint.style.display = 'none'; }).observe($('fileMeta'), { childList: true, characterData: true, subtree: true });
+        new MutationObserver(function () { hint.style.display = $('fileMeta').dataset.state === 'loaded' ? 'none' : ''; }).observe($('fileMeta'), { attributes: true, attributeFilter: ['data-state'] });
         var defs = [['波形 / 频谱', s1], ['时间轴', s2], ['琴谱', s3], ['结果', s4]], bar = el('div', 'tabbar'); bar.setAttribute('role', 'tablist'); bar.setAttribute('aria-label','转谱工作区');
         defs.forEach(function (d, i) { var b = el('button', 'tab', d[0] + '<small>' + (i + 1) + '</small>'); b.type = 'button'; b.setAttribute('role', 'tab'); b.id='work-tab-'+i; b.setAttribute('aria-controls','work-panel-'+i); b.onclick = function () { show(i); }; bar.appendChild(b); d[1].setAttribute('role', 'tabpanel'); d[1].id='work-panel-'+i; d[1].setAttribute('aria-labelledby',b.id); panels.push(d[1]); });
         bar.addEventListener('keydown', function (e) { var k = e.key, i = [].indexOf.call(bar.children, document.activeElement); if (['ArrowRight','ArrowLeft','Home','End'].includes(k)) { i = k==='Home'?0:k==='End'?bar.children.length-1:(i + (k === 'ArrowRight' ? 1 : bar.children.length - 1)) % bar.children.length; show(i); bar.children[i].focus(); e.preventDefault(); } });
         show = function (i) { panels.forEach(function (p, j) { p.classList.toggle('tab-off', j !== i); bar.children[j].classList.toggle('on', j === i); bar.children[j].setAttribute('aria-selected', j === i); bar.children[j].tabIndex = j === i ? 0 : -1; }); try { window.dispatchEvent(new Event('resize')); } catch (e) { } };
         var col = s1.parentElement; col.classList.add('tabcol'); col.insertBefore(bar, col.firstChild); show(0);
-        function goWhen(btn, trigger, tab, after) { // 点击触发后，目标按钮变为可用（=结果就绪）时自动切到对应标签
-          var armed = false; trigger.addEventListener('click', function () { armed = true; });
-          new MutationObserver(function () { if (armed && !btn.disabled) { armed = false; show(tab); if (window.innerWidth < 1024) bar.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth', block: 'start' }); if (after) after(); } }).observe(btn, { attributes: true, attributeFilter: ['disabled'] });
-        }
-        goWhen($('btnPlayNotes'), $('btnAnalyze'), 1); goWhen($('btnScoreRender'), $('btnLoadMidi'), 2, function () { setTimeout(function () { var z = $('scoreZoom'); if (z) { z.value = 0.85; z.dispatchEvent(new Event('input', { bubbles: true })); } }, 600); }); // 载入 MIDI 后把谱面放大到易读的默认缩放
+        // Only a successful, current action may switch tabs. A canceled action must
+        // not fire when some later operation happens to enable the same button.
+        document.addEventListener('transcription-ready', function ({detail}) {
+          show(detail === 'midi' ? 2 : 1);
+          if (window.innerWidth < 1024) bar.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth', block: 'start' });
+        });
         $('btnDecode').addEventListener('click', function () { show(0); });
       });
 
-      // 6) 交互打磨：全页拖放遮罩 / 快捷键 / 分析忙碌态 / 空状态 / 钢琴滚动条
+      // 6) 交互打磨：全页拖放遮罩 / 快捷键 / 空状态 / 钢琴滚动条
       step(function () {
         var ov = el('div', '', '<div>松开以导入<small>音乐、带音轨的视频或 MIDI</small></div>'); ov.id = 'dropOverlay'; document.body.appendChild(ov);
         var depth = 0, hasFiles = function (e) { return e.dataTransfer && [].indexOf.call(e.dataTransfer.types || [], 'Files') >= 0; }, off = function () { depth = 0; ov.classList.remove('on'); };
@@ -889,15 +894,15 @@ input[type=range],.accent-indigo-500{accent-color:var(--accent)}
         });
         var tips = { btnPlayNotes: '播放结果（空格）', btnStopPlayback: '停止（Esc）', btnUndo: '撤销（Ctrl+Z）', btnRedo: '重做（Ctrl+Shift+Z）' };
         for (var id in tips) { if ($(id)) $(id).title = tips[id]; }
-        // 分析忙碌态：按钮上显示流动的“分析中…”，完成/失败后恢复
-        var an = $('btnAnalyze'), st = $('status'), busyT = 0;
-        function setBusy(v) { an.classList.toggle('busy', v); an.setAttribute('aria-busy', String(v)); clearTimeout(busyT); if (v) busyT = setTimeout(function () { setBusy(false); }, 600000); }
-        an.addEventListener('click', function () { setBusy(true); });
-        new MutationObserver(function () { if (an.classList.contains('busy') && /分析完成|失败|❌|取消|超时|错误|已被/.test(st.textContent)) setBusy(false); }).observe(st, { childList: true, characterData: true, subtree: true });
-        // 文件载入后，导入区收成一行（腾出左栏空间）
+        // Compact only after a successful import, never for a rejected file.
         var dz = $('dropzone'), fl = el('div', 'dz-file', ''); fl.style.cssText = 'margin:0 0 8px;color:var(--dim);font-size:12px;overflow-wrap:anywhere'; dz.insertBefore(fl, dz.querySelector('.dz-actions'));
-        var compact = function () { var t = [$('fileMeta').textContent, $('midiMeta').textContent].map(function (x) { return x.trim(); }).filter(function (x) { return x && x !== '—' && !/^未选择/.test(x); }); fl.textContent = t.length ? '已载入：' + t.join('；') : ''; dz.classList.toggle('compact',t.length>0); };
-        [$('fileMeta'), $('midiMeta')].forEach(function (m) { new MutationObserver(compact).observe(m, { childList: true, characterData: true, subtree: true }); });
+        var sources = [$('fileMeta'), $('midiMeta')];
+        function compact() {
+          const loaded = sources.find(m => m.dataset.state === 'loaded');
+          fl.textContent = loaded ? '已载入：' + loaded.textContent : '';
+          dz.classList.toggle('compact', !!loaded);
+        }
+        for (const m of sources) new MutationObserver(compact).observe(m, { attributes: true, attributeFilter: ['data-state'] });
         var rm2 = $('renderMeta'); if (rm2) { var rmv = function () { rm2.style.display = rm2.textContent.replace(/[—\s]/g, '') ? 'block' : 'none'; }; rmv(); new MutationObserver(rmv).observe(rm2, { childList: true, characterData: true, subtree: true }); }
         var rb = $('btnRender'); if (rb) rb.className = rb.className.replace(/bg-indigo-\S+/g, 'bg-slate-800').replace(/hover:bg-indigo-\S+/g, '');
         // 时间轴空状态
@@ -999,40 +1004,100 @@ input[type=range],.accent-indigo-500{accent-color:var(--accent)}
       }
       get duration() { let d = 0; for (const t of this.tracks) for (const n of t.notes) d = Math.max(d, n.time + n.duration); return d; }
       addTrack() {
-        const t = { name: '', channel: 0, notes: [], addNote(n) { this.notes.push({ midi: n.midi, time: n.time, duration: n.duration, velocity: n.velocity == null ? 0.8 : n.velocity }); return this; } };
+        const t = { name: '', channel: 0, notes: [], addNote(n) { this.notes.push({ channel: n.channel, midi: n.midi, time: n.time, duration: n.duration, velocity: n.velocity == null ? 0.8 : n.velocity }); return this; } };
         this.tracks.push(t); return t;
       }
       _parse(u) {
         let p = 0;
-        const be32 = () => ((u[p++] << 24) | (u[p++] << 16) | (u[p++] << 8) | u[p++]) >>> 0, be16 = () => (u[p++] << 8) | u[p++];
-        const tag = () => String.fromCharCode(u[p++], u[p++], u[p++], u[p++]);
-        const vlq = (end) => { let v = 0, b; do { b = u[p++]; v = v * 128 + (b & 0x7f); } while ((b & 0x80) && p < end); return v; };
-        if (u.length < 14 || tag() !== 'MThd') throw new Error('不是有效的 MIDI 文件（缺少 MThd 头）');
-        const hl = be32(); be16(); const nt = be16(), div = be16(); p = 8 + hl;
-        const ppq = (div & 0x8000) || !div ? 480 : div; this.header.ppq = ppq;
-        const tempoEv = [], raw = [];
-        while (p + 8 <= u.length && raw.length < Math.max(nt, 1) + 64) {
-          const id = tag(), len = be32(), end = Math.min(u.length, p + len);
-          if (id !== 'MTrk') { p = end; continue; }
-          const tr = { name: '', notes: [] }, open = new Map(); let tick = 0, rs = 0;
-          while (p < end) {
-            tick += vlq(end); if (p >= end) break;
-            let st = u[p];
-            if (st < 0x80) { st = rs; if (!st) break; } else p++;
-            if (st === 0xFF) {
-              const type = u[p++], l = vlq(end);
-              if (type === 0x51 && l === 3) tempoEv.push({ tick: tick, mpq: (u[p] << 16) | (u[p + 1] << 8) | u[p + 2] });
-              else if (type === 0x03 && !tr.name) { try { tr.name = new TextDecoder('utf-8').decode(u.subarray(p, p + l)); } catch (e) { tr.name = ''; } }
-              else if (type === 0x58 && l >= 2) this.header.timeSignatures.push({ ticks: tick, timeSignature: [u[p], 1 << u[p + 1]] });
-              p += l; if (type === 0x2F) break; continue;
-            }
-            if (st === 0xF0 || st === 0xF7) { p += vlq(end); rs = 0; continue; }
-            rs = st; const hi = st & 0xF0, ch = st & 0x0F, d1 = u[p++], d2 = (hi === 0xC0 || hi === 0xD0) ? 0 : u[p++];
-            if (hi === 0x90 && d2 > 0) { const k = ch * 128 + d1; let a = open.get(k); if (!a) { a = []; open.set(k, a); } a.push({ t0: tick, vel: d2 }); }
-            else if (hi === 0x80 || (hi === 0x90 && d2 === 0)) { const a = open.get(ch * 128 + d1); if (a && a.length) { const o = a.shift(); tr.notes.push({ midi: d1, t0: o.t0, t1: tick, vel: o.vel }); } }
+        const read = end => {
+          if (p >= end) throw new RangeError('MIDI 文件或轨道数据不完整');
+          return u[p++];
+        };
+        const be16 = () => read(u.length) * 256 + read(u.length);
+        const be32 = () => be16() * 65536 + be16();
+        const vlq = end => {
+          let value = 0;
+          for (let i = 0; i < 4; i++) {
+            const byte = read(end);
+            value = value * 128 + (byte & 127);
+            if (byte < 128) return value;
           }
-          open.forEach((a, k) => a.forEach(o => tr.notes.push({ midi: k & 127, t0: o.t0, t1: Math.max(o.t0, tick), vel: o.vel }))); // 未闭合的音符收尾，避免丢音
-          p = end; raw.push(tr);
+          throw new RangeError('MIDI 变长数值超过 4 字节');
+        };
+        const data = end => {
+          const byte = read(end);
+          if (byte >= 128) throw new RangeError('MIDI 通道事件数据无效');
+          return byte;
+        };
+        if (be32() !== 0x4d546864) throw new Error('不是有效的 MIDI 文件（缺少 MThd 头）');
+        const hl = be32();
+        if (hl < 6 || hl + 8 > u.length) throw new RangeError('MIDI 文件头长度无效');
+        const format = be16(), nt = be16(), ppq = be16();
+        if (format > 1 || !nt || !ppq || (ppq & 0x8000))
+          throw new RangeError('仅支持含 PPQ 时基的 0 型和 1 型 MIDI');
+        p = 8 + hl;
+        this.header.ppq = ppq;
+        const tempoEv = [], raw = [];
+        while (raw.length < nt) {
+          const id = be32(), len = be32(), end = p + len;
+          if (end > u.length) throw new RangeError('MIDI 轨道长度无效');
+          if (id !== 0x4d54726b) { p = end; continue; }
+          const tr = { name: '', notes: [], piano: true };
+          const open = new Map(), programs = new Uint8Array(16);
+          let tick = 0, rs = 0;
+          while (p < end) {
+            tick += vlq(end);
+            if (!Number.isSafeInteger(tick)) throw new RangeError('MIDI 时间超出范围');
+            let st = read(end);
+            if (st < 0x80) {
+              if (!rs) throw new RangeError('MIDI 缺少通道状态');
+              st = rs;
+              p--; // Running status: the first byte is event data.
+            }
+            if (st >= 0xf0) {
+              rs = 0;
+              if (st !== 0xff && st !== 0xf0 && st !== 0xf7) throw new RangeError('不支持该 MIDI 系统事件');
+              const type = st === 0xff ? read(end) : null;
+              const size = vlq(end), next = p + size;
+              if (next > end) throw new RangeError('MIDI 事件长度越过轨道尾部');
+              if (type === 0x51 && size === 3) {
+                const mpq = (u[p] << 16) | (u[p + 1] << 8) | u[p + 2];
+                if (mpq) tempoEv.push({tick, mpq});
+              } else if (type === 0x03 && !tr.name) {
+                tr.name = new TextDecoder().decode(u.subarray(p, next));
+              } else if (type === 0x58 && size >= 2 && u[p] && u[p+1] <= 6) {
+                this.header.timeSignatures.push({ticks:tick, timeSignature:[u[p], 1 << u[p+1]]});
+              }
+              p = next;
+              if (type === 0x2f) break;
+              continue;
+            }
+            rs = st;
+            const hi = st & 0xf0, channel = st & 15, d1 = data(end);
+            const d2 = hi === 0xc0 || hi === 0xd0 ? 0 : data(end);
+            const key = channel * 128 + d1;
+            if (hi === 0xc0) programs[channel] = d1;
+            else if (hi === 0x90 && d2) {
+              const note = {channel, midi:d1, t0:tick, vel:d2};
+              if (channel !== 9 && programs[channel] > 7) tr.piano = false;
+              tr.notes.push(note);
+              if (!open.has(key)) open.set(key, {notes:[], head:0});
+              open.get(key).notes.push(note);
+            } else if (hi === 0x80 || hi === 0x90) {
+              const q = open.get(key);
+              if (!q) continue;
+              q.notes[q.head++].t1 = tick;
+              if (q.head === q.notes.length) open.delete(key);
+            }
+          }
+          // A missing release shifts FIFO pairings until the same-key queue clears.
+          // Flag only unresolved chains; valid held notes elsewhere keep their full duration.
+          for (const q of open.values()) for (const n of q.notes) {
+            if (n.t1 == null) n.t1 = tick;
+            n.unbalanced = true;
+          }
+          p = end;
+          raw.push(tr);
         }
         // 速度表：tick → 秒（分段线性）
         tempoEv.sort((a, b) => a.tick - b.tick);
@@ -1046,9 +1111,22 @@ input[type=range],.accent-indigo-500{accent-color:var(--accent)}
         const sec = (t) => { let lo = 0, hi = tk.length - 1; while (lo < hi) { const m = (lo + hi + 1) >> 1; if (tk[m] <= t) lo = m; else hi = m - 1; } return sc[lo] + (t - tk[lo]) * mp[lo] / 1e6 / ppq; };
         // 与 @tonejs/midi 一致：多轨文件里“没有音符的第一轨”是速度/拍号总控轨，不作为音乐轨道列出
         for (const r of (raw.length && raw[0].notes.length === 0 ? raw.slice(1) : raw)) {
-          const t = this.addTrack(); t.name = r.name;
+          const t = this.addTrack();
+          t.name = r.name;
+          t.piano = r.piano;
+          t.shortened = 0;
           r.notes.sort((a, b) => a.t0 - b.t0 || a.midi - b.midi);
-          for (const n of r.notes) { const s0 = sec(n.t0); t.notes.push({ midi: n.midi, time: s0, duration: sec(n.t1) - s0, velocity: n.vel / 127 }); }
+          for (const n of r.notes) {
+            const time = sec(n.t0);
+            let duration = sec(n.t1) - time;
+            if (n.unbalanced && duration > 2) {
+              duration = 2;
+              t.shortened++;
+            }
+            t.notes.push({channel:n.channel, midi:n.midi, time, duration, velocity:n.vel / 127});
+          }
+          const channels = new Set(t.notes.map(n => n.channel));
+          t.channel = channels.size === 1 ? t.notes[0].channel : null;
         }
       }
       toArray() {
@@ -1088,7 +1166,8 @@ input[type=range],.accent-indigo-500{accent-color:var(--accent)}
           for (const n of t.notes) {
             const m = Math.max(0, Math.min(127, Math.round(n.midi))), v = Math.max(1, Math.min(127, Math.round((n.velocity == null ? 0.8 : n.velocity) * 127)));
             const a = Math.max(0, ticks(n.time)), b = Math.max(a + 1, ticks(n.time+n.duration));
-            ev.push({ tick: a, ord: 1, bytes: [0x90, m, v] }, { tick: b, ord: 0, bytes: [0x80, m, 0] });
+            const channel = (n.channel ?? t.channel) & 15;
+            ev.push({ tick: a, ord: 1, bytes: [0x90 | channel, m, v] }, { tick: b, ord: 0, bytes: [0x80 | channel, m, 0] });
           }
           chunk(ev);
         }
@@ -1102,17 +1181,22 @@ input[type=range],.accent-indigo-500{accent-color:var(--accent)}
       constructor(o) {
         this.el = typeof o.container === 'string' ? document.querySelector(o.container) : o.container;
         this.h = o.height || 140; this.wc = o.waveColor || 'rgba(79,209,176,.45)'; this.pc = o.progressColor || 'rgba(79,209,176,1)'; this.cc = o.cursorColor || '#fff';
-        this.peaks = null; this.cb = {}; this.a = document.getElementById('audioOriginal');
+        this.peaks = null; this.cb = {}; this.a = null;
         this.cv = document.createElement('canvas'); this.cv.style.cssText = 'width:100%;height:' + this.h + 'px;display:block;cursor:pointer;touch-action:pan-y';
         this.el.innerHTML = ''; this.el.appendChild(this.cv);
         this._d = () => this.draw(); this._ev = ['timeupdate', 'seeked', 'loadedmetadata', 'durationchange'];
-        if (this.a) this._ev.forEach(e => this.a.addEventListener(e, this._d));
+        this.bindAudio(document.getElementById('audioOriginal'));
         window.addEventListener('resize', this._d);
         this.cv.addEventListener('click', (ev) => {
           const r = this.cv.getBoundingClientRect(), f = Math.min(1, Math.max(0, (ev.clientX - r.left) / r.width));
           if (this.a && isFinite(this.a.duration)) this.a.currentTime = f * this.a.duration;
           (this.cb.interaction || []).forEach(fn => { try { fn(); } catch (e) {} }); this.draw();
         });
+      }
+      bindAudio(audio) {
+        if (this.a) this._ev.forEach(e => this.a.removeEventListener(e, this._d));
+        this.a = audio;
+        if (audio) this._ev.forEach(e => audio.addEventListener(e, this._d));
       }
       on(ev, fn) { (this.cb[ev] = this.cb[ev] || []).push(fn); }
       setDecodedBuffer(buf) {
@@ -1144,8 +1228,6 @@ input[type=range],.accent-indigo-500{accent-color:var(--accent)}
     // Sheet music libs (UMD)
     const OSMDLib = window.opensheetmusicdisplay;
     const jsPDF = window.jspdf?.jsPDF || window.jsPDF;
-    // canvg UMD global differs by build
-    const CanvgClass = window.canvg?.Canvg || window.Canvg || null;
     const JSZip = window.JSZip;
     const saveAs = window.saveAs;
 
@@ -1189,13 +1271,20 @@ input[type=range],.accent-indigo-500{accent-color:var(--accent)}
       return osmd;
     }
 
+    let scoreExportBusy = false;
+    function setScoreExportBusy(busy) {
+      scoreExportBusy = busy;
+      for (const id of ['btnScoreFit','scoreZoom','selScoreExportRange']) $(id).disabled = busy;
+      $('btnScoreRender').disabled = busy || !noteSeq?.length;
+      updateScoreMeta();
+    }
     function updateScoreMeta() {
       const svgs = lastScoreXmlText ? Array.from(document.querySelectorAll('#scoreContainer svg')) : [];
       $('scoreMeta').textContent = svgs.length ? `页数：${svgs.length}` : '—';
 
       // Enable exports only when score exists
-      $('btnExportScorePng').disabled = svgs.length === 0;
-      $('btnExportScorePdf').disabled = svgs.length === 0;
+      $('btnExportScorePng').disabled = scoreExportBusy || svgs.length === 0;
+      $('btnExportScorePdf').disabled = scoreExportBusy || svgs.length === 0;
 
       // Enable preview only when we have notes to play
       const hasNotes = !!(typeof noteSeq !== 'undefined' && noteSeq && noteSeq.length);
@@ -1205,22 +1294,22 @@ input[type=range],.accent-indigo-500{accent-color:var(--accent)}
     let scoreRevision = 0;
     async function renderScoreFromXml(xmlText) {
       const revision = ++scoreRevision;
-      const inst = ensureOSMD();
-      if (!inst) {
-        setStatus('琴谱渲染库未加载（OpenSheetMusicDisplay）', null);
-        return;
-      }
-      lastScoreXmlText = null;
-      updateScoreMeta();
-      // The shared MusicXML stores the change at its timed cursor.
-      // OSMD 1.8.9 can instead draw a mid-measure signature over the first beat.
-      $('scoreKeyWarning').hidden = !xmlText.split('</measure>').some(bar => {
-        const firstNote = bar.indexOf('<note>');
-        return firstNote >= 0 && bar.indexOf('<attributes><key>', firstNote) >= 0;
-      });
-      $('btnScoreRender').disabled = false;
-      setStatus('生成琴谱中…', 65);
       try {
+        const inst = ensureOSMD();
+        if (!inst) {
+          setStatus('琴谱渲染库未加载（OpenSheetMusicDisplay）', null);
+          return;
+        }
+        lastScoreXmlText = null;
+        updateScoreMeta();
+        // The shared MusicXML stores the change at its timed cursor.
+        // OSMD 1.8.9 can instead draw a mid-measure signature over the first beat.
+        $('scoreKeyWarning').hidden = !xmlText.split('</measure>').some(bar => {
+          const firstNote = bar.indexOf('<note>');
+          return firstNote >= 0 && bar.indexOf('<attributes><key>', firstNote) >= 0;
+        });
+        $('btnScoreRender').disabled = false;
+        setStatus('生成琴谱中…', 65);
         await inst.load(xmlText);
         if(revision !== scoreRevision)return;
         // Apply zoom (default is small to fit more measures per A4 page)
@@ -1230,8 +1319,9 @@ input[type=range],.accent-indigo-500{accent-color:var(--accent)}
         lastScoreXmlText = xmlText;
         updateScoreMeta();
         setStatus(`琴谱已生成（缩放 ${z.toFixed(2)}，可导出 PNG/PDF）`, 100);
+        return true;
       } catch (e) {
-        setStatus('琴谱渲染失败：' + (e?.message || e), 0);
+        if (revision === scoreRevision) setStatus('琴谱渲染失败：' + (e?.message || e), 0);
       }
     }
 
@@ -1240,13 +1330,14 @@ input[type=range],.accent-indigo-500{accent-color:var(--accent)}
         setStatus('没有音符可生成琴谱（请先加载 MIDI 或分析音频）', null);
         return;
       }
+      const revision = ++scoreRevision;
       // Use current midiTempoBpm when available, otherwise fallback 120.
       const tempo = Number(midiTempoBpm) || 120;
       try {
         const xmlBlob = exportMusicXML(noteSeq, tempo);
         const xmlText = await xmlBlob.text();
-        await renderScoreFromXml(xmlText);
-      } catch(error) { setStatus('谱面设置不适用：'+error.message,0); }
+        if (revision === scoreRevision) return renderScoreFromXml(xmlText);
+      } catch(error) { if (revision === scoreRevision) setStatus('谱面设置不适用：'+error.message,0); }
     }
 
     function getScoreSvgElements() {
@@ -1260,8 +1351,8 @@ input[type=range],.accent-indigo-500{accent-color:var(--accent)}
 
       const wAttr = svgEl.getAttribute('width');
       const hAttr = svgEl.getAttribute('height');
-      const w = wAttr ? parseFloat(wAttr) : 0;
-      const h = hAttr ? parseFloat(hAttr) : 0;
+      const w = wAttr && !wAttr.endsWith('%') ? parseFloat(wAttr) : 0;
+      const h = hAttr && !hAttr.endsWith('%') ? parseFloat(hAttr) : 0;
       if (isFinite(w) && isFinite(h) && w > 0 && h > 0) return { w, h };
 
       // fallback to layout box
@@ -1269,53 +1360,59 @@ input[type=range],.accent-indigo-500{accent-color:var(--accent)}
       return { w: Math.max(10, rect.width), h: Math.max(10, rect.height) };
     }
 
-    async function svgToCanvas(svgEl, scale = 1.25) {
-      if (!svgEl) throw new Error('未找到琴谱 SVG');
-
-      const svgStr = new XMLSerializer().serializeToString(svgEl);
-      const { w, h } = getSvgIntrinsicSize(svgEl);
-      const iw = Math.max(10, Math.ceil(w));
-      const ih = Math.max(10, Math.ceil(h));
-
-      const canvas = document.createElement('canvas');
-      canvas.width = Math.ceil(iw * scale);
-      canvas.height = Math.ceil(ih * scale);
-      const ctx = canvas.getContext('2d', { alpha: false });
-      ctx.setTransform(scale, 0, 0, scale, 0, 0);
-      ctx.fillStyle = '#ffffff';
-      ctx.fillRect(0, 0, iw, ih);
-
-      // Prefer canvg for best fidelity; fallback to Image decode for compatibility.
-      if (CanvgClass?.fromString) {
-        const v = await CanvgClass.fromString(ctx, svgStr);
-        await v.render();
-        return canvas;
+    function visibleScorePage(svgs, viewport) {
+      let best = 0, visible = -1;
+      for (const [i,svg] of svgs.entries()) {
+        const rect = svg.getBoundingClientRect();
+        const height = Math.min(viewport.bottom,rect.bottom) - Math.max(viewport.top,rect.top);
+        if (height > visible) { visible = height; best = i; }
       }
+      return best;
+    }
 
-      // Fallback (no canvg): render SVG via Image. Works if SVG doesn't reference cross-origin assets.
-      await new Promise((resolve, reject) => {
-        const blob = new Blob([svgStr], { type: 'image/svg+xml;charset=utf-8' });
-        const url = URL.createObjectURL(blob);
-        const img = new Image();
-        img.onload = () => {
-          try {
-            ctx.drawImage(img, 0, 0, iw, ih);
-            resolve();
-          } catch (e) {
-            reject(e);
-          } finally {
-            try { URL.revokeObjectURL(url); } catch (e) {}
-          }
-        };
-        img.onerror = (e) => {
-          try { URL.revokeObjectURL(url); } catch (e2) {}
-          reject(new Error('SVG 转位图失败（Image 解码失败）'));
-        };
-        img.decoding = 'async';
-        img.src = url;
-      });
+    function scoreRasterSize(w, h, scale) {
+      // Bound both the browser's SVG decode and the canvas backing store.
+      const factor = Math.min(scale, 4096/w, 4096/h, Math.sqrt(8*1024*1024/(w*h)));
+      if (!Number.isFinite(factor) || factor <= 0) throw new Error('琴谱页面尺寸无效');
+      return [Math.max(1,Math.floor(w*factor)), Math.max(1,Math.floor(h*factor))];
+    }
 
-      return canvas;
+    async function withScoreCanvas(svgEl, scale, consume) {
+      const {w,h} = getSvgIntrinsicSize(svgEl);
+      const [width,height] = scoreRasterSize(w,h,scale);
+      const page = svgEl.cloneNode(true);
+      page.setAttributeNS('http://www.w3.org/2000/xmlns/','xmlns','http://www.w3.org/2000/svg');
+      if (!page.hasAttribute('viewBox')) page.setAttribute('viewBox',`0 0 ${w} ${h}`);
+      page.setAttribute('width',width);
+      page.setAttribute('height',height);
+      page.style.width = width+'px';
+      page.style.height = height+'px';
+      for (const text of page.querySelectorAll('text')) {
+        const family = text.style.fontFamily || text.getAttribute('font-family') || 'Times New Roman';
+        text.style.fontFamily = family + ', "Noto Serif CJK SC", "Songti SC", serif';
+      }
+      const source = new XMLSerializer().serializeToString(page);
+      const canvas = document.createElement('canvas');
+      const url = URL.createObjectURL(new Blob([source], {type:'image/svg+xml;charset=utf-8'}));
+      try {
+        const image = new Image();
+        await new Promise((resolve,reject) => {
+          image.onload = resolve;
+          image.onerror = () => reject(new Error('SVG 转位图失败（Image 解码失败）'));
+          image.src = url;
+        });
+        canvas.width = width;
+        canvas.height = height;
+        const ctx = canvas.getContext('2d', {alpha:false});
+        if (!ctx) throw new Error('无法创建琴谱画布');
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(0,0,width,height);
+        ctx.drawImage(image,0,0,width,height);
+        return await consume(canvas);
+      } finally {
+        URL.revokeObjectURL(url);
+        canvas.width = canvas.height = 0;
+      }
     }
 
     function canvasToPngBlob(canvas) {
@@ -1343,17 +1440,17 @@ input[type=range],.accent-indigo-500{accent-color:var(--accent)}
       a.click();
       a.remove();
       // revoke later (allow browser to start download)
-      setTimeout(() => { try { URL.revokeObjectURL(url); } catch (e) {} }, 1500);
+      setTimeout(() => { try { URL.revokeObjectURL(url); } catch (e) {} }, 60000);
     }
 
     async function exportScoreAsPng(allPages = false) {
       const svgs = getScoreSvgElements();
       if (!svgs.length) return;
 
-      // UI lock during export
-      $('btnExportScorePng').disabled = true;
-      $('btnExportScorePdf').disabled = true;
-      $('btnScoreRender').disabled = true;
+      if (scoreExportBusy) return;
+      const index = allPages ? 0 : visibleScorePage(svgs, $('scoreContainer').parentElement.getBoundingClientRect());
+      const revision = scoreRevision;
+      setScoreExportBusy(true);
 
       try {
         // Let the browser paint the disabled state + status text
@@ -1361,10 +1458,10 @@ input[type=range],.accent-indigo-500{accent-color:var(--accent)}
         await new Promise(r => setTimeout(r, 0));
 
         if (!allPages) {
-          const canvas = await svgToCanvas(svgs[0], 1.25);
-          const blob = await canvasToPngBlob(canvas);
-          triggerDownloadBlob(blob, 'score_page_1.png');
-          setStatus('PNG 导出完成（当前页）', 78);
+          const blob = await withScoreCanvas(svgs[index], 1.25, canvasToPngBlob);
+          if (revision !== scoreRevision) return;
+          triggerDownloadBlob(blob, `score_page_${index+1}.png`);
+          setStatus(`PNG 导出完成（第 ${index+1} 页）`, 78);
           return;
         }
 
@@ -1377,29 +1474,32 @@ input[type=range],.accent-indigo-500{accent-color:var(--accent)}
         const folder = zip.folder('score_png') || zip;
 
         for (let i = 0; i < svgs.length; i++) {
+          if (revision !== scoreRevision) return;
           setStatus(`生成 PNG…（${i + 1}/${svgs.length}）`, 72 + 6 * ((i + 1) / svgs.length));
           await new Promise(r => setTimeout(r, 0));
 
-          const canvas = await svgToCanvas(svgs[i], 1.2);
-          const blob = await canvasToPngBlob(canvas);
+          const blob = await withScoreCanvas(svgs[i], 1.2, canvasToPngBlob);
           folder.file(`score_page_${i + 1}.png`, blob);
 
           // yield a little more to keep UI responsive on mobile
           await new Promise(r => setTimeout(r, 30));
         }
 
+        if (revision !== scoreRevision) return;
         setStatus('打包 ZIP…', 79);
         await new Promise(r => setTimeout(r, 0));
         const zipBlob = await zip.generateAsync({ type: 'blob', compression: 'DEFLATE', compressionOptions: { level: 4 } }, (meta) => {
           // meta.percent: 0..100
-          setStatus(`打包 ZIP… ${Math.round(meta.percent)}%`, 79 + 6 * (meta.percent / 100));
+          if (revision === scoreRevision) setStatus(`打包 ZIP… ${Math.round(meta.percent)}%`, 79 + 6 * (meta.percent / 100));
         });
 
+        if (revision !== scoreRevision) return;
         triggerDownloadBlob(zipBlob, 'score_png.zip');
         setStatus('PNG 导出完成（ZIP）', 86);
+      } catch (error) {
+        if (revision === scoreRevision) throw error;
       } finally {
-        updateScoreMeta();
-        $('btnScoreRender').disabled = false;
+        setScoreExportBusy(false);
       }
     }
 
@@ -1412,10 +1512,9 @@ input[type=range],.accent-indigo-500{accent-color:var(--accent)}
         return;
       }
 
-      // UI lock during export
-      $('btnExportScorePng').disabled = true;
-      $('btnExportScorePdf').disabled = true;
-      $('btnScoreRender').disabled = true;
+      if (scoreExportBusy) return;
+      const revision = scoreRevision;
+      setScoreExportBusy(true);
 
       try {
         setStatus(`导出多页 PDF…（${svgs.length} 页）`, 72);
@@ -1427,39 +1526,34 @@ input[type=range],.accent-indigo-500{accent-color:var(--accent)}
         const margin = 24;
 
         for (let i = 0; i < svgs.length; i++) {
+          if (revision !== scoreRevision) return;
           if (i > 0) pdf.addPage();
 
           // Reduce scale a bit (PDF doesn't need huge raster)
-          const canvas = await svgToCanvas(svgs[i], 1.1);
+          await withScoreCanvas(svgs[i], 1.1, canvas => {
+            const ratio = Math.min((pageW-margin*2)/canvas.width, (pageH-margin*2)/canvas.height);
+            const outW = canvas.width*ratio, outH = canvas.height*ratio;
+            pdf.addImage(canvas, 'PNG', (pageW-outW)/2, (pageH-outH)/2, outW, outH, undefined, 'FAST');
+          });
 
-          const maxW = pageW - margin * 2;
-          const maxH = pageH - margin * 2;
-          const aspect = canvas.width / Math.max(1, canvas.height);
-          let outW = maxW;
-          let outH = outW / aspect;
-          if (outH > maxH) {
-            outH = maxH;
-            outW = outH * aspect;
-          }
-          const x = (pageW - outW) / 2;
-          const y = (pageH - outH) / 2;
-
-          pdf.addImage(canvas, 'PNG', x, y, outW, outH, undefined, 'FAST');
-
+          if (revision !== scoreRevision) return;
           setStatus(`导出多页 PDF…（${i + 1}/${svgs.length}）`, 72 + 10 * ((i + 1) / svgs.length));
           await new Promise(r => setTimeout(r, 0));
         }
 
         // Build Blob and download (more reliable than pdf.save in some mobile browsers)
+        if (revision !== scoreRevision) return;
         setStatus('生成 PDF 文件…', 84);
         await new Promise(r => setTimeout(r, 0));
 
+        if (revision !== scoreRevision) return;
         const pdfBlob = pdf.output('blob');
         triggerDownloadBlob(pdfBlob, 'score.pdf');
         setStatus('PDF 导出完成', 90);
+      } catch (error) {
+        if (revision === scoreRevision) throw error;
       } finally {
-        updateScoreMeta();
-        $('btnScoreRender').disabled = false;
+        setScoreExportBusy(false);
       }
     }
 
@@ -1467,13 +1561,17 @@ input[type=range],.accent-indigo-500{accent-color:var(--accent)}
       return file ? `${file.name}|${file.size}|${file.lastModified}` : '';
     }
 
-    async function parseMidiFile(file) {
+    async function parseMidiFile(file, current) {
       const ab = await file.arrayBuffer();
+      if (!current()) return null;
       const midi = new Midi(ab);
-      midi.scoreMeta = ScoreKernel.readMidiMeta(ab);
-      lastMidiObj = midi;
-      midiTempoBpm = midi.header?.tempos?.length ? midi.header.tempos[0].bpm : (midi.header?.tempo || 120);
-      if (!isFinite(midiTempoBpm) || midiTempoBpm <= 0) midiTempoBpm = 120;
+      try { midi.scoreMeta = ScoreKernel.readMidiMeta(ab); }
+      catch (error) {
+        console.warn('谱面元数据读取失败，使用 MIDI 头信息', error);
+        midi.scoreMeta = ScoreKernel.normalizeMeta(midi.header);
+        midi.metaWarning = '；已按音轨速度和拍号读取，部分乐谱元数据不可用';
+      }
+      // Commit the cache and tempo only after the caller rechecks the load token.
       return midi;
     }
 
@@ -1491,56 +1589,26 @@ input[type=range],.accent-indigo-500{accent-color:var(--accent)}
         const opt = document.createElement('option');
         const name = (t.name && t.name.trim()) ? t.name.trim() : `Track ${i + 1}`;
         opt.value = String(i);
-        opt.textContent = `${i + 1}: ${name}（${t.notes?.length ?? 0} notes）`;
+        const drums = t.notes.filter(n => n.channel === 9).length;
+        const label = drums ? `，第 10 通道鼓音 ${drums}` : '';
+        const repaired = t.shortened ? `，未闭合组限长 ${t.shortened}` : '';
+        opt.textContent = `${i + 1}: ${name}（${t.notes.length} 音${label}${repaired}）`;
         sel.appendChild(opt);
       });
       sel.disabled = false;
     }
 
     function normalizeMidiTrackSelection(sel) {
-      // Rules:
-      // 1) If "全部轨道" is selected => no other tracks can be selected.
-      // 2) If any specific tracks are selected => "全部轨道" must be unselected.
-      // 3) If user ends up selecting ALL specific tracks => collapse back to "全部轨道".
-      // 4) Never allow empty selection.
-      const opts = Array.from(sel.options);
-      const allOpt = opts.find(o => o.value === '-1');
-      const others = opts.filter(o => o.value !== '-1');
-
-      const allSelected = !!allOpt?.selected;
-      const anyOtherSelected = others.some(o => o.selected);
-      const allOthersSelected = others.length > 0 && others.every(o => o.selected);
-
-      // If user selected every specific track, treat as "all"
-      if (allOthersSelected) {
-        if (allOpt) allOpt.selected = true;
-        for (const o of others) o.selected = false;
-        return;
-      }
-
-      // If "all" selected together with others, keep user's intention:
-      // if others are selected, unselect "all".
-      if (allSelected && anyOtherSelected) {
-        if (allOpt) allOpt.selected = false;
-      }
-
-      // Recompute after conflict resolution
-      const anyOther2 = others.some(o => o.selected);
-      const allSelected2 = !!allOpt?.selected;
-
-      if (allSelected2) {
-        // enforce rule: no other tracks
-        for (const o of others) o.selected = false;
-        return;
-      }
-
-      if (anyOther2) {
-        if (allOpt) allOpt.selected = false;
-        return;
-      }
-
-      // No selection left => default to all
-      if (allOpt) allOpt.selected = true;
+      // A multiple select reports the new selection, not which option changed.
+      // Use the previous "all" state to distinguish adding All from adding a track.
+      const tracks = Array.from(sel.options).filter(o => o.value !== '-1');
+      const all = sel.querySelector('option[value="-1"]');
+      if (!all) return;
+      const count = tracks.filter(o => o.selected).length;
+      const choseAll = all.selected && all.dataset.wasSelected === 'false';
+      all.selected = choseAll || count === 0 || count === tracks.length;
+      if (all.selected) for (const o of tracks) o.selected = false;
+      all.dataset.wasSelected = String(all.selected);
     }
 
     function getSelectedMidiTrackIndices() {
@@ -1554,19 +1622,43 @@ input[type=range],.accent-indigo-500{accent-color:var(--accent)}
       return Array.from(new Set(selected)).sort((a,b)=>a-b);
     }
 
-    function midiToNoteSeq(midi, trackSel = [-1]) {
+    function midiToNoteSeq(midi, trackSel = [-1], options = {}) {
       const seq = [];
+      const includeDrums = options.includeDrums ?? $('includeMidiDrums').checked;
+      const mode = options.hands ?? $('selMidiHands').value;
       const trackIndices = Array.isArray(trackSel) ? trackSel : [Number(trackSel)];
-      const useAll = trackIndices.includes(-1);
-      const tracks = useAll ? midi.tracks : trackIndices.map(i => midi.tracks[i]).filter(Boolean);
-
+      const tracks = trackIndices.includes(-1) ? midi.tracks : trackIndices.map(i => midi.tracks[i]).filter(Boolean);
+      const melodic = tracks.filter(t => t.notes.some(n => n.channel !== 9));
+      const hands = new Map();
+      if (melodic.length === 2 && mode !== 'none') {
+        const [first, second] = melodic;
+        let hand = mode;
+        if (mode === 'auto' && first.piano && second.piano) {
+          const hint = t => /左手|\b(left|lh)\b/i.test(t.name) ? 'left' :
+            /右手|\b(right|rh)\b/i.test(t.name) ? 'right' : null;
+          const average = t => {
+            const notes = t.notes.filter(n => n.channel !== 9);
+            return notes.reduce((sum,n) => sum+n.midi,0) / notes.length;
+          };
+          const a = hint(first), b = hint(second);
+          if (a !== b) hand = a || (b === 'right' ? 'left' : 'right');
+          else if (!a) hand = average(first) >= average(second) ? 'right' : 'left';
+        }
+        if (hand === 'left' || hand === 'right') {
+          hands.set(first, hand);
+          hands.set(second, hand === 'right' ? 'left' : 'right');
+        }
+      }
       for (const t of tracks) {
-        for (const n of (t.notes || [])) {
+        for (const n of t.notes) {
+          if (n.channel === 9 && !includeDrums) continue;
           const m = clamp(Math.round(n.midi), 21, 108);
           const start = Math.max(0, Number(n.time) || 0);
-          const dur = Math.max(0.03, Number(n.duration) || 0.12);
+          const dur = Math.max(0.03, Number.isFinite(n.duration) ? n.duration : 0.12);
           const vel = clamp(Number(n.velocity ?? 0.8), 0.05, 1);
-          seq.push({ midi: m, start, dur, vel });
+          const note = {midi:m, start, dur, vel, channel:n.channel};
+          if (n.channel !== 9 && hands.has(t)) note.hand = hands.get(t);
+          seq.push(note);
         }
       }
       seq.sort((a,b)=>a.start-b.start || a.midi-b.midi);
@@ -1618,7 +1710,7 @@ input[type=range],.accent-indigo-500{accent-color:var(--accent)}
 
     function rejectFileSelection(inputEl, metaEl, reasonText) {
       try { inputEl.value = ''; } catch (e) {}
-      if (metaEl) metaEl.textContent = reasonText;
+      if (metaEl) { metaEl.dataset.state = 'error'; metaEl.textContent = reasonText; }
       setStatus(reasonText, 0);
     }
 
@@ -1685,17 +1777,18 @@ input[type=range],.accent-indigo-500{accent-color:var(--accent)}
         this.limiter.connect(this.analyser);
         this.analyser.connect(this.ctx.destination);
 
-        this.isReady = true;
+        this.isReady = this.ctx.state === 'running';
         return this.ctx;
       }
 
       async unlockByGesture() {
-        this.ensure();
-        if (!this.ctx) return;
-        if (this.ctx.state !== 'running') {
-          try { await this.ctx.resume(); } catch (e) {}
+        const ctx = this.ensure();
+        if (!ctx || ctx.state === 'closed') return false;
+        if (ctx.state !== 'running') {
+          try { await ctx.resume(); } catch (e) {}
         }
-        this.isReady = (this.ctx.state === 'running');
+        if (this._disposed || this.ctx !== ctx) return false;
+        this.isReady = ctx.state === 'running';
         return this.isReady;
       }
 
@@ -1723,36 +1816,79 @@ input[type=range],.accent-indigo-500{accent-color:var(--accent)}
         }
       }
 
-      stopAllVoices(immediate=false) {
-        const now = this.ctx?.currentTime || 0;
-        for (const v of Array.from(this.activeVoices)) {
-          const stopAt = immediate ? (now + 0.01) : (now + 0.10);
+      disconnectVoice(voice) {
+        voice.src.onended = null;
+        for (const node of [voice.src, voice.hammer, voice.filter, voice.gain]) {
+          try { node?.disconnect(); } catch (e) {}
+        }
+        this.activeVoices.delete(voice);
+      }
+
+      track(voice) {
+        this.activeVoices.add(voice);
+        voice.src.onended = () => this.disconnectVoice(voice);
+      }
+
+      release(voice, seconds) {
+        if (!this.activeVoices.has(voice)) return;
+        const now = this.ctx?.currentTime ?? 0;
+        let immediate = seconds <= 0 || voice.when > now || this.ctx?.state !== 'running';
+        if (!immediate) {
           try {
-            if (v.gain?.gain) {
-              v.gain.gain.cancelScheduledValues(now);
-              if (immediate) {
-                v.gain.gain.setValueAtTime(0.00001, now);
-              } else {
-                v.gain.gain.setValueAtTime(Math.max(0.0001, v.gain.gain.value), now);
-                v.gain.gain.exponentialRampToValueAtTime(0.00001, now + 0.08);
-              }
+            const level = voice.gain.gain;
+            const current = level.value;
+            // Exponential ramps need a strictly positive starting value.
+            const positive = Number.isFinite(current) && current > 0;
+            if (positive && level.cancelAndHoldAtTime) level.cancelAndHoldAtTime(now);
+            else {
+              level.cancelScheduledValues(now);
+              level.setValueAtTime(positive ? current : .00001, now);
             }
-          } catch (e) {}
+            level.exponentialRampToValueAtTime(.00001, now + seconds);
+          } catch (e) {
+            // A failed envelope must not leave a held sample playing indefinitely.
+            immediate = true;
+          }
+        }
+        voice.stopAt = Math.min(voice.stopAt, immediate ? now : now + seconds + .01);
+        try { voice.src.stop(voice.stopAt); } catch (e) { immediate = true; }
+        if (immediate) {
+          try { voice.hammer?.stop(now); } catch (e) {}
+          this.disconnectVoice(voice);
+        }
+        // For a fade, keep the graph intact until the audio clock fires onended.
+      }
 
-          try { v.src?.stop?.(stopAt); } catch (e) {}
-          try { v._osc2?.stop?.(stopAt); } catch (e) {}
-
-          try { v.src?.disconnect?.(); } catch (e) {}
-          try { v._osc2?.disconnect?.(); } catch (e) {}
-          try { v.gain?.disconnect?.(); } catch (e) {}
-          this.activeVoices.delete(v);
+      stopAllVoices(immediate=false, sequenceOnly=false) {
+        for (const voice of this.activeVoices) {
+          if (!sequenceOnly || !voice.interactive) this.release(voice, immediate ? 0 : .08);
         }
       }
 
-      async dispose() {
+      async dispose({ exiting = false } = {}) {
         if (this._disposed) return;
         this._disposed = true;
-        try { this.stopAllVoices(true); } catch (e) {}
+        panic();
+        stopSpectrum();
+        // MediaElementAudioSourceNode cannot be bound to a second AudioContext.
+        // Keep the original object URL and wave peaks but release the bound element.
+        const old = this.mediaEl;
+        if (!exiting && old && old === $('audioOriginal')) {
+          old.pause();
+          const fresh = old.cloneNode(true);
+          fresh.volume = old.volume;
+          fresh.muted = old.muted;
+          fresh.playbackRate = old.playbackRate;
+          const position = old.currentTime;
+          if (position > 0) fresh.addEventListener('loadedmetadata', () => {
+            fresh.currentTime = position;
+          }, { once: true });
+          old.replaceWith(fresh);
+          wavesurfer?.bindAudio(fresh);
+          old.removeAttribute('src');
+          old.load();
+        }
+        this.mediaEl = null;
 
         // disconnect graph
         try { this.mediaSource?.disconnect(); } catch (e) {}
@@ -1784,14 +1920,9 @@ input[type=range],.accent-indigo-500{accent-color:var(--accent)}
 
     const audioHost = new AudioHost();
 
-    // Page lifecycle: release resources on hidden (helps iOS)
+    // A throttled scheduler must never replay a backlog after the tab returns.
     document.addEventListener('visibilitychange', () => {
-      if (document.visibilityState === 'hidden') {
-        try { audioHost.stopAllVoices(true); } catch (e) {}
-      }
-    });
-    window.addEventListener('pagehide', () => {
-      try { audioHost.dispose(); } catch (e) {}
+      if (document.hidden) panic();
     });
 
     // ---------- Sample Piano (realistic timbre, used for live + offline) ----------
@@ -1820,37 +1951,60 @@ input[type=range],.accent-indigo-500{accent-color:var(--accent)}
       constructor(context) {
         this.ctx = context;
         this.buffers = new Map(); // midiSample -> AudioBuffer
-        this.loading = false;
         this.loaded = false;
-        this._abort = false;
+        this.loading = null;
+        this.controller = null;
       }
 
-      async load(onProgress = ()=>{}) {
-        if (!this.ctx) throw new Error('AudioContext 不可用');
-        if (this.loading) return;
-        this.loading = true;
-        this._abort = false;
-        try {
-          let done = 0;
-          for (const [name, midi] of SAMPLE_MAP) {
-            if (this._abort) break;
-            const url = `${SALAMANDER_BASE}${encodeURIComponent(name)}.mp3`;
-            const ab = await fetch(url).then(r => {
-              if (!r.ok) throw new Error(`采样下载失败：${name}`);
-              return r.arrayBuffer();
-            });
-            const buf = await new Promise((res, rej) => {
-              // Safari decodeAudioData needs copy sometimes
-              this.ctx.decodeAudioData(ab.slice(0), res, rej);
-            });
-            this.buffers.set(midi, buf);
-            done++;
-            onProgress(done / SAMPLE_MAP.length);
+      async fetchSample(name, signal) {
+        const url = SALAMANDER_BASE + name.replace('#', 's') + '.mp3';
+        const response = await fetch(url, { signal });
+        if (!response.ok) throw new Error(`采样下载失败：${name} (${response.status})`);
+        const bytes = await response.arrayBuffer();
+        if (signal.aborted) throw new DOMException('采样加载已取消', 'AbortError');
+        return new Promise((resolve, reject) => {
+          // Safari may use callbacks only; modern engines may also reject the Promise.
+          const pending = this.ctx.decodeAudioData(bytes, resolve, reject);
+          pending?.then(resolve, reject);
+        });
+      }
+
+      load(onProgress = ()=>{}) {
+        if (this.loading) return this.loading;
+        if (this.loaded) return Promise.resolve();
+        if (!this.ctx || this.ctx.state === 'closed') return Promise.reject(new Error('AudioContext 不可用'));
+        const controller = this.controller = new AbortController();
+        const { signal } = controller;
+        const staged = new Map();
+        const cancelled = new Promise((_, reject) => signal.addEventListener('abort', () =>
+          reject(new DOMException('采样加载已取消', 'AbortError')), { once: true }));
+        let next = 0;
+        const worker = async () => {
+          while (!signal.aborted && next < SAMPLE_MAP.length) {
+            const [name, midi] = SAMPLE_MAP[next++];
+            let timer;
+            try {
+              const timeout = new Promise((_, reject) => {
+                timer = setTimeout(() => reject(new Error('采样下载或解码超时：' + name)), 20000);
+              });
+              const buf = await Promise.race([this.fetchSample(name, signal), timeout, cancelled]);
+              if (signal.aborted) return;
+              if (!buf?.length) throw new Error('无效采样：' + name);
+              staged.set(midi, buf);
+              onProgress(staged.size / SAMPLE_MAP.length);
+            } finally { clearTimeout(timer); }
           }
-          this.loaded = this.buffers.size > 0;
-        } finally {
-          this.loading = false;
-        }
+        };
+        this.loading = Promise.all(Array.from({ length: 4 }, worker)).then(() => {
+          if (signal.aborted) throw new DOMException('采样加载已取消', 'AbortError');
+          this.buffers = staged;
+          this.loaded = true;
+        }).finally(() => {
+          if (!this.loaded) controller.abort();
+          this.controller = null;
+          this.loading = null;
+        });
+        return this.loading;
       }
 
       pickNearestSample(midi) {
@@ -1875,106 +2029,117 @@ input[type=range],.accent-indigo-500{accent-color:var(--accent)}
         src.playbackRate.setValueAtTime(Math.pow(2, (midi - sm) / 12), when);
 
         const gain = context.createGain();
-        const v = clamp(vel, 0, 1);
-        const attack = 0.004;
-        const hold = Math.max(0.03, dur);
-        const release = releaseOverride ?? (sustain ? 0.65 : 0.12);
-
-        gain.gain.setValueAtTime(0.00001, when);
-        gain.gain.exponentialRampToValueAtTime(Math.max(0.0001, v), when + attack);
-        gain.gain.setValueAtTime(Math.max(0.0001, v), when + attack + hold);
-        gain.gain.exponentialRampToValueAtTime(0.00001, when + attack + hold + release);
-
-        src.connect(gain);
-        gain.connect(destination);
-
+        const v = clamp(vel ?? .8, 0, 1);
+        const filter = context.createBiquadFilter();
+        filter.type = 'lowpass';
+        filter.frequency.setValueAtTime(Math.min(context.sampleRate * .46, midiToFreq(midi) * 1.8 + 900 + 12500 * v*v), when);
+        const level = Math.max(.0001, v ** 1.6);
+        gain.gain.setValueAtTime(.00001, when);
+        gain.gain.linearRampToValueAtTime(level, when + .003);
+        const end = when + Math.max(.03, dur);
+        const release = releaseOverride ?? pianoRelease(midi, sustain);
+        const stopAt = end + release + .01;
+        if (Number.isFinite(end)) {
+          gain.gain.setValueAtTime(level, end);
+          gain.gain.exponentialRampToValueAtTime(.00001, end + release);
+        }
+        src.connect(filter).connect(gain).connect(destination);
         src.start(when);
-        // stop after envelope; allow tail
-        const stopAt = when + attack + hold + release + 0.02;
-        try { src.stop(stopAt); } catch (e) {}
-
-        return { src, gain, stopAt };
+        if (Number.isFinite(stopAt)) src.stop(stopAt);
+        return { src, gain, filter, when, stopAt };
       }
 
       dispose() {
-        this._abort = true;
+        this.controller?.abort();
+        this.ctx = null;
         this.buffers.clear();
         this.loaded = false;
       }
     }
 
-    // Lightweight synth fallback
-    function triggerSynth(context, destination, midi, when, dur, vel, sustain=false, releaseOverride=null) {
-      const freq = midiToFreq(midi);
-      const osc1 = context.createOscillator();
-      const osc2 = context.createOscillator();
-      const filter = context.createBiquadFilter();
-      const gain = context.createGain();
-
-      osc1.type = 'triangle';
-      osc2.type = 'sine';
-      osc1.frequency.setValueAtTime(freq, when);
-      osc2.frequency.setValueAtTime(freq * 2.0, when);
-      osc1.detune.setValueAtTime(-6, when);
-      osc2.detune.setValueAtTime(+5, when);
-
-      filter.type = 'lowpass';
-      filter.frequency.setValueAtTime(Math.min(9000, 1800 + freq * 2.2), when);
-      filter.Q.setValueAtTime(0.6, when);
-
-      const v = clamp(vel, 0, 1);
-      const attack = 0.003;
-      const hold = Math.max(0.03, dur);
-      const release = releaseOverride ?? (sustain ? 0.55 : 0.10);
-
-      gain.gain.setValueAtTime(0.00001, when);
-      gain.gain.exponentialRampToValueAtTime(Math.max(0.0001, v), when + attack);
-      gain.gain.setValueAtTime(Math.max(0.0001, v * 0.25), when + attack + hold);
-      gain.gain.exponentialRampToValueAtTime(0.00001, when + attack + hold + release);
-
-      osc1.connect(filter);
-      osc2.connect(filter);
-      filter.connect(gain);
-      gain.connect(destination);
-
-      osc1.start(when);
-      osc2.start(when);
-      const stopAt = when + attack + hold + release + 0.02;
-      osc1.stop(stopAt);
-      osc2.stop(stopAt);
-
-      // return compatible shape
-      const src = { stop: ()=>{} };
-      return { src: osc1, gain, stopAt, _osc2: osc2 };
+    function pianoRelease(midi, sustain) {
+      // Bass strings ring out longer than the treble, with or without pedal.
+      const bass = clamp((108 - midi) / 87, 0, 1);
+      return sustain ? .75 + .38 * bass : .10 + .08 * bass;
     }
 
-    // Ultra-light synth for very dense playback (performance fallback)
-    function triggerFastSynthLive(context, destination, midi, when, dur, vel, releaseOverride = 0.08) {
-      const freq = midiToFreq(midi);
-      const osc = context.createOscillator();
+    // One tuned oscillator per key, including in dense/offline mode. Cache a
+    // bounded set of band-limited waveforms, with extra upper partials for bass.
+    const pianoTimbres = new WeakMap();
+    function pianoTimbre(ctx, midi, velocity) {
+      let bank = pianoTimbres.get(ctx);
+      if (!bank) {
+        bank = { waves: new Map(), hammer: null };
+        pianoTimbres.set(ctx, bank);
+      }
+      const bass = midi < 48, strength = Math.round(velocity * 7);
+      const key = (bass ? 8 : 0) + strength;
+      if (!bank.waves.has(key)) {
+        const bright = .35 + .65 * strength / 7;
+        const partials = bass ? [.36,.27,.22,.17,.14,.11,.08,.05,.03,.02] : [.27,.15,.08,.05,.025];
+        const imag = Float32Array.of(0, 1, ...partials.map(x => x * bright));
+        bank.waves.set(key, ctx.createPeriodicWave(new Float32Array(imag.length), imag));
+      }
+      return { bank, wave: bank.waves.get(key) };
+    }
+
+    function hammerBuffer(ctx, bank) {
+      if (!bank.hammer) {
+        const buffer = ctx.createBuffer(1, Math.round(ctx.sampleRate * .01), ctx.sampleRate);
+        const samples = buffer.getChannelData(0);
+        let seed = 1;
+        for (let i = 0; i < samples.length; i++) {
+          seed = Math.imul(1664525, seed) + 1013904223 | 0;
+          samples[i] = .075 * (seed / 2147483648) * (1 - i / samples.length) ** 2;
+        }
+        bank.hammer = buffer;
+      }
+      return bank.hammer;
+    }
+
+    function triggerSynth(context, destination, midi, when, dur, vel, sustain=false, releaseOverride=null, fast=false) {
+      const freq = midiToFreq(midi), v = clamp(vel ?? .8, 0, 1);
+      const { bank, wave } = pianoTimbre(context, midi, v);
+      const src = context.createOscillator();
       const gain = context.createGain();
+      src.setPeriodicWave(wave);
+      src.frequency.setValueAtTime(freq, when);
 
-      osc.type = 'sine';
-      osc.frequency.setValueAtTime(freq, when);
-
-      const v = clamp(vel, 0, 1);
-      const attack = 0.0018;
-      const hold = Math.max(0.03, dur);
-      const release = Math.max(0.05, releaseOverride);
-
-      gain.gain.setValueAtTime(0.00001, when);
-      gain.gain.exponentialRampToValueAtTime(Math.max(0.0001, v), when + attack);
-      gain.gain.setValueAtTime(Math.max(0.0001, v * 0.22), when + attack + hold);
-      gain.gain.exponentialRampToValueAtTime(0.00001, when + attack + hold + release);
-
-      osc.connect(gain);
+      let filter = null, hammer = null;
+      if (!fast) {
+        filter = context.createBiquadFilter();
+        filter.type = 'lowpass';
+        filter.Q.setValueAtTime(.5, when);
+        const limit = context.sampleRate * .46;
+        filter.frequency.setValueAtTime(Math.min(limit, freq*3 + 1400 + 10500*v*v), when);
+        filter.frequency.exponentialRampToValueAtTime(Math.min(limit, freq*(1.8+v) + 220 + 500*v), when + .28);
+        hammer = context.createBufferSource();
+        hammer.buffer = hammerBuffer(context, bank);
+        hammer.connect(filter);
+        hammer.start(when);
+        src.connect(filter).connect(gain);
+      } else src.connect(gain);
       gain.connect(destination);
 
-      osc.start(when);
-      const stopAt = when + attack + hold + release + 0.02;
-      osc.stop(stopAt);
+      const attack = .003, peak = Math.max(.0001, v ** 1.4);
+      const rate = .72 * 2 ** ((midi - 21) / 34); // shorter decay in the upper register
+      // An interactive press has no scheduled key-up. Stop only at inaudibility
+      // or when the matching pointer releases it, whichever comes first.
+      const hold = Math.min(Math.max(.03, dur) - attack, Math.log(peak / .00001) / rate);
+      const end = when + attack + hold;
+      const release = releaseOverride ?? pianoRelease(midi, sustain);
+      gain.gain.setValueAtTime(.00001, when);
+      gain.gain.linearRampToValueAtTime(peak, when + attack);
+      gain.gain.exponentialRampToValueAtTime(Math.max(.00001, peak * Math.exp(-rate*hold)), end);
+      gain.gain.exponentialRampToValueAtTime(.00001, end + release);
+      const stopAt = end + release + .01;
+      src.start(when);
+      src.stop(stopAt);
+      return { src, gain, filter, hammer, when, stopAt };
+    }
 
-      return { src: osc, gain, stopAt };
+    function triggerFastSynth(context, destination, midi, when, dur, vel) {
+      return triggerSynth(context, destination, midi, when, dur, vel, false, .08, true);
     }
 
     function triggerPianoVoice(context, destination, midi, when, dur, vel, sustain=false, releaseOverride=null) {
@@ -2050,81 +2215,48 @@ input[type=range],.accent-indigo-500{accent-color:var(--accent)}
       return null;
     }
 
-    // Live voices for interactive keyboard
-    const pointerToVoice = new Map(); // pointerId -> {midi, voiceObj}
-    const sustainDown = new Set(); // midi keys currently held by sustain
+    // Scene draws sequence holds on the audio clock. Only manual contacts live here.
+    const pointerToVoice = new Map();
+    const pendingPresses = new Map();
+    const sustainDown = new Set();
 
-    function noteOn(pointerId, midi, vel = 0.9) {
-      if (!audioHost.isReady) return;
-      const ctx = audioHost.ensure();
-      if (!ctx) return;
-      const now = ctx.currentTime;
-
-      // release prior pointer voice immediately
-      noteOff(pointerId, true);
-
-      const sustain = $('chkSustain').checked;
-      const voice = triggerPianoVoice(ctx, audioHost.master, midi, now, 0.4, vel, sustain);
-      if (!voice) return;
-
-      audioHost.activeVoices.add(voice);
-      pointerToVoice.set(pointerId, { midi, voice });
-
-      setLiveNote(midi);
-      setKeyPressed(midi, true);
-      contactFx({midi,vel});
+    function refreshKey(midi) {
+      const pressed = sustainDown.has(midi) ||
+        Array.from(pointerToVoice.values()).some(p => p.midi === midi);
+      setKeyPressed(midi, pressed);
     }
 
-    function noteOff(pointerId, force = false) {
+    function noteOn(pointerId, midi, vel = .9) {
       const ctx = audioHost.ctx;
-      const pv = pointerToVoice.get(pointerId);
-      if (!pv || !ctx) return;
+      if (!audioHost.isReady || ctx?.state !== 'running') return;
+      noteOff(pointerId, true);
+      const voice = triggerPianoVoice(ctx, audioHost.master, midi, ctx.currentTime, Infinity, vel);
+      if (!voice) return;
+      voice.interactive = true;
+      audioHost.track(voice);
+      pointerToVoice.set(pointerId, { midi, voice });
+      setLiveNote(midi);
+      refreshKey(midi);
+      contactFx({midi,vel});
+      return voice;
+    }
+
+    function noteOff(pointerId, force = false, expected = null) {
+      const press = pointerToVoice.get(pointerId);
+      if (!press || (expected && press.voice !== expected)) return;
       pointerToVoice.delete(pointerId);
-
-      const midi = pv.midi;
-      const voice = pv.voice;
-      const sustainEnabled = $('chkSustain').checked;
-
-      // If sustain enabled and not forced: keep longer tail, but still stop eventually.
-      // If sustain disabled OR forced: fast release and stop.
-      const now = ctx.currentTime;
-      const fastRelease = (!sustainEnabled || force) ? 0.06 : 0.50;
-
-      try {
-        voice.gain.gain.cancelScheduledValues(now);
-        voice.gain.gain.setValueAtTime(Math.max(0.0001, voice.gain.gain.value), now);
-        voice.gain.gain.exponentialRampToValueAtTime(0.00001, now + fastRelease);
-      } catch (e) {}
-
-      try {
-        voice.src.stop(now + fastRelease + 0.02);
-      } catch (e) {}
-
-      // Update visuals
-      if (sustainEnabled && !force) {
-        sustainDown.add(midi);
-        // keep highlight while sustain is on; will clear when sustain toggled off or panic
-      } else {
-        setKeyPressed(midi, false);
-        sustainDown.delete(midi);
-      }
-
-      // Cleanup from activeVoices once stop time passes
-      setTimeout(() => {
-        try {
-          voice.src.disconnect();
-          voice.gain.disconnect();
-        } catch (e) {}
-        audioHost.activeVoices.delete(voice);
-      }, Math.max(0, (fastRelease + 0.1) * 1000));
-
-      setLiveNote(null);
+      const { midi, voice } = press;
+      voice.sustained = !force && $('chkSustain').checked;
+      if (voice.sustained) sustainDown.add(midi);
+      audioHost.release(voice, force ? .06 : pianoRelease(midi, voice.sustained));
+      refreshKey(midi);
+      setLiveNote(pointerToVoice.values().next().value?.midi ?? null);
     }
 
     function panic() {
-      // stop sequence scheduler if running
-      try { stopSequencePlayback(true); } catch (e) {}
-      for (const pid of Array.from(pointerToVoice.keys())) noteOff(pid, true);
+      pendingPresses.clear();
+      stopSequencePlayback(true);
+      for (const pid of pointerToVoice.keys()) noteOff(pid, true);
       for (const midi of sustainDown) setKeyPressed(midi, false);
       sustainDown.clear();
       audioHost.stopAllVoices(true);
@@ -2139,22 +2271,23 @@ input[type=range],.accent-indigo-500{accent-color:var(--accent)}
         //    触摸/笔的指针此时往往已抬起 → NotFoundError（未处理的 Promise 拒绝）。失败也不影响弹奏。
         try { pianoSvg.setPointerCapture(id); } catch (_) { }
         // 2) 记录等待期间指针是否已抬起，避免 pointerup 早于 noteOn 导致“音卡住不停”
-        let released = false;
-        const mark = (ev) => { if (ev.pointerId === id) released = true; };
-        pianoSvg.addEventListener('pointerup', mark); pianoSvg.addEventListener('pointercancel', mark);
+        const press = { released: false };
+        pendingPresses.set(id, press);
         try {
-          await ensureGestureUnlocked();
+          const ok = await ensureGestureUnlocked();
+          if (pendingPresses.get(id) !== press || document.hidden) return;
+          if (!ok) { showGestureGate(); return; }
           const { x, y } = svgPointFromClient(pianoSvg, e.clientX, e.clientY);
           const midi = hitTestKey(x, y);
           if (midi != null) {
-            noteOn(id, midi, 0.95);
-            if (released) setTimeout(() => noteOff(id, false), 160); // 解锁期间已抬起：给一个短促的音即可
+            const voice = noteOn(id, midi, .95);
+            if (voice && press.released) setTimeout(() => noteOff(id, false, voice), 160); // 解锁期间已抬起：给一个短促的音即可
           }
         } catch (err) {
           console.warn('[钢琴发声失败]', err);
           setStatus('钢琴无法发声：' + (err?.message || err), null);
         } finally {
-          pianoSvg.removeEventListener('pointerup', mark); pianoSvg.removeEventListener('pointercancel', mark);
+          if (pendingPresses.get(id) === press) pendingPresses.delete(id);
         }
       }, { passive: false });
 
@@ -2171,19 +2304,25 @@ input[type=range],.accent-indigo-500{accent-color:var(--accent)}
       });
 
       const up = (e) => {
-        if (pointerToVoice.has(e.pointerId)) noteOff(e.pointerId, false);
+        const pending = pendingPresses.get(e.pointerId);
+        if (pending) pending.released = true;
+        noteOff(e.pointerId);
       };
       pianoSvg.addEventListener('pointerup', up);
       pianoSvg.addEventListener('pointercancel', up);
+      pianoSvg.addEventListener('lostpointercapture', up);
     }
 
     // Sustain toggle fix: when turned off, immediately release any sustained-highlight keys
     $('chkSustain').addEventListener('change', () => {
       if (!$('chkSustain').checked) {
-        for (const midi of sustainDown) setKeyPressed(midi, false);
-        sustainDown.clear();
-        // also stop all lingering voices quickly to avoid "延音关闭仍不断音"
-        audioHost.stopAllVoices(false);
+        for (const midi of sustainDown) {
+          sustainDown.delete(midi);
+          refreshKey(midi);
+        }
+        for (const voice of audioHost.activeVoices) {
+          if (voice.sustained) audioHost.release(voice, .06);
+        }
       }
     });
 
@@ -2253,6 +2392,8 @@ input[type=range],.accent-indigo-500{accent-color:var(--accent)}
     syncImpact();
 
     function startFallAnimation(seq, origin) {
+      // File previews may observe a new system preference before its change event.
+      if ($('pianoEffects').disabled !== reduceMotion.matches) syncImpact();
       fall.running=true;
       fall.seq=seq;
       fall.origin=origin;
@@ -2275,7 +2416,7 @@ input[type=range],.accent-indigo-500{accent-color:var(--accent)}
     }
 
     // Match the export aspect ratio. Bound the backing store on HiDPI displays.
-    new ResizeObserver(() => {
+    function resizeRoll() {
       const px=fall.canvas.clientWidth*(window.devicePixelRatio||1);
       const w=px>1440?1920:px>1000?1280:960;
       if (w!==fall.canvas.width) {
@@ -2283,7 +2424,10 @@ input[type=range],.accent-indigo-500{accent-color:var(--accent)}
         fall.canvas.height=w*9/16;
         requestRoll();
       }
-    }).observe(fall.canvas);
+    }
+    if (window.ResizeObserver) new ResizeObserver(resizeRoll).observe(fall.canvas);
+    window.addEventListener('resize', resizeRoll);
+    resizeRoll();
 
     // ---------- Worker (FFT/YIN analysis off main thread) ----------
     const WORKER_SRC = `
@@ -2345,15 +2489,15 @@ function yinStep(fr, cm, upto, limit, lim4) {
     }
     for (; j < limit; j++) { var d = fr[j] - fr[j + k]; s0 += d * d; }
     Y_run += s0 + s1 + s2 + s3;
-    cm[k] = (s0 + s1 + s2 + s3) * k / (Y_run + 1e-12);
+    cm[k] = Y_run > 0 ? (s0 + s1 + s2 + s3) * k / Y_run : 1;
   }
 }
 function yin(fr, cm, sr, minF, maxF, thr) {
   var N = fr.length | 0;
-  var minTau = Math.max(2, (sr / maxF) | 0), maxTau = Math.min(N - 2, (sr / minF) | 0);
+  var minTau = Math.max(2, (sr / maxF) | 0), maxTau = Math.min(N >> 1, Math.ceil(sr / minF));
   OUT[0] = 0; OUT[1] = 0;
   if (maxTau <= minTau) return OUT;
-  var limit = (N - maxTau - 1) | 0, lim4 = limit & ~3;
+  var limit = N - maxTau, lim4 = limit & ~3;
   Y_run = 0; Y_k = 0;
   var tau = minTau, est = -1;
   for (; tau <= maxTau; tau++) {
@@ -2366,38 +2510,48 @@ function yin(fr, cm, sr, minF, maxF, thr) {
   if (est < 0) return OUT;
   var x0 = cm[est - 1], x1 = cm[est], x2 = x1;
   if (est + 1 <= maxTau) { yinStep(fr, cm, est + 1, limit, lim4); x2 = cm[est + 1]; }
-  var den = x2 + x0 - 2 * x1, bt = den !== 0 ? est + (x0 - x2) / (2 * den) : est;
+  var den = x2 + x0 - 2 * x1;
+  var bt = est < maxTau && den > 0 ? est + clamp((x0 - x2) / (2 * den), -0.5, 0.5) : est;
   if (!(bt > 0)) return OUT;
   OUT[0] = sr / bt; OUT[1] = clamp(1 - x1, 0, 1);
   return OUT;
 }
 
-// ---------- HPS：补抛物线插值，置信度改为峰值突出度 ----------
+// ---------- HPS：对数幅度加权，置信度由线性峰噪比给出 ----------
 function hps(fr, sr, minF, maxF) {
   var N = 1 << (32 - Math.clz32(fr.length - 1)), s = scratch(N), re = s.re, im = s.im, mag = s.mag, i;
   for (i = 0; i < fr.length; i++) re[i] = fr[i];
   for (; i < N; i++) re[i] = 0;
   im.fill(0); fft(re, im);
-  var half = N >> 1;
-  for (i = 0; i < half; i++) mag[i] = re[i] * re[i] + im[i] * im[i];
-  var minBin = Math.max(1, Math.floor(minF * N / sr)), maxBin = Math.min(half - 2, Math.ceil(maxF * N / sr));
-  var maxK = Math.min(maxBin, ((half - 1) / 4) | 0);
+  var half = N >> 1, noise = 0;
+  mag[0] = 0;
+  for (i = 1; i < half; i++) {
+    mag[i] = Math.sqrt(re[i] * re[i] + im[i] * im[i]);
+    noise += mag[i];
+  }
   OUT[0] = 0; OUT[1] = 0;
-  if (maxK < minBin + 1) return OUT;
-  var best = -1, bk = -1, sum = 0;
-  for (var k = minBin; k <= maxK; k++) {
-    var v = mag[k] * mag[k << 1] * mag[3 * k] * mag[k << 2];
-    sum += v; if (v > best) { best = v; bk = k; }
+  noise /= half - 1;
+  if (!(noise > 0)) return OUT;
+  var minBin = Math.max(1, Math.round(minF * N / sr)), maxBin = Math.min(half - 2, Math.round(maxF * N / sr));
+  var best = 0;
+  for (var k = minBin; k <= maxBin; k++) {
+    var peak = mag[k];
+    // Require a real local fundamental above the broadband floor, not just a strong overtone.
+    if (peak <= 4 * noise || peak < mag[k - 1] || peak <= mag[k + 1]) continue;
+    var a = Math.log(mag[k - 1] || 1e-30), b = Math.log(peak), c = Math.log(mag[k + 1] || 1e-30);
+    var den = a - 2 * b + c, bin = k + (den < 0 ? clamp(0.5 * (a - c) / den, -0.5, 0.5) : 0);
+    // Evaluate harmonics of the refined peak, stopping at Nyquist. Missing partials
+    // contribute zero instead of annihilating the score of an isolated sine.
+    var score = Math.log1p(peak / noise);
+    for (var h = 2; h <= 8; h++) {
+      var q = Math.round(bin * h);
+      if (q >= half) break;
+      score += Math.log1p(mag[q] / noise) / h;
+    }
+    if (score > best) {
+      best = score; OUT[0] = bin * sr / N; OUT[1] = 1 - 4 * noise / peak;
+    }
   }
-  if (bk < 0 || !(best > 0)) return OUT;
-  var d = 0;
-  if (bk > minBin && bk < maxK) {
-    var h = function (q) { return Math.log(mag[q] * mag[q << 1] * mag[3 * q] * mag[q << 2] + 1e-30); };
-    var a = h(bk - 1), b = h(bk), c = h(bk + 1), dn = a - 2 * b + c;
-    if (dn < 0) d = clamp(0.5 * (a - c) / dn, -0.5, 0.5);
-  }
-  OUT[0] = (bk + d) * sr / N;
-  OUT[1] = clamp(1 - (sum / (maxK - minBin + 1)) / best, 0, 1);
   return OUT;
 }
 
@@ -2470,16 +2624,16 @@ function prepTask(m) {
 
 // ---------- 任务：音高（帧区间） ----------
 function pitchTask(m) {
-  var t0 = performance.now(), fs = m.frameSize, hop = m.hop, sr = m.sr, n = m.nF, x = m.samples, w = hann(fs);
+  var t0 = performance.now(), fs = m.frameSize, hop = m.hop, sr = m.sr, n = m.nF, x = m.samples, w = m.algo === 'yin' ? null : hann(fs);
   var fr = new Float32Array(fs), cm = new Float32Array(fs + 2), midi = new Int16Array(n), conf = new Float32Array(n);
-  var isYin = m.algo === 'yin', confMin = isYin ? 0.08 : 0.03, lowHz = Math.max(m.minFreq, 45), pre = m.preEmph;
+  var isYin = m.algo === 'yin', confMin = isYin ? 0.08 : 0.03, lowHz = Math.max(m.minFreq, 45);
   for (var f = 0; f < n; f++) {
     if (m.rms[f] >= m.thr) {
       var s = f * hop, mean = 0, i;
       for (i = 0; i < fs; i++) mean += x[s + i];
       mean /= fs;
-      var prev = 0;
-      for (i = 0; i < fs; i++) { var v = x[s + i] - mean; fr[i] = (v - pre * prev) * w[i]; prev = v; }
+      // YIN compares time-shifted samples directly; only the FFT needs a taper.
+      for (i = 0; i < fs; i++) fr[i] = (x[s + i] - mean) * (isYin ? 1 : w[i]);
       var r = isYin ? yin(fr, cm, sr, m.minFreq, m.maxFreq, m.yinThr) : hps(fr, sr, m.minFreq, m.maxFreq);
       var fq = r[0], cf = r[1];
       if (fq > 0 && cf >= confMin && !(fq < lowHz && cf < 0.12)) {
@@ -2661,7 +2815,7 @@ function benchTask() {
   for (f = 0; f < 12; f++) {
     for (i = 0; i < fs; i++) { seed = (seed * 1664525 + 1013904223) | 0; fr[i] = (seed / 2147483648) * 0.5; }
     yin(fr, cm, 11025, 55, 1500, 0); // 阈值 0：永不早停，必然算满 τ 范围
-    macs += (fs - 200 - 1) * 200;
+    macs += (fs - 201) * 201;
   }
   return { res: { macsPerMs: macs / Math.max(0.05, performance.now() - t0) }, tr: [] };
 }
@@ -2992,7 +3146,7 @@ if (typeof module !== 'undefined') module.exports = { yin: yin, hps: hps, fft: f
     //  2) 只有"音高逐帧检测"可并行（帧之间独立）；WAV 受内存带宽限制、MP3 是顺序流，各用一个 Worker；
     //  3) 工作量太小就不拆（线程唤醒+数据拷贝有固定成本），用校准得到的单核速度估算耗时再决定块数；
     //  4) 每次并行后用"并行效率"自适应调整线程上限：效率低（被其他标签页/降频抢占）就减一，效率高再加回去。
-    const LAME_URL = 'https://cdn.jsdelivr.net/npm/lamejs@1.2.1/lame.min.js';
+    const LAME_URL = document.getElementById('lamejs-script')?.src;
     class WorkerPool {
       constructor(src) {
         this.url = null;
@@ -3083,12 +3237,12 @@ if (typeof module !== 'undefined') module.exports = { yin: yin, hps: hps, fft: f
       }
       terminate() {
         for (const rec of this.workers.slice()) { const t = rec.task; rec.task = null; this._drop(rec); if (t) t.reject(new Error('Worker 已终止')); }
-        this.queue = []; try { if (this.url) URL.revokeObjectURL(this.url); } catch (e) {}
+        for (const t of this.queue.splice(0)) t.reject(new Error('Worker 已终止'));
+        revokeUrl(this.url);
+        this.url = null;
       }
     }
     const analyzerPool = new WorkerPool(WORKER_SRC);
-    let analyzerWorker = analyzerPool; // 兼容 beforeunload 里的 analyzerWorker.terminate()
-    function resetWorker() { analyzerPool.cancel('analyze', 'Worker 已重置'); }
 
     // 导出编码：优先放进 Worker，失败（如 lamejs 被拦截）回退主线程同步实现
     function _chCopies(ab) { const a = []; for (let c = 0; c < ab.numberOfChannels; c++) a.push(ab.getChannelData(c).slice()); return a; }
@@ -3118,8 +3272,7 @@ if (typeof module !== 'undefined') module.exports = { yin: yin, hps: hps, fft: f
 
     let lastRenderedWavUrl = null;
     let lastRenderedMp3Url = null;
-    let lastMidiUrl = null;
-    let lastXmlUrl = null;
+    let renderRevision = 0, renderBusy = false;
 
     let originalObjectUrl = null;
 
@@ -3151,28 +3304,26 @@ if (typeof module !== 'undefined') module.exports = { yin: yin, hps: hps, fft: f
       initWaveSurfer();
     }
 
-    function resetDownloads() {
+    function resetAudioDownloads() {
+      ++renderRevision;
+      renderBusy = false;
       revokeUrl(lastRenderedWavUrl);
       revokeUrl(lastRenderedMp3Url);
-      revokeUrl(lastMidiUrl);
-      revokeUrl(lastXmlUrl);
-      lastRenderedWavUrl = lastRenderedMp3Url = lastMidiUrl = lastXmlUrl = null;
-
-      for (const id of ['downloadWav','downloadMp3','downloadMidi','downloadXml']) {
+      lastRenderedWavUrl = lastRenderedMp3Url = null;
+      for (const id of ['downloadWav','downloadMp3']) {
         const el = $(id);
         el.classList.add('opacity-50','pointer-events-none');
         el.href = '#';
       }
-      $('audioPiano').src = '';
+      const audio = $('audioPiano');
+      if (audio.hasAttribute('src')) {
+        audio.removeAttribute('src');
+        audio.load();
+      }
     }
 
-    // Generate export files only on demand; timeline edits should not re-engrave the score.
-    function refreshSeqExportLinks() {
-      ++scoreRevision;
-      revokeUrl(lastMidiUrl); revokeUrl(lastXmlUrl);
-      lastMidiUrl = lastXmlUrl = null;
-      lastScoreXmlText = null;
-      $('scoreKeyWarning').hidden = true;
+    // Generate MIDI/XML on demand. Rendering audio alone does not invalidate a score.
+    function refreshSeqExportLinks({ preserveScore = false } = {}) {
       const ready = !!noteSeq?.length;
       for (const id of ['downloadMidi','downloadXml']) {
         const el = $(id);
@@ -3182,6 +3333,10 @@ if (typeof module !== 'undefined') module.exports = { yin: yin, hps: hps, fft: f
         el.setAttribute('aria-disabled', String(!ready));
         el.tabIndex = ready ? 0 : -1;
       }
+      if (preserveScore) return;
+      ++scoreRevision;
+      lastScoreXmlText = null;
+      $('scoreKeyWarning').hidden = true;
       if (osmd) osmd.clear();
       updateScoreMeta();
     }
@@ -3263,9 +3418,9 @@ if (typeof module !== 'undefined') module.exports = { yin: yin, hps: hps, fft: f
 
     // iOS gesture unlock flow
     async function ensureGestureUnlocked() {
-      // if already running, ok
+      if (audioHost._disposed) return false;
       if (audioHost.isReady && audioHost.ctx?.state === 'running') return true;
-      await audioHost.unlockByGesture();
+      if (!await audioHost.unlockByGesture()) return false;
       if (audioHost.isReady && audioHost.ctx?.state === 'running') {
         $('gestureGate').classList.remove('show');
 
@@ -3298,6 +3453,7 @@ if (typeof module !== 'undefined') module.exports = { yin: yin, hps: hps, fft: f
 
     // ---------- Analysis State + Undo/Redo ----------
     const history = { past: [], future: [], current: null };
+    const scoreFields = ['scorePickup','scoreRepeatFrom','scoreRepeatTo'];
 
     function snapshotState(label) {
       return {
@@ -3305,7 +3461,11 @@ if (typeof module !== 'undefined') module.exports = { yin: yin, hps: hps, fft: f
         ts: Date.now(),
         params: getParamsFromUI(),
         scoreMeta: structuredClone(activeScoreMeta),
-        scoreTitle, scoreComposer,
+        scoreTitle, scoreComposer, midiTempoBpm,
+        scoreFields: scoreFields.map(id => $(id).value),
+        tracks: Array.from($('selMidiTrack').selectedOptions, o => o.value),
+        includeMidiDrums: !!$('includeMidiDrums')?.checked,
+        midiHands: $('selMidiHands')?.value || 'auto',
         noteSeq: structuredClone(noteSeq || []),
         chordSeq: structuredClone(chordSeq || []),
       };
@@ -3313,21 +3473,37 @@ if (typeof module !== 'undefined') module.exports = { yin: yin, hps: hps, fft: f
 
     function pushHistory(label) {
       if (history.current) history.past.push(history.current);
+      if (history.past.length > 40) history.past.shift();
       history.current = snapshotState(label);
       history.future.length = 0;
       updateUndoRedoUI();
 
-      // Keep exports in sync with current seq (use MIDI tempo when available)
-      refreshSeqExportLinks(Number(midiTempoBpm) || 120);
+      resetAudioDownloads();
+      refreshSeqExportLinks();
+      updateActionButtons();
 
       // After edits/import, allow re-rendering score
       if ($('btnScoreRender')) $('btnScoreRender').disabled = !(noteSeq && noteSeq.length);
     }
 
+    function applyMidiOptions({ includeMidiDrums = false, midiHands = 'auto' } = {}) {
+      if ($('includeMidiDrums')) $('includeMidiDrums').checked = includeMidiDrums;
+      if ($('selMidiHands')) $('selMidiHands').value = midiHands;
+    }
+
     function applyState(st) {
       if (!st) return;
       setParamsToUI(st.params);
+      resetAudioDownloads();
       activeScoreMeta = structuredClone(st.scoreMeta || null);
+      midiTempoBpm = st.midiTempoBpm;
+      applyMidiOptions(st);
+      scoreFields.forEach((id, i) => { $(id).value = st.scoreFields[i]; });
+      const select = $('selMidiTrack');
+      for (const o of select.options) {
+        o.selected = st.tracks.includes(o.value);
+        if (o.value === '-1') o.dataset.wasSelected = String(o.selected);
+      }
       credit(st.scoreTitle || 'Untitled', st.scoreComposer || '');
       noteSeq = structuredClone(st.noteSeq || []);
       tl.selectedIndex=Math.min(tl.selectedIndex, noteSeq.length-1);
@@ -3371,14 +3547,21 @@ if (typeof module !== 'undefined') module.exports = { yin: yin, hps: hps, fft: f
       try {
         const raw = localStorage.getItem(PRESET_KEY);
         if (!raw) return {};
-        return JSON.parse(raw);
+        const parsed = JSON.parse(raw);
+        return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : {};
       } catch (e) {
         return {};
       }
     }
 
     function savePresets(obj) {
-      localStorage.setItem(PRESET_KEY, JSON.stringify(obj));
+      try {
+        localStorage.setItem(PRESET_KEY, JSON.stringify(obj));
+        return true;
+      } catch {
+        setStatus('无法保存预设，请检查浏览器的存储权限和剩余空间。', 0);
+        return false;
+      }
     }
 
     function refreshPresetSelect() {
@@ -3510,6 +3693,7 @@ if (typeof module !== 'undefined') module.exports = { yin: yin, hps: hps, fft: f
       $('yinThreshold').value = String(p.yinThreshold ?? Number($('yinThreshold').value));
       $('maxSec').value = String(p.maxSec ?? Number($('maxSec').value));
 
+      if (p.pianoPlayable != null && $('pianoPlayable')) $('pianoPlayable').checked = !!p.pianoPlayable;
       $('chkChord').checked = !!p.chordEnabled;
       $('selChordFft').value = String(p.chordFftSize ?? Number($('selChordFft').value));
       $('chordPeaks').value = String(p.chordPeaks ?? Number($('chordPeaks').value));
@@ -3609,8 +3793,8 @@ if (typeof module !== 'undefined') module.exports = { yin: yin, hps: hps, fft: f
 
     function updateActionButtons() {
       $('btnPlayNotes').disabled = !(noteSeq && noteSeq.length);
-      $('btnRender').disabled = !(noteSeq && noteSeq.length);
-      $('btnAnalyze').disabled = !decodedBuffer;
+      $('btnRender').disabled = renderBusy || !noteSeq?.length;
+      $('btnAnalyze').disabled = analyzeBusy || !decodedBuffer;
     }
 
     // ---------- WAV/MP3 encode ----------
@@ -3681,12 +3865,11 @@ if (typeof module !== 'undefined') module.exports = { yin: yin, hps: hps, fft: f
       while (i < total) {
         const end = Math.min(i + samplesPerFrame, total);
         const frameLen = end - i;
-        for (let j=0;j<samplesPerFrame;j++) {
-          const idx = i + j;
-          const s = idx < total ? clamp(mono[idx], -1, 1) : 0;
+        for (let j=0;j<frameLen;j++) {
+          const s = clamp(mono[i + j], -1, 1);
           pcm[j] = s < 0 ? Math.round(s * 0x8000) : Math.round(s * 0x7FFF);
         }
-        const buf = enc.encodeBuffer(pcm);
+        const buf = enc.encodeBuffer(pcm.subarray(0, frameLen));
         if (buf.length) mp3Data.push(new Uint8Array(buf));
         i += frameLen;
         onProgress(i / total);
@@ -3707,7 +3890,7 @@ if (typeof module !== 'undefined') module.exports = { yin: yin, hps: hps, fft: f
       for (const n of seq) {
         const hand=n.hand==='left'?'左手':n.hand==='right'?'右手':'钢琴';
         if(!tracks.has(hand)){const track=midi.addTrack();track.name=hand;tracks.set(hand,track);}
-        tracks.get(hand).addNote({midi:n.midi,time:n.start,duration:Math.max(.03,n.dur),
+        tracks.get(hand).addNote({channel:n.channel,midi:n.midi,time:n.start,duration:Math.max(.03,n.dur),
           velocity:clamp(n.vel??.8,.05,1)});
       }
       const bytes = midi.toArray();
@@ -3725,8 +3908,14 @@ if (typeof module !== 'undefined') module.exports = { yin: yin, hps: hps, fft: f
       return new Blob([xml], {type:'application/vnd.recordare.musicxml+xml'});
     }
 
+    // The last onset need not be the last release, especially across tracks.
+    function sequenceEnd(seq) {
+      return seq.reduce((end, n) => Math.max(end, n.start + n.dur), 0);
+    }
+
     // ---------- Offline render using sample/synth engine ----------
-    async function renderSequenceOffline(seq, targetSampleRate = 44100) {
+    async function renderSequenceOffline(seq, targetSampleRate = 44100, current = () => true) {
+      if (!current()) return null;
       if (!seq?.length) throw new Error('没有音符可渲染');
 
       // Performance redundancy:      // - when notes are huge, node-scheduling overhead dominates and users think it "hangs".
@@ -3738,8 +3927,7 @@ if (typeof module !== 'undefined') module.exports = { yin: yin, hps: hps, fft: f
 
       const renderSr = tooMany ? 24000 : (fastMode ? 32000 : targetSampleRate);
 
-      const last = seq[seq.length - 1];
-      const duration = Math.max(1.0, last.start + last.dur + 1.2);
+      const duration = Math.max(1.0, sequenceEnd(seq) + 1.2);
       const length = Math.ceil(duration * renderSr);
 
       setStatus(`离线渲染准备…（${seq.length} 音符，sr=${renderSr}${fastMode ? '，快速模式' : ''}）`, 78);
@@ -3756,27 +3944,6 @@ if (typeof module !== 'undefined') module.exports = { yin: yin, hps: hps, fft: f
       mg.connect(comp);
       comp.connect(offline.destination);
 
-      // a lighter offline synth: 1 osc + envelope (much cheaper than 2 osc + filter per note)
-      function triggerFastSynthOffline(context, destination, midi, when, dur, vel) {
-        const freq = 440 * Math.pow(2, (midi - 69) / 12);
-        const osc = context.createOscillator();
-        const gain = context.createGain();
-        osc.type = 'sine';
-        osc.frequency.setValueAtTime(freq, when);
-        const v = clamp(vel ?? 0.8, 0, 1);
-        const attack = 0.002;
-        const hold = Math.max(0.03, dur);
-        const release = 0.08;
-        gain.gain.setValueAtTime(0.00001, when);
-        gain.gain.exponentialRampToValueAtTime(Math.max(0.0001, v), when + attack);
-        gain.gain.setValueAtTime(Math.max(0.0001, v * 0.22), when + attack + hold);
-        gain.gain.exponentialRampToValueAtTime(0.00001, when + attack + hold + release);
-        osc.connect(gain);
-        gain.connect(destination);
-        osc.start(when);
-        osc.stop(when + attack + hold + release + 0.02);
-      }
-
       // useSamples only when not in fastMode and sample is loaded.
       const useSamples = !fastMode && ($('selInstrument').value === 'sample') && audioHost.samplePiano?.loaded;
       const sp = audioHost.samplePiano;
@@ -3789,48 +3956,30 @@ if (typeof module !== 'undefined') module.exports = { yin: yin, hps: hps, fft: f
         const dur = n.dur;
         const vel = n.vel ?? 0.8;
 
-        if (useSamples && sp) {
-          const sm = sp.pickNearestSample(n.midi);
-          const buf = sp.buffers.get(sm);
-          if (!buf) {
-            // fallback for missing sample mapping
-            if (fastMode) triggerFastSynthOffline(offline, mg, n.midi, when, dur, vel);
-            else triggerSynth(offline, mg, n.midi, when, dur, vel, false);
-          } else {
-            const src = offline.createBufferSource();
-            src.buffer = buf;
-            src.playbackRate.setValueAtTime(Math.pow(2, (n.midi - sm) / 12), when);
-            const g = offline.createGain();
-            const attack = 0.004;
-            const release = fastMode ? 0.08 : 0.12;
-            g.gain.setValueAtTime(0.00001, when);
-            g.gain.exponentialRampToValueAtTime(Math.max(0.0001, vel), when + attack);
-            g.gain.setValueAtTime(Math.max(0.0001, vel), when + attack + dur);
-            g.gain.exponentialRampToValueAtTime(0.00001, when + attack + dur + release);
-            src.connect(g);
-            g.connect(mg);
-            src.start(when);
-            src.stop(when + attack + dur + release + 0.02);
-          }
-        } else {
-          if (fastMode) triggerFastSynthOffline(offline, mg, n.midi, when, dur, vel);
-          else triggerSynth(offline, mg, n.midi, when, dur, vel, false);
+        if (fastMode) triggerFastSynth(offline, mg, n.midi, when, dur, vel);
+        else if (!useSamples || !sp.trigger(offline, mg, n.midi, when, dur, vel)) {
+          triggerSynth(offline, mg, n.midi, when, dur, vel);
         }
 
         if (i % yieldEvery === 0) {
+          if (!current()) return null;
           setStatus(`离线渲染排程中… ${Math.round((i / seq.length) * 100)}%`, 78 + 6 * (i / seq.length));
           await new Promise(r => setTimeout(r, 0));
+          if (!current()) return null;
         }
       }
 
+      if (!current()) return null;
       setStatus('离线渲染中…（OfflineAudioContext startRendering）', 84);
       const rendered = await offline.startRendering();
-      return rendered;
+      return current() ? rendered : null;
     }
 
     // ---------- Playback result (lookahead scheduler; fixes "only first note audible") ----------
 
     const playback = {
+      generation: 0,
+      resuming: false,
       active: false,
       timer: null,
       seq: [],
@@ -3840,35 +3989,21 @@ if (typeof module !== 'undefined') module.exports = { yin: yin, hps: hps, fft: f
       lookAhead: 0.28,   // seconds
       tickMs: 25,
       fastMode: false,
+      fullVoiceBudget: 64, // count scheduled attacks and release tails, not just held keys
       polyCap: 14, // max notes in the same tiny time bucket (prevents CPU dropouts on dense MIDI)
     };
 
     function stopSequencePlayback(immediate = true) {
-      if (playback.timer) {
-        clearInterval(playback.timer);
-        playback.timer = null;
-      }
+      ++playback.generation;
+      playback.resuming = false;
+      clearInterval(playback.timer);
+      playback.timer = null;
       playback.active = false;
       playback.seq = [];
       playback.idx = 0;
       playback.fastMode = false;
-      try { audioHost.stopAllVoices(immediate); } catch (e) {}
-
-      // stop falling-notes animation
-      try { stopFallAnimation(); } catch (e) {}
-    }
-
-    function scheduleVoiceCleanup(voice) {
-      if (!voice?.src) return;
-      // Use onended instead of setTimeout: avoids early disconnect when scheduling large sequences.
-      try {
-        voice.src.onended = () => {
-          try { voice.src?.disconnect?.(); } catch (e) {}
-          try { voice._osc2?.disconnect?.(); } catch (e) {}
-          try { voice.gain?.disconnect?.(); } catch (e) {}
-          audioHost.activeVoices.delete(voice);
-        };
-      } catch (e) {}
+      audioHost.stopAllVoices(immediate, true);
+      try { stopFallAnimation(); } catch (error) { console.warn('[下落动画清理]', error); }
     }
 
     function preparePlaybackSeq(seq) {
@@ -3900,37 +4035,51 @@ if (typeof module !== 'undefined') module.exports = { yin: yin, hps: hps, fft: f
       }
 
       out.sort((a,b)=>a.start-b.start || a.midi-b.midi);
-      const duration = out.reduce((mx,n)=>Math.max(mx, n.start + n.dur), 0);
+      const duration = sequenceEnd(out);
       const density = out.length / Math.max(1e-6, duration);
       return { seq: out, stats: { density, buckets: buckets.size, kept: out.length, dropped } };
     }
 
     function playbackTick(ctx) {
       if (!playback.active) return;
-      // iOS/Chrome can transiently suspend the context; if so, try to resume.
+      if (document.hidden || !ctx || ctx !== audioHost.ctx || !audioHost.master || ctx.state === 'closed') {
+        stopSequencePlayback(true);
+        return;
+      }
       if (ctx.state !== 'running') {
-        try { ctx.resume(); } catch (e) {}
+        if (playback.resuming) return;
+        const generation = playback.generation;
+        playback.resuming = true;
+        ctx.resume().catch(() => {
+          if (generation === playback.generation) {
+            stopSequencePlayback(true);
+            showGestureGate();
+          }
+        }).finally(() => {
+          if (generation === playback.generation) playback.resuming = false;
+        });
         return;
       }
       const now = ctx.currentTime;
       const ahead = now + playback.lookAhead;
-
       while (playback.idx < playback.seq.length) {
         const n = playback.seq[playback.idx];
-        const when = playback.startAt + n.start;
-        if (when > ahead) break;
-
-        const vel = n.vel ?? 0.8;
-        const voice = playback.fastMode
-          ? triggerFastSynthLive(ctx, audioHost.master, n.midi, when, n.dur, vel, 0.07)
-          : triggerPianoVoice(ctx, audioHost.master, n.midi, when, n.dur, vel, true);
-
-        if (voice) {
-          audioHost.activeVoices.add(voice);
-          scheduleVoiceCleanup(voice);
-        }
-
+        const onset = playback.startAt + n.start;
+        if (onset > ahead) break;
         playback.idx++;
+        const end = onset + Math.max(.03, n.dur);
+        if (end <= now) continue;
+        const when = Math.max(onset, now), dur = end - when;
+        const vel = n.vel ?? .8;
+        // Protect the busy passage only. Leave room for a full chord before
+        // switching back, so a single ending voice cannot flip the timbre.
+        const load = audioHost.activeVoices.size;
+        if (load >= playback.fullVoiceBudget) playback.fastMode = true;
+        else if (load <= playback.fullVoiceBudget - playback.polyCap) playback.fastMode = false;
+        const voice = playback.fastMode
+          ? triggerFastSynth(ctx, audioHost.master, n.midi, when, dur, vel)
+          : triggerPianoVoice(ctx, audioHost.master, n.midi, when, dur, vel, true);
+        if (voice) audioHost.track(voice);
       }
 
       if (playback.idx >= playback.seq.length && now > playback.lastEnd + 0.35) {
@@ -3939,7 +4088,9 @@ if (typeof module !== 'undefined') module.exports = { yin: yin, hps: hps, fft: f
     }
 
     async function playSequence(seq) {
+      const generation = ++playback.generation;
       const ok = await ensureGestureUnlocked();
+      if (generation !== playback.generation || document.hidden) return;
       if (!ok) {
         showGestureGate();
         setStatus('需要用户手势解锁音频：请点击“解锁音频/启用音频”后再播放', null);
@@ -3965,10 +4116,6 @@ if (typeof module !== 'undefined') module.exports = { yin: yin, hps: hps, fft: f
       const prepared = prep.seq;
       if (!prepared.length) return;
 
-      // Auto fastMode when note density is high (dense MIDI)
-      // Density threshold chosen to avoid dropouts on mobile.
-      playback.fastMode = prep.stats.density > 18 || prep.stats.dropped > 0;
-
       playback.seq = prepared;
       playback.idx = 0;
 
@@ -3980,14 +4127,11 @@ if (typeof module !== 'undefined') module.exports = { yin: yin, hps: hps, fft: f
 
       // Polyphony caps protect audio only. Keep every visual event, including long holds.
       startFallAnimation(seq, origin);
-      playback.lastEnd = playback.startAt + seq.reduce((end,n)=>Math.max(end,n.start+n.dur),0) + .33;
+      playback.lastEnd = playback.startAt + sequenceEnd(seq) + .9;
       playback.active = true;
 
-      if (playback.fastMode) {
-        setStatus(`预览开始：检测到密集音符，已启用“流畅模式”（限制同刻复音 + 轻量合成）`, null);
-      } else {
-        setStatus(`预览开始：音符将下落约 ${lead.toFixed(1)}s 后触键发声`, null);
-      }
+      const capped = prep.stats.dropped ? '（已限制同刻复音）' : '';
+      setStatus(`预览开始：音符将下落约 ${lead.toFixed(1)}s 后触键发声${capped}`, null);
 
       playback.timer = setInterval(() => playbackTick(ctx), playback.tickMs);
       playbackTick(ctx);
@@ -4001,7 +4145,8 @@ if (typeof module !== 'undefined') module.exports = { yin: yin, hps: hps, fft: f
       scrollX: 0,
       totalW: 0,
       selectedIndex: -1,
-      drag: null, // {type:'move'|'new'|'scroll', startX, startY, baseStart, baseMidi}
+      drag: null,
+      width: 0, height: 0,
       pxPerSecBase: 130,
       minMidi: 36,
       maxMidi: 84,
@@ -4013,17 +4158,24 @@ if (typeof module !== 'undefined') module.exports = { yin: yin, hps: hps, fft: f
       if (tl._raf) return;
       tl._raf = requestAnimationFrame(() => {
         tl._raf = 0;
-        redrawTimeline();
+        redrawTimeline(false); // a resize or scroll must not overwrite an edit in progress
       });
     }
 
-    function redrawTimeline() {
-      if(!tl.drag)syncNoteInspector();
+    function redrawTimeline(syncInspector = true) {
+      if(syncInspector && !tl.drag)syncNoteInspector();
       const c = tl.canvas;
       const g = tl.ctx;
-      const w = c.width;
-      const h = c.height;
-
+      // Keep editing and layout in CSS pixels. Only the drawing buffer scales with DPR.
+      const w = c.clientWidth, h = c.clientHeight;
+      if (!w || !h) return; // hidden tab: ResizeObserver will redraw when shown
+      tl.width = w;
+      tl.height = h;
+      const dpr = Math.min(3, window.devicePixelRatio || 1);
+      const bw = Math.round(w*dpr), bh = Math.round(h*dpr);
+      if (c.width !== bw) c.width = bw;
+      if (c.height !== bh) c.height = bh;
+      g.setTransform(bw/w, 0, 0, bh/h, 0, 0);
       g.clearRect(0,0,w,h);
       g.fillStyle = 'rgba(2,6,23,0.35)';
       g.fillRect(0,0,w,h);
@@ -4036,16 +4188,16 @@ if (typeof module !== 'undefined') module.exports = { yin: yin, hps: hps, fft: f
         return;
       }
 
-      // determine visible pitch range
-      let minM = 127, maxM = 0;
-      for (const n of seq) { minM = Math.min(minM, n.midi); maxM = Math.max(maxM, n.midi); }
-      minM = clamp(minM - 3, 21, 108);
-      maxM = clamp(maxM + 3, 21, 108);
-      tl.minMidi = minM;
-      tl.maxMidi = maxM;
-
-      const pitchRange = Math.max(12, maxM - minM + 1);
-      const rowH = h / pitchRange;
+      // Freeze the pitch grid while moving an outer note. Refit it on release.
+      if (tl.drag?.type !== 'move') {
+        let lo = 127, hi = 0;
+        for (const n of seq) { lo = Math.min(lo, n.midi); hi = Math.max(hi, n.midi); }
+        tl.minMidi = clamp(lo - 3, 21, 108);
+        tl.maxMidi = clamp(hi + 3, 21, 108);
+      }
+      const maxM = tl.maxMidi;
+      const pitchRange = Math.max(12, maxM - tl.minMidi + 1);
+      const rowH = tl.drag?.rowH ?? h / pitchRange;
 
       const pxPerSec = tl.pxPerSecBase * tl.zoom;
 
@@ -4102,8 +4254,8 @@ if (typeof module !== 'undefined') module.exports = { yin: yin, hps: hps, fft: f
 
       // scrollbar hint
       if (totalW > w) {
-        const barW = Math.max(40, w * (w / totalW));
-        const barX = (tl.scrollX / totalW) * w;
+        const barW = Math.min(w, Math.max(40, w * (w / totalW)));
+        const barX = (tl.scrollX / maxScroll) * (w - barW);
         g.fillStyle = 'rgba(255,255,255,0.10)';
         g.fillRect(0, h-8, w, 8);
         g.fillStyle = 'rgba(170,183,253,0.55)';
@@ -4122,41 +4274,40 @@ if (typeof module !== 'undefined') module.exports = { yin: yin, hps: hps, fft: f
       g.closePath();
     }
 
-    function timelineHitTest(px, py) {
-      const seq = noteSeq || [];
-      const w = tl.canvas.width;
-      const h = tl.canvas.height;
-      const pxPerSec = tl.pxPerSecBase * tl.zoom;
-      const minM = tl.minMidi;
-      const maxM = tl.maxMidi;
-      const pitchRange = Math.max(12, maxM - minM + 1);
-      const rowH = h / pitchRange;
+    function timelineRowHeight() {
+      return tl.height / Math.max(12, tl.maxMidi - tl.minMidi + 1);
+    }
 
-      // search from end so topmost recent
+    function timelineHitTest(px, py, tolerance = 0) {
+      const seq = noteSeq || [];
+      const pxPerSec = tl.pxPerSecBase * tl.zoom;
+      const rowH = timelineRowHeight();
+      let best = -1, distance = Infinity;
+      // Prefer an exact hit, then the nearest note; topmost wins ties.
       for (let i=seq.length-1; i>=0; i--) {
         const n = seq[i];
         const x = n.start * pxPerSec - tl.scrollX;
         const ww = Math.max(2, n.dur * pxPerSec);
-        const y = (maxM - n.midi) * rowH;
+        if (x+ww < 0 || x > tl.width) continue;
+        const y = (tl.maxMidi - n.midi) * rowH + 1;
         const hh = Math.max(4, rowH-2);
-        if (px>=x && px<=x+ww && py>=y && py<=y+hh) return i;
+        const dx = Math.max(x-px, px-x-ww, 0), dy = Math.max(y-py, py-y-hh, 0);
+        const d = dx*dx + dy*dy;
+        if (d === 0) return i;
+        if (d <= tolerance*tolerance && d < distance) { best=i; distance=d; }
       }
-      return -1;
+      return best;
     }
 
     function clientToCanvas(e, canvas) {
       const r = canvas.getBoundingClientRect();
-      const x = (e.clientX - r.left) * (canvas.width / r.width);
-      const y = (e.clientY - r.top) * (canvas.height / r.height);
-      return { x, y };
+      return {x: e.clientX - r.left - canvas.clientLeft, y: e.clientY - r.top - canvas.clientTop};
     }
 
     function canvasToTimePitch(x, y) {
       const pxPerSec = tl.pxPerSecBase * tl.zoom;
       const time = (x + tl.scrollX) / pxPerSec;
-      const pitchRange = Math.max(12, tl.maxMidi - tl.minMidi + 1);
-      const rowH = tl.canvas.height / pitchRange;
-      const midi = Math.round(tl.maxMidi - (y / rowH));
+      const midi = tl.maxMidi - Math.floor(y / timelineRowHeight());
       return { time: clamp(time, 0, 9999), midi: clamp(midi, 21, 108) };
     }
 
@@ -4176,6 +4327,8 @@ if (typeof module !== 'undefined') module.exports = { yin: yin, hps: hps, fft: f
     }
     function attachTimelineEvents() {
       const c = tl.canvas;
+      if (window.ResizeObserver) new ResizeObserver(scheduleTimelineDraw).observe(c);
+      window.addEventListener('resize', scheduleTimelineDraw);
       $('timelineMode').addEventListener('change',()=>{
         c.classList.toggle('touch-edit',$('timelineMode').value==='edit');
       });
@@ -4183,7 +4336,7 @@ if (typeof module !== 'undefined') module.exports = { yin: yin, hps: hps, fft: f
         if (!noteSeq.length) return;
         tl.selectedIndex=clamp(tl.selectedIndex+delta,0,noteSeq.length-1);
         const note=noteSeq[tl.selectedIndex], left=note.start*tl.pxPerSecBase*tl.zoom;
-        if(left<tl.scrollX||left>tl.scrollX+c.width)tl.scrollX=Math.max(0,left-c.width*.15);
+        if(left<tl.scrollX||left>=tl.scrollX+tl.width)tl.scrollX=Math.max(0,left-tl.width*.15);
         redrawTimeline();
       });
       for (const [id,key] of [['noteHand','hand'],['noteStart','start'],['noteDur','dur'],['noteMidi','midi']])
@@ -4211,7 +4364,7 @@ if (typeof module !== 'undefined') module.exports = { yin: yin, hps: hps, fft: f
         noteSeq.sort((a,b)=>a.start-b.start || a.midi-b.midi);
         tl.selectedIndex=noteSeq.indexOf(n);
         const left=n.start*tl.pxPerSecBase*tl.zoom;
-        if (left<tl.scrollX || left>=tl.scrollX+c.width) tl.scrollX=Math.max(0,left-c.width*.15);
+        if (left<tl.scrollX || left>=tl.scrollX+tl.width) tl.scrollX=Math.max(0,left-tl.width*.15);
         commitNoteList('新增音符');
       }
       function removeSelectedNote() {
@@ -4232,54 +4385,49 @@ if (typeof module !== 'undefined') module.exports = { yin: yin, hps: hps, fft: f
       // Safari/Chromium can emit a legacy MouseEvent for a touchscreen double tap.
       let lastCanvasPointerType='';
       c.addEventListener('pointerdown', (e) => {
+        if (tl.drag) return;
         lastCanvasPointerType=e.pointerType;
+        if (tl.width !== c.clientWidth || tl.height !== c.clientHeight) redrawTimeline();
         if (!noteSeq?.length) return;
         if(e.pointerType!=='touch') c.focus({preventScroll:true});
         try { c.setPointerCapture(e.pointerId); } catch (_) { } // 指针已失效（如触摸抬起/合成事件）时不应抛错
         const {x,y} = clientToCanvas(e, c);
         const browse=e.pointerType==='touch'&&$('timelineMode').value!=='edit';
-        const idx = browse ? -1 : timelineHitTest(x, y);
-        tl.selectedIndex = idx;
+        const idx = browse ? -1 : timelineHitTest(x, y, e.pointerType==='touch' ? 14 : 0);
+        if (!browse) tl.selectedIndex = idx;
         if (idx >= 0) {
           const n = noteSeq[idx];
-          tl.drag = { type: 'move', startX: x, startY: y, baseStart: n.start, baseMidi: n.midi };
+          tl.drag = { type: 'move', pointerId:e.pointerId, note:n, rowH:timelineRowHeight(),
+            startX: x, startY: y, baseStart: n.start, baseMidi: n.midi };
         } else {
           // start scroll drag
-          tl.drag = { type: 'scroll', startX: x, startScroll: tl.scrollX };
+          tl.drag = { type: 'scroll', pointerId:e.pointerId, startX: x, startScroll: tl.scrollX };
         }
         redrawTimeline();
       });
 
       c.addEventListener('pointermove', (e) => {
-        if (!tl.drag) return;
+        const drag = tl.drag;
+        if (!drag || e.pointerId !== drag.pointerId) return;
         const {x,y} = clientToCanvas(e, c);
-        if (tl.drag.type === 'move' && tl.selectedIndex >= 0) {
-          const dx = x - tl.drag.startX;
-          const dy = y - tl.drag.startY;
-          const pxPerSec = tl.pxPerSecBase * tl.zoom;
-          const dt = dx / pxPerSec;
-
-          const n = noteSeq[tl.selectedIndex];
-          const pitchRange = Math.max(12, tl.maxMidi - tl.minMidi + 1);
-          const rowH = tl.canvas.height / pitchRange;
-          const dMidi = Math.round(-dy / rowH);
-
-          n.start = Math.max(0, tl.drag.baseStart + dt);
-          n.midi = clamp(tl.drag.baseMidi + dMidi, 21, 108);
-          redrawTimeline();
+        const dx = x - drag.startX;
+        if (drag.type === 'move') {
+          const dt = dx / (tl.pxPerSecBase * tl.zoom);
+          const dMidi = Math.round((drag.startY-y) / drag.rowH);
+          drag.note.start = Math.max(0, drag.baseStart + dt);
+          drag.note.midi = clamp(drag.baseMidi + dMidi, 21, 108);
+        } else {
+          tl.scrollX = clamp(drag.startScroll - dx, 0, 1e9);
         }
-        if (tl.drag.type === 'scroll') {
-          const dx = x - tl.drag.startX;
-          tl.scrollX = clamp(tl.drag.startScroll - dx, 0, 1e9);
-          redrawTimeline();
-        }
+        scheduleTimelineDraw();
       });
 
       c.addEventListener('pointerup', (e) => {
-        if (!tl.drag) return;
-        const drag=tl.drag, n=noteSeq[tl.selectedIndex];
+        const drag = tl.drag;
+        if (!drag || e.pointerId !== drag.pointerId) return;
         tl.drag = null;
-        if (drag.type === 'move' && n && (n.start!==drag.baseStart || n.midi!==drag.baseMidi)) {
+        const n = drag.note;
+        if (n && noteSeq.includes(n) && (n.start!==drag.baseStart || n.midi!==drag.baseMidi)) {
           noteSeq.sort((a,b)=>a.start-b.start||a.midi-b.midi);
           tl.selectedIndex=noteSeq.indexOf(n);
           commitNoteList('编辑音符');
@@ -4288,13 +4436,17 @@ if (typeof module !== 'undefined') module.exports = { yin: yin, hps: hps, fft: f
         }
       });
 
-      c.addEventListener('pointercancel',()=>{
-        if(tl.drag?.type==='move'&&noteSeq[tl.selectedIndex]){
-          noteSeq[tl.selectedIndex].start=tl.drag.baseStart;
-          noteSeq[tl.selectedIndex].midi=tl.drag.baseMidi;
+      function cancelDrag(e) {
+        const drag = tl.drag;
+        if (!drag || e.pointerId !== drag.pointerId) return;
+        if (drag.note) {
+          drag.note.start = drag.baseStart;
+          drag.note.midi = drag.baseMidi;
         }
         tl.drag=null;redrawTimeline();
-      });
+      }
+      c.addEventListener('pointercancel', cancelDrag);
+      c.addEventListener('lostpointercapture', cancelDrag);
       c.addEventListener('dblclick', (e) => {
         const fromTouch=e.pointerType==='touch' || e.sourceCapabilities?.firesTouchEvents || lastCanvasPointerType==='touch';
         if (fromTouch && $('timelineMode').value!=='edit') return;
@@ -4313,19 +4465,17 @@ if (typeof module !== 'undefined') module.exports = { yin: yin, hps: hps, fft: f
       c.addEventListener('wheel', (e) => {
         if (!noteSeq?.length) return;
         e.preventDefault();
-        tl.scrollX = clamp(tl.scrollX + e.deltaY * 0.9, 0, 1e9);
-        redrawTimeline();
+        tl.scrollX = clamp(tl.scrollX + (e.deltaX || e.deltaY) * 0.9, 0, 1e9);
+        scheduleTimelineDraw();
       }, { passive: false });
     }
 
     // ---------- Quantize/Humanize ----------
-    function quantizeSeq(stepSec=0.25) {
+    function quantizeSeq() {
       if (!noteSeq?.length) return;
-      for (const n of noteSeq) {
-        n.start = Math.round(n.start / stepSec) * stepSec;
-        n.dur = Math.max(stepSec * 0.5, Math.round(n.dur / stepSec) * stepSec);
-      }
-      noteSeq.sort((a,b)=>a.start-b.start);
+      const selected = noteSeq[tl.selectedIndex];
+      ScoreKernel.quantizeEighths(noteSeq, activeScoreMeta, midiTempoBpm);
+      tl.selectedIndex = selected ? noteSeq.indexOf(selected) : -1;
       pushHistory('节奏量化');
       refreshResultPanels();
       redrawTimeline();
@@ -4345,22 +4495,9 @@ if (typeof module !== 'undefined') module.exports = { yin: yin, hps: hps, fft: f
 
     // ---------- Decode ----------
     let audioLoadId = 0;
-    async function decodeSelectedFile(file, kind) {
-      activeScoreMeta = null;
-      for(const id of ['scorePickup','scoreRepeatFrom','scoreRepeatTo']) $(id).value='';
-      credit(deriveTitleFromFilename(file.name));
-      const myLoad = audioLoadId;
-      const checkLoad = () => { if (myLoad !== audioLoadId) throw new Error('已切换到另一音频'); };
+    async function decodeSelectedFile(file, kind, current) {
+      const checkLoad = () => { if (!current()) throw new Error('已切换到另一音频'); };
       setStatus('读取文件中…', 2);
-      resetDownloads();
-      noteSeq = [];
-      chordSeq = [];
-      refreshResultPanels(null);
-      redrawTimeline();
-
-      // important: fully reset media chain for 2nd/3rd upload stability
-      resetOriginalMedia();
-
       const MAX_FILE_SIZE = 200 * 1024 * 1024;
       if (!file.size || file.size > MAX_FILE_SIZE) throw new Error('请选择大于 0 字节且不超过 200 MiB 的文件；较大视频可先单独导出音轨。');
       if (kind==='mp4' && (await mp4HasAudio(file))===false) throw new Error('该 MP4/M4A 只有视频或其他轨道，没有音轨可转写。请选带声音的文件。');
@@ -4395,12 +4532,8 @@ if (typeof module !== 'undefined') module.exports = { yin: yin, hps: hps, fft: f
         )
       ]).finally(() => clearTimeout(deadline));
       checkLoad();
+      if (!result || result.length === 0) throw new Error('解码后音频为空');
       decodedBuffer = result;
-
-      // 验证解码结果
-      if (!decodedBuffer || decodedBuffer.length === 0) {
-        throw new Error('解码后音频为空');
-      }
       if (decodedBuffer.duration > 600) {
         console.warn(`音频时长较长（${decodedBuffer.duration.toFixed(1)}秒），分析可能需要较长时间`);
       }
@@ -4427,7 +4560,6 @@ if (typeof module !== 'undefined') module.exports = { yin: yin, hps: hps, fft: f
         console.warn('[频谱分析启动警告]', e);
       }
 
-      $('btnAnalyze').disabled = false;
       $('btnPlayOriginal').disabled = false;
       updateActionButtons();
 
@@ -4466,9 +4598,9 @@ if (typeof module !== 'undefined') module.exports = { yin: yin, hps: hps, fft: f
       }
       let chordJob = Promise.resolve({ chords: [] });
       if (opts.chordEnabled) chordJob = run('chord', { samples: prep.samples, sr: SR, fftSize: opts.chordFftSize || 2048, hop: 1024, peaks: opts.chordPeaks || 6, conf: opts.chordConfidence || 0.55, maxSec }, [prep.samples.buffer], (m) => { chordDone = m.done; chordTotal = Math.max(1, m.total); report(); });
-      const tp = performance.now(), msList = await Promise.all(jobs); alive();
+      const tp = performance.now();
+      const [msList, { chords }] = await Promise.all([Promise.all(jobs), chordJob]); alive();
       analyzerPool.adapt(msList.reduce((a, b) => a + b, 0), performance.now() - tp, jobs.length);
-      const { chords } = await chordJob; alive();
       setStatus('Worker：合并音符…', 92);
       const minLen = Math.max(0, Math.round((opts.bpMinLenMs ?? 127.7) / 1000 * (SR / 256)));
       const { seq, rawCount, dropped } = await run('bpnotes', { notes: parts, onsets: parts2, len: n22, playable: opts.pianoPlayable, opts: { onset: opts.bpOnset ?? 0.5, frame: opts.bpFrame ?? 0.3, minLen, melodia: true } },
@@ -4479,11 +4611,25 @@ if (typeof module !== 'undefined') module.exports = { yin: yin, hps: hps, fft: f
     }
 
     // ---------- Analyze in Worker pool ----------
-    let analyzeSeq = 0; // 任务令牌：任何 await 之后都检查自己是否已被新任务取代
-    async function analyzeInWorker(audioBuffer, opts) {
+    let analyzeSeq = 0, analyzeBusy = false;
+    function setAnalyzeBusy(busy) {
+      analyzeBusy = busy;
+      const button = $('btnAnalyze');
+      button.classList.toggle('busy', busy);
+      button.setAttribute('aria-busy', String(busy));
+      button.disabled = busy || !decodedBuffer;
+      if ($('cancelAnalysis')) $('cancelAnalysis').disabled = !busy;
+    }
+
+    function cancelAnalysis() {
+      ++analyzeSeq;
+      PianoStudio.abort();
+      analyzerPool.cancel('analyze', '分析已取消');
+      setAnalyzeBusy(false);
+    }
+
+    async function analyzeInWorker(audioBuffer, opts, job) {
       if (!audioBuffer) throw new Error('没有可分析的音频');
-      analyzerPool.cancel('analyze', '已被新的分析任务取代'); // 修复：旧任务不会再误杀新 Worker
-      const job = ++analyzeSeq;
       const alive = () => { if (job !== analyzeSeq) throw new Error('已被新的分析任务取代'); };
 
       const t0 = performance.now(), srcSr = audioBuffer.sampleRate;
@@ -4501,9 +4647,14 @@ if (typeof module !== 'undefined') module.exports = { yin: yin, hps: hps, fft: f
       for (let c = 0; c < audioBuffer.numberOfChannels; c++) chs.push(audioBuffer.getChannelData(c).slice(0, maxSamples));
 
       const WORKER_TIMEOUT = Math.max(30000, maxSec * 2000);
-      const timer = setTimeout(() => analyzerPool.cancel('analyze',
-        `Worker 分析超时（>${WORKER_TIMEOUT / 1000}秒）。请尝试：减少maxSec、降低采样率、或使用FFT算法。`), WORKER_TIMEOUT);
-      const run = (type, p, tr, onProgress) => analyzerPool.run(type, p, tr, { group: 'analyze', onProgress });
+      const timer = setTimeout(() => {
+        if (job === analyzeSeq) analyzerPool.cancel('analyze',
+          `Worker 分析超时（>${WORKER_TIMEOUT / 1000}秒）。请尝试：减少maxSec、降低采样率、或使用FFT算法。`);
+      }, WORKER_TIMEOUT);
+      const run = (type, p, tr, onProgress) => analyzerPool.run(type, p, tr, {
+        group: 'analyze',
+        onProgress: msg => { if (job === analyzeSeq) onProgress?.(msg); }
+      });
 
       try {
         setStatus('Worker：准备分析…', 20);
@@ -4514,7 +4665,7 @@ if (typeof module !== 'undefined') module.exports = { yin: yin, hps: hps, fft: f
 
         // 估算耗时 → 决定拆几块。只有"有声帧"才会跑检测器；早停后 YIN 平均只算满负荷的一部分（保守取 0.2）
         let voiced = 0; for (let i = 0; i < F; i++) if (prep.rms[i] >= prep.thr) voiced++;
-        const maxTau = Math.min(fs - 2, (sr / o.minFreq) | 0);
+        const maxTau = Math.min(fs >> 1, Math.ceil(sr / o.minFreq));
         const work = o.algo === 'yin' ? voiced * (fs - maxTau) * maxTau * 0.2 : voiced * fs * 48;
         const estMs = work / Math.max(1e4, analyzerPool.macsPerMs);
         // 每块至少约 120ms 的估算工作量，否则线程唤醒与数据拷贝的固定成本会吃掉并行收益
@@ -4532,7 +4683,7 @@ if (typeof module !== 'undefined') module.exports = { yin: yin, hps: hps, fft: f
           setStatus(`${'Worker ' + analyzerPool.size + ' 线程'} 分析中… ${Math.round(100 * p)}%`, 20 + 35 * p + 15 * (chordDone / chordTotal));
         };
         const base = { frameSize: fs, hop, sr, algo: o.algo, minFreq: o.minFreq, maxFreq: o.maxFreq, yinThr: o.yinThr,
-                       preEmph: o.algo === 'yin' ? 0 : 0.97, thr: prep.thr }; // YIN 不做预加重（会压低低音基频）
+                       thr: prep.thr };
         const tp = performance.now();
         const jobs = [];
         for (let c = 0; c < nChunks; c++) {
@@ -4547,9 +4698,8 @@ if (typeof module !== 'undefined') module.exports = { yin: yin, hps: hps, fft: f
             conf: opts.chordConfidence || 0.55, maxSec }, [prep.samples.buffer],
             (m) => { chordDone = m.done; chordTotal = Math.max(1, m.total); report(); });
         }
-        const msList = await Promise.all(jobs); alive();
+        const [msList, { chords }] = await Promise.all([Promise.all(jobs), chordJob]); alive();
         analyzerPool.adapt(msList.reduce((a, b) => a + b, 0), performance.now() - tp, jobs.length);
-        const { chords } = await chordJob; alive();
 
         setStatus('Worker：合并音符…', 70);
         const { seq } = await run('post', { midi, conf, rms: prep.rms, thr: prep.thr, rmsMax: prep.rmsMax, hop, sr, frameSize: fs, smoothWin: o.smoothWin },
@@ -4567,15 +4717,14 @@ if (typeof module !== 'undefined') module.exports = { yin: yin, hps: hps, fft: f
     }
 
     // ---------- Render + downloads ----------
-    async function doRenderAndExport() {
-      if (!noteSeq?.length) return;
-      resetDownloads();
-
+    async function doRenderAndExport(current) {
       setStatus('离线渲染开始…', 75);
-      const rendered = await renderSequenceOffline(noteSeq, 44100);
+      const rendered = await renderSequenceOffline(noteSeq, 44100, current);
+      if (!current()) return;
 
       setStatus('导出 WAV…', 86);
       const wavBlob = await wavEncodeAsync(rendered);
+      if (!current()) return;
       lastRenderedWavUrl = URL.createObjectURL(wavBlob);
       $('downloadWav').href = lastRenderedWavUrl;
       $('downloadWav').classList.remove('opacity-50','pointer-events-none');
@@ -4584,29 +4733,21 @@ if (typeof module !== 'undefined') module.exports = { yin: yin, hps: hps, fft: f
       try {
         setStatus('导出 MP3…（编码中，可能较慢）', 90);
         const mp3Blob = await mp3EncodeAsync(rendered, 128, (t)=>{
-          $('progress').style.width = `${90 + 10*t}%`;
+          if (current()) $('progress').style.width = `${90 + 10*t}%`;
         });
+        if (!current()) return;
         lastRenderedMp3Url = URL.createObjectURL(mp3Blob);
         $('downloadMp3').href = lastRenderedMp3Url;
         $('downloadMp3').classList.remove('opacity-50','pointer-events-none');
       } catch (e) {
+        if (!current()) return;
         // keep WAV available
         $('downloadMp3').classList.add('opacity-50','pointer-events-none');
         $('downloadMp3').href = '#';
         setStatus('MP3 编码失败（已保留 WAV）：' + (e?.message || e), 92);
       }
 
-      // MIDI/MusicXML
-      setStatus('导出 MIDI/MusicXML…', 98);
-      const midiBlob = exportMidi(noteSeq, 120);
-      const xmlBlob = exportMusicXML(noteSeq, 120);
-      lastMidiUrl = URL.createObjectURL(midiBlob);
-      lastXmlUrl = URL.createObjectURL(xmlBlob);
-      $('downloadMidi').href = lastMidiUrl;
-      $('downloadXml').href = lastXmlUrl;
-      $('downloadMidi').classList.remove('opacity-50','pointer-events-none');
-      $('downloadXml').classList.remove('opacity-50','pointer-events-none');
-
+      refreshSeqExportLinks({ preserveScore:true });
       $('audioPiano').src = lastRenderedWavUrl;
       // if MP3 failed, status was already set; don't overwrite with a misleading message
       const mp3Ok = !!lastRenderedMp3Url;
@@ -4631,8 +4772,8 @@ if (typeof module !== 'undefined') module.exports = { yin: yin, hps: hps, fft: f
     $('smooth').addEventListener('input', () => $('smoothLabel').textContent = String($('smooth').value));
 
     $('btnUnlock').addEventListener('click', async () => {
-      await ensureGestureUnlocked();
-      setStatus('音频已解锁（iOS 兼容模式）', null);
+      if (await ensureGestureUnlocked()) setStatus('音频已解锁（iOS 兼容模式）', null);
+      else setStatus('音频未能解锁，请重试。', null);
     });
     $('btnUnlockSkip').addEventListener('click', () => {
       $('gestureGate').classList.remove('show');
@@ -4647,31 +4788,29 @@ if (typeof module !== 'undefined') module.exports = { yin: yin, hps: hps, fft: f
     $('btnDisposeAudio').addEventListener('click', async () => {
       await audioHost.dispose();
       setStatus('已释放 AudioContext 与采样缓存（可重新启用）', null);
-      // also stop spectrum
-      stopSpectrum();
     });
 
     $('btnLoadSamples').addEventListener('click', async () => {
       try {
-        await ensureGestureUnlocked();
-        audioHost.ensure();
+        if (!await ensureGestureUnlocked()) { showGestureGate(); return; }
         if (!audioHost.samplePiano) audioHost.samplePiano = new SamplePiano(audioHost.ctx);
         if (audioHost.samplePiano.loaded) {
           setStatus('采样已加载（无需重复）', null);
           return;
         }
+        const piano = audioHost.samplePiano;
+        if (piano.loading) return; // The active load owns progress and completion.
         setStatus('加载钢琴采样中…（首次较慢）', 5);
-        await audioHost.samplePiano.load((p)=>{
-          setStatus(`加载钢琴采样… ${Math.round(p*100)}%`, 5 + 25*p);
+        await piano.load(p => {
+          if (piano === audioHost.samplePiano) setStatus(`加载钢琴采样… ${Math.round(p*100)}%`, 5 + 25*p);
         });
-        setStatus('采样加载完成：真实钢琴音色可用', 30);
+        if (piano === audioHost.samplePiano && piano.loaded) setStatus('采样加载完成：真实钢琴音色可用', 30);
       } catch (e) {
-        setStatus('采样加载失败：' + (e?.message || e), null);
+        if (e?.name !== 'AbortError') setStatus('采样加载失败：' + (e?.message || e), null);
       }
     });
 
     $('btnPanic').addEventListener('click', async () => {
-      await ensureGestureUnlocked();
       panic();
       setStatus('已执行 Panic：全部音符松开', null);
     });
@@ -4682,7 +4821,6 @@ if (typeof module !== 'undefined') module.exports = { yin: yin, hps: hps, fft: f
     });
 
     $('btnDemo').addEventListener('click', async () => {
-      await ensureGestureUnlocked();
       const base = 60;
       const scale = [0,2,4,5,7,9,11,12];
       const seq = [];
@@ -4691,110 +4829,103 @@ if (typeof module !== 'undefined') module.exports = { yin: yin, hps: hps, fft: f
       await playSequence(seq);
     });
 
-    $('fileInput').addEventListener('change', async (e) => {
-      const file = e.target.files?.[0];
-      if (!file) return;
-
-      const selection = ++audioLoadId; PianoStudio.abort();
-      ++analyzeSeq;
-      resetWorker();
-      // Invalidate the previous audio synchronously, even when this selection is later rejected.
-      decodedBuffer=null;
-      $('btnDecode').disabled=true;
-      $('btnAnalyze').disabled=true;
-      $('btnPlayOriginal').disabled=true;
-      try { $('audioOriginal').pause(); } catch {}
-      // Guard: prevent MIDI misupload into audio slot
-      const kind = await detectFileKind(file);
-      if (selection !== audioLoadId) return;
-      if (kind === 'midi') {
-        rejectFileSelection($('fileInput'), $('fileMeta'), `检测到 MIDI 文件：${file.name}。请使用下方 “上传 MIDI” 区域加载。`);
-        $('btnDecode').disabled = true;
-        return;
-      }
-      if (!isMediaKind(kind)) {
-        rejectFileSelection($('fileInput'), $('fileMeta'), `不支持该文件类型：${file.name}。请选择 MP3、WAV、FLAC、Ogg、MP4/M4A 或 WebM。`);
-        $('btnDecode').disabled = true;
-        return;
-      }
-
-      $('fileMeta').textContent = `${file.name} (${(file.size/1024/1024).toFixed(2)} MB)`;
-      $('btnDecode').disabled = false;
-      $('btnPlayOriginal').disabled = true;
-      $('btnAnalyze').disabled = true;
+    function beginLoad(input, file) {
+      const selection = ++audioLoadId;
       decodedBuffer = null;
+      cancelAnalysis();
+      stopSequencePlayback(true);
+      $('btnPlayOriginal').disabled = true;
+      return () => selection === audioLoadId && input.files?.[0] === file;
+    }
+
+    function clearImportedState() {
+      stopSpectrum();
+      resetOriginalMedia();
+      resetAudioDownloads();
       noteSeq = [];
       chordSeq = [];
-      resetDownloads();
-      refreshResultPanels();
-      redrawTimeline();
-      setStatus('已选择音频文件，点击“解码音频”', 0);
-    });
-
-    // ---------- MIDI import + sheet music ----------
-    $('midiInput').addEventListener('change', async (e) => {
-      const file = e.target.files?.[0];
-      if (!file) return;
-
-      const selection=++audioLoadId; PianoStudio.abort();
-      ++analyzeSeq;resetWorker();
-      decodedBuffer=null;$('btnAnalyze').disabled=true;$('btnDecode').disabled=true;
-      $('btnPlayOriginal').disabled=true;$('btnLoadMidi').disabled=true;
-      // Guard: accept MIDI only in its picker.
-      const kind = await detectFileKind(file);
-      if(selection!==audioLoadId)return;
-      if (isMediaKind(kind)) {
-        rejectFileSelection($('midiInput'), $('midiMeta'), `这是音频或视频：${file.name}。请使用「选择音频或视频」，不是「选择 MIDI」。`);
-        $('btnLoadMidi').disabled = true;
-        return;
-      }
-      if (kind !== 'midi') {
-        rejectFileSelection($('midiInput'), $('midiMeta'), `文件不是 MIDI：${file.name}。请上传 .mid/.midi。`);
-        $('btnLoadMidi').disabled = true;
-        return;
-      }
-
-      $('midiMeta').textContent = `${file.name} (${(file.size/1024/1024).toFixed(2)} MB)`;
-      $('btnLoadMidi').disabled = false;
+      activeScoreMeta = lastMidiObj = lastMidiFileSig = null;
+      midiTempoBpm = 120;
+      applyMidiOptions();
+      credit('Untitled');
+      for (const id of scoreFields) $(id).value = '';
       $('selMidiTrack').disabled = true;
       $('selMidiTrack').innerHTML = '<option value="-1" selected>全部轨道</option>';
-      // do not auto-parse until user clicks (keeps UI responsive)
-      setStatus('已选择 MIDI：点击“加载 MIDI → 音符/琴谱”', 0);
-    });
+      $('btnScoreRender').disabled = true;
+      $('renderMeta').textContent = '—';
+      tl.selectedIndex = -1;
+      tl.drag = null;
+      tl.scrollX = 0;
+      history.past.length = history.future.length = 0;
+      history.current = null;
+      updateUndoRedoUI();
+      refreshSeqExportLinks();
+      refreshResultPanels();
+      updateActionButtons();
+      redrawTimeline();
+    }
+
+    for (const midi of [false, true]) {
+      const input = $(midi ? 'midiInput' : 'fileInput');
+      const meta = $(midi ? 'midiMeta' : 'fileMeta');
+      const button = $(midi ? 'btnLoadMidi' : 'btnDecode');
+      input.addEventListener('change', async () => {
+        const file = input.files?.[0];
+        if (!file) return;
+        const current = beginLoad(input, file);
+        $('btnDecode').disabled = $('btnLoadMidi').disabled = true;
+        $(midi ? 'fileInput' : 'midiInput').value = '';
+        $('fileMeta').textContent = '未选择文件';
+        $('midiMeta').textContent = '未选择 MIDI';
+        $('fileMeta').dataset.state = $('midiMeta').dataset.state = 'empty';
+        clearImportedState();
+        setStatus('检查文件…', 0);
+        const kind = await detectFileKind(file);
+        if (!current()) return;
+        if (midi ? kind !== 'midi' : !isMediaKind(kind)) {
+          const reason = midi
+            ? (isMediaKind(kind) ? `这是音频或视频：${file.name}。请使用「选择音频或视频」，不是「选择 MIDI」。` : `文件不是 MIDI：${file.name}。请上传 .mid/.midi。`)
+            : (kind === 'midi' ? `检测到 MIDI 文件：${file.name}。请使用「选择 MIDI」。` : `不支持该文件类型：${file.name}。请选择 MP3、WAV、FLAC、Ogg、MP4/M4A 或 WebM。`);
+          rejectFileSelection(input, meta, reason);
+          return;
+        }
+        meta.textContent = `${file.name} (${(file.size/1024/1024).toFixed(2)} MB)`;
+        button.disabled = false;
+        button.click();
+      });
+    }
 
     $('btnLoadMidi').addEventListener('click', async () => {
-      const file = $('midiInput').files?.[0];
-      if (!file) return;
-
-      const kind = await detectFileKind(file);
-      if (kind !== 'midi') {
-        setStatus(`无法加载：文件不是 MIDI（检测为 ${kind}）。请重新选择 .mid/.midi。`, 0);
-        return;
-      }
-
+      const input = $('midiInput'), file = input.files?.[0];
+      if (!file || $('btnLoadMidi').disabled) return;
+      const current = beginLoad(input, file);
+      $('btnLoadMidi').disabled = true;
+      $('midiMeta').dataset.state = 'loading';
       try {
-        $('btnLoadMidi').disabled = true;
+        const kind = await detectFileKind(file);
+        if (!current()) return;
+        if (kind !== 'midi') throw new Error('文件不是 MIDI，请重新选择 .mid/.midi。');
         credit(deriveTitleFromFilename(file.name));
         setStatus('解析 MIDI…', 8);
 
-        // Parse MIDI (cache by signature)
         const sig = midiFileSignature(file);
         if (!lastMidiObj || sig !== lastMidiFileSig) {
-          lastMidiObj = await parseMidiFile(file);
-          for(const id of ['scorePickup','scoreRepeatFrom','scoreRepeatTo']) $(id).value='';
+          const midi = await parseMidiFile(file, current);
+          if (!current()) return;
+          lastMidiObj = midi;
           lastMidiFileSig = sig;
-          populateMidiTrackSelect(lastMidiObj);
+          const tempo = midi.header?.tempos?.[0]?.bpm || midi.header?.tempo;
+          midiTempoBpm = Number.isFinite(tempo) && tempo > 0 ? tempo : 120;
+          $('scoreZoom').value = '0.85';
+          populateMidiTrackSelect(midi);
         }
+        $('selMidiTrack').disabled = false;
 
         // Build note sequence from selected tracks (multi-select)
         const trackSel = getSelectedMidiTrackIndices();
         activeScoreMeta = lastMidiObj.scoreMeta;
         noteSeq = midiToNoteSeq(lastMidiObj, trackSel);
         chordSeq = [];
-
-        // MIDI import does not require decodedBuffer
-        decodedBuffer = null;
-        $('btnAnalyze').disabled = true;
 
         // Meta for panels/history
         const durationSec = noteSeq.reduce((mx,n)=>Math.max(mx, n.start + n.dur), 0);
@@ -4812,34 +4943,52 @@ if (typeof module !== 'undefined') module.exports = { yin: yin, hps: hps, fft: f
         refreshResultPanels(meta);
         redrawTimeline();
         updateActionButtons();
-        // Render sheet music from current sequence
-        await renderScoreFromCurrentSeq();
-
-        $('btnScoreRender').disabled = false;
-        setStatus(`MIDI 已加载：导入 ${meta.notes} 音`, 100);
+        $('midiMeta').dataset.state = 'loaded';
+        if (noteSeq.length) {
+          document.dispatchEvent(new CustomEvent('transcription-ready', { detail:'midi' }));
+          const notes = noteSeq;
+          const rendered = await renderScoreFromCurrentSeq();
+          // The MIDI remains editable, but keep any score failure (or newer status) visible.
+          if (!rendered || !current() || notes !== noteSeq) return;
+        }
+        setStatus((meta.notes ? `MIDI 已加载：导入 ${meta.notes} 音` : noMidiNotes()) + (lastMidiObj.metaWarning || ''), 100);
       } catch (e) {
-        setStatus('加载 MIDI 失败：' + (e?.message || e), 0);
+        if (current()) {
+          $('midiMeta').dataset.state = 'error';
+          setStatus('加载 MIDI 失败：' + (e?.message || e), 0);
+        }
       } finally {
-        $('btnLoadMidi').disabled = false;
+        if (current()) $('btnLoadMidi').disabled = false;
       }
     });
 
+    function noMidiNotes() {
+      return $('includeMidiDrums') && !$('includeMidiDrums').checked
+        ? '未找到可导入音符；如需鼓音请勾选包含第 10 通道。'
+        : '未找到可导入音符，请检查轨道选择。';
+    }
     $('selMidiTrack').addEventListener('change', async () => {
-      if (!lastMidiObj) return;
+      if (!lastMidiObj || $('selMidiTrack').disabled) return;
       // Normalize multi-select rules and rebuild sequence
       const trackSel = getSelectedMidiTrackIndices();
       activeScoreMeta = lastMidiObj.scoreMeta;
-        noteSeq = midiToNoteSeq(lastMidiObj, trackSel);
+      noteSeq = midiToNoteSeq(lastMidiObj, trackSel);
       chordSeq = [];
       pushHistory('更新 MIDI 轨道选择');
       refreshResultPanels({ source: 'midi', durationSec: noteSeq.reduce((mx,n)=>Math.max(mx, n.start + n.dur), 0), tempoBpm: midiTempoBpm, notes: noteSeq.length });
       redrawTimeline();
       updateActionButtons();
-      await renderScoreFromCurrentSeq();
+      if (noteSeq.length) await renderScoreFromCurrentSeq();
+      else setStatus(noMidiNotes(), 0);
     });
 
-    for(const id of ['scorePickup','scoreRepeatFrom','scoreRepeatTo'])
-      $(id).addEventListener('change',()=>{refreshSeqExportLinks();setStatus('谱面设置已更新，请重新渲染。');});
+    for (const id of scoreFields) {
+      $(id).addEventListener('change', () => {
+        if (noteSeq.length) pushHistory('更新谱面设置');
+        else refreshSeqExportLinks();
+        setStatus('谱面设置已更新，请重新渲染。');
+      });
+    }
     $('btnScoreRender').addEventListener('click', async () => {
       await renderScoreFromCurrentSeq();
     });
@@ -4848,7 +4997,6 @@ if (typeof module !== 'undefined') module.exports = { yin: yin, hps: hps, fft: f
       if (!noteSeq?.length) return;
       try {
         await playSequence(noteSeq);
-        setStatus(`琴谱试听中…（${scoreTitle || 'Untitled'}）`, null);
       } catch (e) {
         setStatus('琴谱试听失败：' + (e?.message || e), null);
       }
@@ -4863,26 +5011,21 @@ if (typeof module !== 'undefined') module.exports = { yin: yin, hps: hps, fft: f
       updateScoreMeta();
     });
 
-    $('btnScoreFit').addEventListener('click', async () => {
-      const inst = ensureOSMD();
-      if (!inst || !lastScoreXmlText) return;
-      // Fit the first page width to container
-      const wrap = $('scoreContainer')?.parentElement;
-      const svg = document.querySelector('#scoreContainer svg');
-      if (!wrap || !svg) return;
-      const wrapW = wrap.clientWidth - 24;
-      const svgW = svg.getBoundingClientRect().width || wrapW;
-      const cur = Number($('scoreZoom').value);
-      const next = clamp(cur * (wrapW / Math.max(1, svgW)), 0.5, 2.0);
-      $('scoreZoom').value = String(next.toFixed(2));
-      try { inst.Zoom = next; } catch (e) { try { inst.setZoom(next); } catch (e2) {} }
-      try { inst.render(); } catch (e) { await renderScoreFromXml(lastScoreXmlText); }
-      updateScoreMeta();
+    $('btnScoreFit').addEventListener('click', () => {
+      if (!lastScoreXmlText || scoreExportBusy) return;
+      const container = $('scoreContainer'), slider = $('scoreZoom');
+      const style = getComputedStyle(container);
+      const width = container.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+      if (width <= 0) return;
+      // A4 at 96 CSS pixels/inch. OSMD changes layout with zoom; never feed the
+      // current rendered page width back into the next zoom calculation.
+      slider.value = String(clamp(width / (210*96/25.4), Number(slider.min), Number(slider.max)));
+      slider.dispatchEvent(new Event('input'));
     });
 
     $('btnExportScorePng').addEventListener('click', async () => {
       try {
-        const mode = $('selScoreExportRange')?.value || 'first';
+        const mode = $('selScoreExportRange')?.value || 'current';
         const all = (mode === 'all');
         await exportScoreAsPng(all);
       } catch (e) {
@@ -4898,43 +5041,40 @@ if (typeof module !== 'undefined') module.exports = { yin: yin, hps: hps, fft: f
       }
     });
 
-    // ========== 通用错误处理包装器 ==========
-    function asyncButtonHandler(handler, errorPrefix = '操作') {
-      return async function(...args) {
-        try {
-          return await handler.apply(this, args);
-        } catch (e) {
-          console.error(`[${errorPrefix}失败]`, e);
-          const msg = e?.message || String(e);
-          setStatus(`❌ ${errorPrefix}失败: ${msg.slice(0, 100)}`, 0);
-        }
-      };
-    }
-
-    $('btnDecode').addEventListener('click', asyncButtonHandler(async () => {
-      const file = $('fileInput').files?.[0];
-      if (!file) return;
-
-      const selection=audioLoadId;
-      const current=()=>selection===audioLoadId && $('fileInput').files?.[0]===file;
-      $('btnDecode').disabled=true;
+    $('btnDecode').addEventListener('click', async () => {
+      const input = $('fileInput'), file = input.files?.[0];
+      if (!file || $('btnDecode').disabled) return;
+      const current = beginLoad(input, file);
+      $('btnDecode').disabled = true;
+      $('fileMeta').dataset.state = 'loading';
       try {
-        const kind=await detectFileKind(file);
-        if(!current())return;
-        if (!isMediaKind(kind)) {setStatus('无法解码该文件类型，请改选本机可解码的音频或视频。',0);return;}
-        await decodeSelectedFile(file, kind);
-        if(current()) $('btnAnalyze').disabled=false;
-      } catch(error) {
-        if(current()) throw error;
+        // A manual re-decode of the same file must also invalidate old results.
+        if (originalObjectUrl || history.current) clearImportedState();
+        credit(deriveTitleFromFilename(file.name));
+        const kind = await detectFileKind(file);
+        if (!current()) return;
+        if (!isMediaKind(kind)) throw new Error('无法解码该文件类型，请改选本机可解码的音频或视频。');
+        await decodeSelectedFile(file, kind, current);
+        if (current()) $('fileMeta').dataset.state = 'loaded';
+      } catch (error) {
+        if (current()) {
+          $('fileMeta').dataset.state = 'error';
+          setStatus('❌ 解码失败: ' + (error?.message || error), 0);
+        }
       } finally {
-        if(current()) $('btnDecode').disabled=false;
+        if (current()) $('btnDecode').disabled = false;
       }
-    }, '解码'));
+    });
 
     $('btnPlayOriginal').addEventListener('click', async () => {
       const a = $('audioOriginal');
       try {
-        await ensureGestureUnlocked();
+        if (!await ensureGestureUnlocked()) { showGestureGate(); return; }
+        if (a !== $('audioOriginal')) return;
+        if (audioHost.mediaEl !== a) {
+          audioHost.attachMediaElementForSpectrum(a);
+          startSpectrum();
+        }
         // if stuck/not loaded, force reload
         if (a.readyState === 0 || !isFinite(a.duration)) {
           try { a.load(); } catch (e) {}
@@ -4943,12 +5083,12 @@ if (typeof module !== 'undefined') module.exports = { yin: yin, hps: hps, fft: f
       } catch (e) {
         // iOS Safari can get into a stuck state: re-assign src then load
         try {
-          if (originalObjectUrl) {
+          if (originalObjectUrl && a === $('audioOriginal')) {
             a.pause();
             a.src = originalObjectUrl;
             a.load();
-            await ensureGestureUnlocked();
-            await a.play();
+            if (!await ensureGestureUnlocked()) { showGestureGate(); return; }
+            if (a === $('audioOriginal')) await a.play();
             return;
           }
         } catch (e2) {}
@@ -4956,45 +5096,48 @@ if (typeof module !== 'undefined') module.exports = { yin: yin, hps: hps, fft: f
       }
     });
 
-    $('cancelAnalysis')?.addEventListener('click',()=>{
-      ++analyzeSeq; PianoStudio.abort(); analyzerPool.cancel('analyze','分析已取消');
-      $('cancelAnalysis').disabled=true; setStatus('分析已取消；可以重新分析。',0);
+    // beforeunload can run before a canceled navigation or a BFCache freeze.
+    // Register one exit handler, using the older event only without pagehide.
+    function releasePage() {
+      ++audioLoadId;
+      ++renderRevision;
+      ++scoreRevision;
+      ++analyzeSeq;
+      PianoStudio.abort();
+      // dispose() calls panic() -> stopSequencePlayback(true), stops spectrum
+      // and closes a live AudioContext. Do not recreate the media node on exit.
+      audioHost.dispose({ exiting:true }).catch(e => console.warn('[清理]', e));
+      analyzerPool.terminate();
+      for (const url of [originalObjectUrl,lastRenderedWavUrl,lastRenderedMp3Url]) revokeUrl(url);
+      wavesurfer?.destroy();
+    }
+    if ('onpagehide' in window) {
+      window.addEventListener('pagehide', e => {
+        if (e.persisted) panic();
+        else releasePage();
+      });
+    } else {
+      window.addEventListener('beforeunload', releasePage, { once:true });
+    }
+
+    $('cancelAnalysis')?.addEventListener('click', () => {
+      cancelAnalysis();
+      setStatus('分析已取消；可以重新分析。', 0);
     });
     $('btnAnalyze').addEventListener('click', async () => {
-      if (!decodedBuffer) return;
-      if($('cancelAnalysis'))$('cancelAnalysis').disabled=false;
-      resetDownloads();
-
-    // ========== 页面卸载清理（防止内存泄漏） ==========
-    window.addEventListener('beforeunload', () => {
+      if (!decodedBuffer || analyzeBusy) return;
+      const expectedRun = ++analyzeSeq;
+      setAnalyzeBusy(true);
       try {
-        stopFallAnimation();
-        stopSpectrum();
-        if (analyzerWorker) analyzerWorker.terminate();
-        if (audioHost?.ctx?.state !== 'closed') audioHost.ctx.close();
-        revokeUrl(originalObjectUrl);
-        revokeUrl(lastRenderedWavUrl);
-        revokeUrl(lastRenderedMp3Url);
-        revokeUrl(lastMidiUrl);
-        revokeUrl(lastXmlUrl);
-        if (wavesurfer) wavesurfer.destroy();
-      } catch (e) { console.warn('[清理]', e); }
-    });
-    console.log('[优化版本] 错误保护+超时+帧率限制+内存管理已启用');
-
-      $('btnAnalyze').disabled = true;
-      setStatus('准备分析…', 20);
-
-      const opts = getParamsFromUI(), expectedRun = analyzeSeq + 1;
-      try {
+        setStatus('准备分析…', 20);
+        const opts = getParamsFromUI();
         const local = PianoStudio.active;
         if(local) {
-          ++analyzeSeq;
           setStatus('在本机提取主旋律…', 30);
         }
         const { seq, chords, meta } = local
           ? await PianoStudio.analyze($('fileInput').files[0])
-          : await analyzeInWorker(decodedBuffer, opts);
+          : await analyzeInWorker(decodedBuffer, opts, expectedRun);
         if(expectedRun!==analyzeSeq)return;
         if(local && !seq.length)throw new Error('未检出主旋律，请换个模式或片段。');
         chordSeq = chords || [];
@@ -5010,14 +5153,15 @@ if (typeof module !== 'undefined') module.exports = { yin: yin, hps: hps, fft: f
         refreshResultPanels(meta);
         redrawTimeline();
         updateActionButtons();
+        if (noteSeq.length) document.dispatchEvent(new CustomEvent('transcription-ready', { detail:'analysis' }));
         setStatus(local ? `分析完成：主旋律草稿 ${seq.length} 音 · ${meta.ms}ms，请试听校对` : `分析完成：识别 ${noteSeq.length} 音，和弦 ${chordSeq.length}，耗时 ${meta.ms}ms${meta.engine ? '（' + meta.engine + '）' : ''}`, 100);
       } catch (e) {
-        if(expectedRun===analyzeSeq) setStatus('分析失败：' + (e?.message || e), 0);
-      } finally {
-        if(expectedRun===analyzeSeq || $('cancelAnalysis').disabled) {
-          $('cancelAnalysis').disabled=true;
-          updateActionButtons();
+        if (expectedRun === analyzeSeq) {
+          analyzerPool.cancel('analyze', '分析失败');
+          setStatus('分析失败：' + (e?.message || e), 0);
         }
+      } finally {
+        if (expectedRun === analyzeSeq) setAnalyzeBusy(false);
       }
     });
 
@@ -5025,22 +5169,25 @@ if (typeof module !== 'undefined') module.exports = { yin: yin, hps: hps, fft: f
       if (!noteSeq?.length) return;
       try {
         await playSequence(noteSeq);
-        setStatus('已播放：钢琴结果（实时采样/合成）', null);
       } catch (e) {
         setStatus('播放失败：' + (e?.message || e), null);
       }
     });
 
     $('btnRender').addEventListener('click', async () => {
-      if (!noteSeq?.length) return;
+      if (!noteSeq?.length || renderBusy) return;
+      resetAudioDownloads();
+      renderBusy = true;
+      updateActionButtons();
+      const job = renderRevision, current = () => job === renderRevision;
       try {
-        $('btnRender').disabled = true;
         await ensureGestureUnlocked();
-        await doRenderAndExport();
+        if (current()) await doRenderAndExport(current);
       } catch (e) {
-        setStatus('渲染/导出失败：' + (e?.message || e), 0);
+        if (current()) setStatus('渲染/导出失败：' + (e?.message || e), 0);
       } finally {
-        $('btnRender').disabled = false;
+        if (current()) renderBusy = false;
+        updateActionButtons();
       }
     });
 
@@ -5092,11 +5239,15 @@ if (typeof module !== 'undefined') module.exports = { yin: yin, hps: hps, fft: f
     });
 
     $('btnPresetSave').addEventListener('click', () => {
-      const name = prompt('请输入预设名称：');
+      const name = prompt('请输入预设名称：')?.trim();
       if (!name) return;
+      if (name.startsWith('builtin_') || name === '__proto__') {
+        setStatus('该名称为内置预设或保留名称，请换一个名称。', 0);
+        return;
+      }
       const presets = loadPresets();
       presets[name] = getParamsFromUI();
-      savePresets(presets);
+      if (!savePresets(presets)) return;
       refreshPresetSelect();
       $('selPreset').value = name;
       setStatus(`已保存预设：${name}`, null);
@@ -5109,7 +5260,7 @@ if (typeof module !== 'undefined') module.exports = { yin: yin, hps: hps, fft: f
       if (!presets[key]) return;
       if (!confirm(`删除预设“${key}”？`)) return;
       delete presets[key];
-      savePresets(presets);
+      if (!savePresets(presets)) return;
       refreshPresetSelect();
       setStatus('已删除预设', null);
     });
@@ -5119,7 +5270,13 @@ if (typeof module !== 'undefined') module.exports = { yin: yin, hps: hps, fft: f
       tl.zoom = Number($('zoom').value);
       redrawTimeline();
     });
-    $('btnQuantize').addEventListener('click', () => quantizeSeq(0.25));
+    for (const id of ['includeMidiDrums', 'selMidiHands']) {
+      $(id).addEventListener('change', () => {
+        const tracks = $('selMidiTrack');
+        if (!tracks.disabled) tracks.dispatchEvent(new Event('change'));
+      });
+    }
+    $('btnQuantize').addEventListener('click', () => quantizeSeq());
     $('btnHumanize').addEventListener('click', () => humanizeSeq(0.012));
 
     // ---------- Init ----------
