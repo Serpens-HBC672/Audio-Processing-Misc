@@ -3,7 +3,6 @@ import midiToNoteSeq from '../src/midi-notes.cjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import Midi from '../src/mini-midi.cjs';
-import analysis from '../src/analysis.cjs';
 import score from '../src/score-kernel.js';
 
 const [file, dir, playable, xml, title, composer] = process.argv.slice(2);
@@ -43,7 +42,19 @@ for (const p of sustain) {
   end=p.end;
 }
 notes.sort((a,b)=>a.start-b.start||a.midi-b.midi);
-if(playable==='true') {
+if (playable==='native') {
+  // Send only the four numeric fields. Rust returns (source index, hand, duration).
+  const request=notes.map(n=>[n.midi,n.start,n.dur,n.vel]);
+  await new Promise((resolve,reject)=>process.stdout.write(JSON.stringify(request)+'\n',
+    err=>err?reject(err):resolve()));
+  let response='';
+  process.stdin.setEncoding('utf8');
+  for await (const chunk of process.stdin) response+=chunk;
+  notes=JSON.parse(response).map(([i,hand,dur])=>({
+    ...notes[i], hand:hand===0?'left':'right', dur
+  }));
+} else if(playable==='true') {
+  const analysis=(await import('../src/analysis.cjs')).default;
   const result=analysis.reduceForPiano(notes);
   console.error('Two-hand reduction, dropped:',result.dropped);
   notes=result.seq.sort((a,b)=>a.start-b.start||a.midi-b.midi);

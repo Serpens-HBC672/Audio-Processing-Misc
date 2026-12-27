@@ -1,4 +1,7 @@
 //! Repository-local command. Engines run as separate processes and exchange files.
+mod media;
+mod reduce;
+mod roll;
 mod samples;
 use anyhow::{ensure, Context, Result};
 use clap::{Parser, Subcommand, ValueEnum};
@@ -33,7 +36,7 @@ enum Action {
         only: Vec<String>,
     },
     /// Convert a local media file, MIDI or note JSON into a new directory.
-    Convert(Job),
+    Convert(Box<Job>),
 }
 #[derive(clap::Args)]
 struct Job {
@@ -56,6 +59,12 @@ struct Job {
     fps: String,
     #[arg(long,default_value="libx264", value_parser=["libx264","h264_nvenc","h264_qsv","h264_amf"])]
     encoder: String,
+    /// Native YUV renderer or the original RGBA / Skia animation.
+    #[arg(long,default_value="native", value_parser=["native","canvas"])]
+    renderer: String,
+    /// Disable key glows and sparks while preserving key highlights.
+    #[arg(long)]
+    no_effects: bool,
     #[arg(long, default_value = "")]
     title: String,
     #[arg(long, default_value = "")]
@@ -75,6 +84,8 @@ enum Model {
     Tsumugi,
     TsumugiCover,
     Etude,
+    Yourmt3,
+    MrMt3,
 }
 #[derive(Clone, ValueEnum, PartialEq)]
 enum Format {
@@ -214,11 +225,7 @@ impl Job {
                     ]))?;
                 prefix.with_extension("json")
             } else {
-                run(Command::new("node")
-                    .arg("tools/decode.mjs")
-                    .arg(input)
-                    .arg(out.join("input.wav"))
-                    .arg(self.seconds.to_string()))?;
+                media::decode(&input, &out.join("input.wav"), self.seconds)?;
                 run(Command::new(python)
                     .args(["tools/models.py", name])
                     .arg(&out)
@@ -227,14 +234,20 @@ impl Job {
             }
         };
         let kernel = self.score == "kernel" && (self.has(Format::Xml) || self.has(Format::Pdf));
-        run(Command::new("node")
+        let mut prepare = Command::new("node");
+        prepare
             .arg("tools/prepare.mjs")
             .arg(source)
             .arg(&out)
-            .arg(self.playable.to_string())
+            .arg(if self.playable { "native" } else { "false" })
             .arg(kernel.to_string())
             .arg(&self.title)
-            .arg(&self.artist))?;
+            .arg(&self.artist);
+        if self.playable {
+            reduce::prepare(&mut prepare)?;
+        } else {
+            run(&mut prepare)?;
+        }
         let song: Song = serde_json::from_slice(&fs::read(out.join("piano.json"))?)?;
         if self.score == "perf2score" {
             run(Command::new(python)
@@ -279,26 +292,15 @@ impl Job {
     fn movie(&self, out: &Path, song: &Song, shift: f64, frames: u32, fps: u32) -> Result<()> {
         let height = self.height.parse::<u32>()?;
         let size = format!("{}x{height}", height * 16 / 9);
-        let events: Vec<_> = song
-            .notes
-            .iter()
-            .map(|n| {
-                (
-                    n.start + shift,
-                    n.start + shift + n.dur,
-                    n.midi,
-                    n.vel,
-                    n.hand.as_deref().unwrap_or(""),
-                )
-            })
-            .collect();
         let style = if self.title.is_empty() && self.artist.is_empty() {
             "none"
         } else {
             "banner"
         };
-        let job = serde_json::json!({"frames":frames,"fps":fps,"height":height,"events":events,"effects":true,"labels":false,
-          "card":{"style":style,"title":self.title,"artist":self.artist}});
+        let card = serde_json::json!({"style":style,"title":self.title,"artist":self.artist});
+        let native = self.renderer == "native";
+        let start = Instant::now();
+        eprintln!("Rendering with {}", self.renderer);
         let mut ff = Command::new("ffmpeg");
         ff.args([
             "-nostdin",
@@ -309,7 +311,7 @@ impl Job {
             "-f",
             "rawvideo",
             "-pixel_format",
-            "rgba",
+            if native { "yuv420p" } else { "rgba" },
             "-video_size",
             &size,
             "-framerate",
@@ -323,28 +325,63 @@ impl Job {
         if self.encoder == "libx264" {
             ff.args(["-preset", "veryfast", "-crf", "18"]);
         }
-        let start = Instant::now();
-        let mut writer = Command::new("node")
-            .arg("desktop/roll-frames.cjs")
-            .stdin(Stdio::piped())
-            .stdout(Stdio::piped())
-            .spawn()?;
-        ff.stdin(writer.stdout.take().unwrap())
-            .args(["-pix_fmt","yuv420p","-c:a","aac","-b:a","160k","-movflags","+faststart","-metadata",
+        ff.args(["-pix_fmt","yuv420p","-c:a","aac","-b:a","160k","-movflags","+faststart","-metadata",
             "comment=Salamander Grand Piano by Alexander Holm (CC BY 3.0), https://sfzinstruments.github.io/pianos/salamander/ (resampled, mixed)"])
             .arg(out.join("encoding.mp4"));
-        // Move the pipe into FFmpeg. Don't retain a reader on early encoder exit.
-        let result = (|| -> Result<()> {
-            serde_json::to_writer(writer.stdin.take().unwrap(), &job)?;
-            run(&mut ff)
-        })();
-        drop(ff);
-        if result.is_err() {
-            let _ = writer.kill();
+        if native {
+            let stage = roll::Roll::load(height, &card)?;
+            let mut encoder = ff
+                .stdin(Stdio::piped())
+                .spawn()
+                .context("Could not start FFmpeg")?;
+            let result = stage.write(
+                song,
+                shift,
+                frames,
+                fps,
+                !self.no_effects,
+                encoder.stdin.take().unwrap(),
+            );
+            if result.is_err() {
+                let _ = encoder.kill();
+            }
+            let status = encoder.wait()?;
+            result.context("Failed writing video to FFmpeg")?;
+            ensure!(status.success(), "FFmpeg exited with {status}");
+        } else {
+            let events: Vec<_> = song
+                .notes
+                .iter()
+                .map(|n| {
+                    (
+                        n.start + shift,
+                        n.start + shift + n.dur,
+                        n.midi,
+                        n.vel,
+                        n.hand.as_deref().unwrap_or(""),
+                    )
+                })
+                .collect();
+            let job = serde_json::json!({"frames":frames,"fps":fps,"height":height,"events":events,"effects":!self.no_effects,"labels":false,"card":card});
+            let mut writer = Command::new("node")
+                .arg("desktop/roll-frames.cjs")
+                .stdin(Stdio::piped())
+                .stdout(Stdio::piped())
+                .spawn()?;
+            ff.stdin(writer.stdout.take().unwrap());
+            // Move the pipe into FFmpeg. Don't retain a reader on early encoder exit.
+            let result = (|| -> Result<()> {
+                serde_json::to_writer(writer.stdin.take().unwrap(), &job)?;
+                run(&mut ff)
+            })();
+            drop(ff);
+            if result.is_err() {
+                let _ = writer.kill();
+            }
+            let status = writer.wait()?;
+            result?;
+            ensure!(status.success(), "Frame renderer failed: {status}");
         }
-        let status = writer.wait()?;
-        result?;
-        ensure!(status.success(), "Frame renderer failed: {status}");
         fs::rename(out.join("encoding.mp4"), out.join("piano.mp4"))?;
         eprintln!(
             "{frames} frames ({:.1} fps)",

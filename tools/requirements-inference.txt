@@ -9,3 +9,4 @@ symusic==0.6.0
 safetensors==0.8.0
 huggingface-hub==0.36.2
 tqdm
+PyYAML==6.0.2

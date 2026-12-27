@@ -548,9 +548,17 @@ function bpWindow(a, w, out, base) {
   return out;
 }
 // 把每个窗口的 [172][88] 输出裁掉两端各 15 帧后拼接，再裁到原音频长度对应的帧数
+function bpFrameCount(len22k, windows) {
+  return Math.min(Math.floor(len22k * (BP.FPS / BP.SR)), windows * (BP.NF - BP.OVERLAP_FRAMES));
+}
+function bpStoreWindow(out, w, part) {
+  var start = BP.OVERLAP_FRAMES / 2 * BP.NB, width = (BP.NF - BP.OVERLAP_FRAMES) * BP.NB;
+  var offset = w * width, n = Math.min(width, out.length - offset);
+  if (n > 0) out.set(part.subarray(start, start+n), offset);
+}
 function bpUnwrap(parts, len22k) {
-  var cut = BP.OVERLAP_FRAMES / 2, keep = BP.NF - 2 * cut, total = Math.floor(len22k * (BP.FPS / BP.SR)), T = Math.min(total, parts.length * keep), out = new Float32Array(T * BP.NB);
-  for (var w = 0; w < parts.length; w++) { var t0 = w * keep, n = Math.min(keep, T - t0); if (n <= 0) break; out.set(parts[w].subarray(cut * BP.NB, (cut + n) * BP.NB), t0 * BP.NB); }
+  var T = bpFrameCount(len22k, parts.length), out = new Float32Array(T * BP.NB);
+  for (var w = 0; w < parts.length; w++) bpStoreWindow(out, w, parts[w]);
   return { d: out, T: T };
 }
 function bpFramesToTime(n) {
@@ -566,14 +574,13 @@ function bpInferOnsets(on, fr, T) {
     for (var n = 1; n <= 2; n++) { var a = t - n >= 0 ? fr[(t - n) * NB + f] : 0, d = fr[t * NB + f] - a; if (d < v) v = d; }
     if (t < 2 || v < 0) v = 0; fd[t * NB + f] = v; if (v > maxFd) maxFd = v;
   }
-  var out = new Float32Array(T * NB);
-  for (i = 0; i < out.length; i++) { var s = maxFd > 0 ? maxOn * fd[i] / maxFd : 0; out[i] = on[i] > s ? on[i] : s; }
-  return out;
+  for (i = 0; i < fd.length; i++) { var s = maxFd > 0 ? maxOn * fd[i] / maxFd : 0; fd[i] = on[i] > s ? on[i] : s; }
+  return fd;
 }
 // frames/onsets: Float32Array(T*88)。返回 [{s, e, midi, amp}]（s/e 为帧号）
 function bpNotes(frames, onsets, T, o) {
   o = o || {}; var NB = BP.NB, onT = o.onset == null ? 0.5 : o.onset, frT = o.frame == null ? 0.3 : o.frame, minLen = o.minLen == null ? 11 : o.minLen, tol = o.energyTol || 11, melodia = o.melodia !== false;
-  frames = Float32Array.from(frames); onsets = Float32Array.from(onsets);
+  if (o.maxFreq || o.minFreq) { frames = Float32Array.from(frames); onsets = Float32Array.from(onsets); }
   function hz2idx(h) { return Math.round(12 * Math.log2(h / 440) + 69 - BP.MIDI_OFF); }
   if (o.maxFreq) { var mx = hz2idx(o.maxFreq); for (var t0 = 0; t0 < T; t0++) for (var f0 = Math.max(0, mx); f0 < NB; f0++) { onsets[t0 * NB + f0] = 0; frames[t0 * NB + f0] = 0; } }
   if (o.minFreq) { var mn = hz2idx(o.minFreq); for (var t1 = 0; t1 < T; t1++) for (var f1 = 0; f1 < Math.min(NB, mn); f1++) { onsets[t1 * NB + f1] = 0; frames[t1 * NB + f1] = 0; } }
@@ -591,9 +598,8 @@ function bpNotes(frames, onsets, T, o) {
   }
   if (melodia) {    var cand = []; for (i = 0; i < rem.length; i++) if (rem[i] > frT) cand.push(i);
     cand.sort(function (a, b) { return rem[b] - rem[a] || a - b; }); // 等价于反复取 argmax（能量只会被清零）
-    var vals = new Float32Array(cand.length); for (i = 0; i < cand.length; i++) vals[i] = rem[cand[i]]; // 排序键用初始值
     for (var c = 0; c < cand.length; c++) {
-      var idx = cand[c]; if (rem[idx] <= frT || rem[idx] !== vals[c]) continue; // 已被清零（或被前面的音符清零）
+      var idx = cand[c]; if (rem[idx] <= frT || rem[idx] !== frames[idx]) continue; // 已被清零（或被前面的音符清零）
       var im = Math.floor(idx / NB), fq = idx % NB; rem[idx] = 0;
       i = im + 1; k = 0; while (i < T - 1 && k < tol) { if (rem[i * NB + fq] < frT) k++; else k = 0; rem[i * NB + fq] = 0; if (fq < NB - 1) rem[i * NB + fq + 1] = 0; if (fq > 0) rem[i * NB + fq - 1] = 0; i++; }
       var iEnd = i - 1 - k;
@@ -636,8 +642,16 @@ function bpwinTask(m) { // 对 [w0,w1) 窗口跑网络；audio 是覆盖这些�
   var net = BPENG, win = new Float32Array(BP.N), notes = [], onsets = [], tr = [], t0 = performance.now();
   for (var w = m.w0; w < m.w1; w++) {
     bpWindow(m.audio, w, win, m.base);
-    var r = net.run(win), on = r[0].slice(), nt = r[1].slice();
-    onsets.push(on); notes.push(nt); tr.push(on.buffer, nt.buffer);
+    var r = net.run(win);
+    if (m.grid) {
+      // Copy the retained region before WASM reuses this output. Window ranges
+      // are disjoint even when several threads write to the same frame grid.
+      bpStoreWindow(m.grid.onsets, w, r[0]);
+      bpStoreWindow(m.grid.notes, w, r[1]);
+    } else {
+      var on = r[0].slice(), nt = r[1].slice();
+      onsets.push(on); notes.push(nt); tr.push(on.buffer, nt.buffer);
+    }
     globalThis.postMessage?.({ id: m.id, type: 'progress', done: w - m.w0 + 1, total: m.w1 - m.w0, engine: net.kind });
   }
   return { res: { notes: notes, onsets: onsets, ms: performance.now() - t0, engine: net.kind }, tr: tr };
@@ -697,7 +711,9 @@ function reduceForPiano(seq) {
   return {seq:output, dropped:changed};
 }
 function bpnotesTask(m) { // 拼接各窗口输出 → 音符事件 → 页面使用的 {midi,start,dur,vel}
-  var N = bpUnwrap(m.notes, m.len), O = bpUnwrap(m.onsets, m.len), ev = bpNotes(N.d, O.d, N.T, m.opts), tm = bpFramesToTime(N.T), seq = [];
+  var N = m.grid ? {d:m.grid.notes, T:m.grid.notes.length / BP.NB} : bpUnwrap(m.notes, m.len);
+  var onsets = m.grid ? m.grid.onsets : bpUnwrap(m.onsets, m.len).d;
+  var ev = bpNotes(N.d, onsets, N.T, m.opts), tm = bpFramesToTime(N.T), seq = [];
   for (var i = 0; i < ev.length; i++) {
     var st = Math.max(0, tm[ev[i].s]), en = tm[ev[i].e];
     seq.push({ midi: ev[i].midi, start: st, dur: Math.max(0.04, en - st), vel: clamp(ev[i].amp, 0.06, 1) });
@@ -716,4 +732,4 @@ if (typeof self !== 'undefined' && typeof self.postMessage === 'function') {
     catch (err) { postMessage({ id: m.id, type: 'error', error: String(err && err.message || err) }); }
   };
 }
-if (typeof module !== 'undefined') module.exports = { bpPrepare, bpWindowCount, reduceForPiano, yin: yin, hps: hps, fft: fft, resample: resample, TASKS: TASKS, chordScore: chordScore, medianI16: medianI16, POP: POP, CH_MASK: CH_MASK };
+if (typeof module !== 'undefined') module.exports = { bpPrepare, bpWindowCount, bpFrameCount, bpBins: BP.NB, reduceForPiano, yin: yin, hps: hps, fft: fft, resample: resample, TASKS: TASKS, chordScore: chordScore, medianI16: medianI16, POP: POP, CH_MASK: CH_MASK };

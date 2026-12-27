@@ -1,4 +1,4 @@
-"""Explicit, resumable by file, verified model downloads. Never called by convert."""
+"""Explicit, resumable by file, verified model downloads. Conversion uses verify-only mode."""
 import argparse
 import hashlib
 import os
@@ -7,10 +7,19 @@ import tempfile
 import shutil
 import urllib.request
 
-from models import HOME
+HOME = Path(os.environ.get("PIANO_MODELS", Path(__file__).resolve().parents[1] / "models")).resolve()
+YOURMT3 = "mc13_256_g4_all_v7_mt3f_sqr_rms_moe_wf4_n8k2_silu_rope_rp_b36_nops"
 
 V2 = "anime-song/tsumugi-piano-cover-v2/resolve/bd9ad18e8ce6fa0c4f2f7c29715a039359e19db0"
 SOURCES = {
+    "mr-mt3": ("gudgud1014/MR-MT3/resolve/4605c926496b29391a22913f5afc6f49b0f66067", "mr-weights", {
+        "scratch/exp_segmemV2_prev_context=64_prevaug_frame=3.ckpt":
+            "d477dfb1f8bb7eecee54d996f68c7b9008d6ee2e84f62312d1826c60c8992f18",
+    }),
+    "yourmt3": ("spaces/mimbres/YourMT3/resolve/fdc80a90b81a861cef6c8a4b8dd84cacf00e2612"
+                f"/amt/logs/2024/{YOURMT3}/checkpoints", f"yourmt3/{YOURMT3}", {
+        "last.ckpt": "ae38e415c79efd5592dcb9b658cdb99ddb11d4c4e1eaa364cab04a052473fc25",
+    }),
     "cover": (V2, "v2", {
         "piano_cover/config.json": "bffc26dc8e6aab2867b6fe57e8a8d550b682a19e8b5347b99c5001cef4f8761b",
         "piano_cover/model.safetensors": "3e7155e671b3fc808bca6c8ce7903ac7850610142671a90e3193d827e6870651",

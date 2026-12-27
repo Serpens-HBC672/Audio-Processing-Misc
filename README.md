@@ -1,6 +1,24 @@
 # Audio Processing Misc
 
-从歌曲或视频的音轨转写可编辑的音符，或直接导入 MIDI、查看双谱表并导出。这里的转写不是把整首歌曲自动改编成双手钢琴谱。以下说明适用于 `main`。[打开网页版](https://serpens-hbc672.github.io/Audio-Processing-Misc/)。
+从音频、视频或已有 MIDI 生成钢琴 MIDI、MusicXML、PDF、WAV 和落音 MP4。主入口是本地命令行，一次转换可输出多种格式。默认包含 Basic Pitch，导出视频无需安装桌面应用或启动网页。
+
+## 快速开始
+
+在仓库根目录安装 Node.js 22/24、Rust stable 和 FFmpeg 后运行。下面使用 Bash，输出目录必须是新目录。
+
+~~~sh
+npm ci --ignore-scripts
+cargo build --release --locked
+./target/release/piano convert input.mp4 -o take1 --playable --export midi,xml,wav,mp4
+~~~
+
+- [命令行指南与可选模型](docs/headless.md)介绍 PDF 依赖、模型安装、校验和试跑。输入音视频默认取第一条音轨的前 600 秒。先用 `--seconds 15` 试一小段。
+- 多乐器混音可试 [YourMT3+](docs/yourmt3.md) 或实验性的 [MR-MT3](docs/mr-mt3.md)。钢琴改编可试 Pop2Piano 或 Etude。多轨转录、双手简化与生成式改编各有用途，结果请试听校对。
+- [性能与验证](docs/cli-performance.md)说明线程上限、原生渲染和回归命令。未启用外部模型或 PDF 时无需安装 PyTorch 或 Python。
+
+## 兼容入口
+
+[旧网页版](https://serpens-hbc672.github.io/Audio-Processing-Misc/)、本地工作室和既有 Windows 便携版仍可单独使用。下文仅适用于这些旧入口。
 
 ## 本地钢琴工作室（源码启动）
 

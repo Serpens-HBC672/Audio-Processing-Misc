@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import Midi from '../src/mini-midi.cjs';
-import ctx from '../src/analysis.cjs';
+import {transcribePCM} from './basic-pitch.mjs';
 import {fileURLToPath} from 'node:url';
 import {execFileSync} from 'node:child_process';
 import {performance} from 'node:perf_hooks';
@@ -51,9 +51,6 @@ function runTranskun(Midi) {
 
 async function main(){
  if(transkun)return runTranskun(Midi);
- const model=(await import('../src/basic-pitch.cjs')).default;
- const read=k=>Uint8Array.from(Buffer.from(model[k],'base64')).buffer;
- await ctx.bpPrepare({key:'cli',spec:model.spec,w:read('w'),simd:read('simd'),scalar:read('scalar')});
  const candidates=[];
  if(v.mode==='direct'||v.compare)candidates.push({route:'direct',input});
  if(v.mode!=='direct'){
@@ -70,15 +67,10 @@ async function main(){
  }
  for(const c of candidates){
   const started=performance.now();
-  const pcm=extractAudio(c.input,{seconds:limit});
-  const left=new Float32Array(pcm.length/8), right=new Float32Array(left.length);
-  for(let i=0;i<left.length;i++){left[i]=pcm.readFloatLE(i*8);right[i]=pcm.readFloatLE(i*8+4);}
-  const prep=ctx.TASKS.prep({chs:[left,right],sr:22050,opts:{targetSr:22050,algo:'bp'}}).res;
-  const audio=prep.samples, W=ctx.bpWindowCount(audio.length);
-  const frames=ctx.TASKS.bpwin({audio,base:0,w0:0,w1:W}).res;
-  const out=ctx.TASKS.bpnotes({...frames,len:audio.length,playable:v.playable,
-    opts:{onset,frame,minLen:Math.round(minMs*22.05/256),melodia:true}}).res;
-  const meta={route:c.route,engine:frames.engine,windows:W,sourceAnalyzedSeconds:audio.length/22050,
+  const {engine,windows,threads,seconds,result:out}=await transcribePCM(
+    extractAudio(c.input,{seconds:limit}),
+    {onset,frame,minLen:Math.round(minMs*22.05/256),melodia:true}, v.playable);
+  const meta={route:c.route,engine,windows,threads,sourceAnalyzedSeconds:seconds,
     separationMs:c.separationMs??0,transcriptionMs:Math.round(performance.now()-started),
     totalProcessMs:Math.round(performance.now()-start),minMs,onset,frame,playable:!!v.playable,rawNoteCount:out.rawCount,droppedForPiano:out.dropped};
   const outPath=destination+(v.compare?'.'+c.route:'');

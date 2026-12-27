@@ -1,0 +1,7 @@
+# Independent CPU/GPU PyTorch runtime. See docs/mr-mt3.md.
+numpy==1.26.4
+transformers==4.38.2
+pretty-midi==0.2.11.post0
+PyYAML>=6.0.2,<7
+setuptools<81
+mt3-infer @ git+https://github.com/openmirlab/mt3-infer.git@2ea7d3ebbce9ea7bb65110a779e59ac357f2d7e4

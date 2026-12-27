@@ -7,8 +7,19 @@ import subprocess
 import sys
 import tempfile
 
+if __package__:
+    from .model_fetch import HOME, SOURCES, fetch
+    from .model_code import prepare
+else:
+    from model_fetch import HOME, SOURCES, fetch
+    from model_code import prepare
+
+
+def weights(*names):
+    return [HOME / SOURCES[name][1] / file for name in names for file in SOURCES[name][2]]
+
+
 ROOT = Path(__file__).resolve().parents[1]
-HOME = Path(os.environ.get("PIANO_MODELS", ROOT / "models")).resolve()
 TS = HOME / "tsumugi"
 V2 = HOME / "v2"
 COVER = HOME / "tsumugi-piano-cover"
@@ -18,18 +29,16 @@ MODELS = {
     "transkun": [],
     "demucs-piano": [],
     "demucs-vocals": [],
-    "pop2piano": [HOME / "pop" / f for f in ("pytorch_model.bin", "config.json",
-                "tokenizer_config.json", "generation_config.json", "vocab.json", "preprocessor_config.json")],
-    "tsumugi": [TS / "instrument_agnostic_amt/amt/cli/infer.py", TS / "checkpoints/best_model.pth"],
-    "perf2score": [COVER / "piano_perf2score/generate.py", V2 / "piano_perf2score/model.safetensors",
-                   V2 / "piano_perf2score/config.json"],
+    "pop2piano": weights("pop2piano"),
+    "yourmt3": weights("yourmt3"),
+    "mr-mt3": [HOME / "MR-MT3/models/t5_segmem_v2_with_prev.py", *weights("mr-mt3")],
+    "tsumugi": [TS / "instrument_agnostic_amt/amt/cli/infer.py", *weights("tsumugi")],
+    "perf2score": [COVER / "piano_perf2score/generate.py", *weights("perf2score")],
     "etude": [ETUDE / "infer.py", ETUDE / "checkpoints/decoder/latest.pth",
               ETUDE / "checkpoints/extractor/latest.pth", ETUDE / "checkpoints/beat_detector/latest.pt"],
 }
 MODELS["tsumugi-cover"] = MODELS["tsumugi"] + [
-    COVER / "cover_studio/tsumugi_worker.py", V2 / "piano_cover/model.safetensors",
-    V2 / "piano_cover/config.json", V2 / "piano_cover/frames_pca.npz",
-    HOME / "sheet-model/sheetsage2/model.safetensors"]
+    COVER / "cover_studio/tsumugi_worker.py", *weights("cover", "sheet")]
 
 
 def interpreter(name):
@@ -41,6 +50,11 @@ def check(name):
     missing = [str(p) for p in MODELS[name] if not p.is_file()]
     if missing:
         raise FileNotFoundError(missing[0])
+    sources = {"mr-mt3": ("MR-MT3",), "tsumugi": ("tsumugi",),
+               "tsumugi-cover": ("tsumugi", "tsumugi-piano-cover"),
+               "perf2score": ("tsumugi-piano-cover",), "etude": ("Etude",)}
+    for source in sources.get(name, ()):
+        prepare(source, verify_only=True)
     if name == "transkun":
         from transkun_piano import load_resources
         load_resources()
@@ -61,14 +75,24 @@ def execute(name, out, device):
     def run(*cmd, cwd=ROOT, engine=name):
         subprocess.run([interpreter(engine), *cmd], cwd=cwd, check=True, env=env)
 
-    if name == "tsumugi-cover" and device=="cuda":
-        run("-c", "import torch; assert torch.cuda.is_available(), 'CUDA not found'")
-    if name in {"tsumugi", "tsumugi-cover"}:
-        from model_fetch import fetch
-        fetch("tsumugi", offline=True)
-    if name == "pop2piano":
-        from model_fetch import fetch
-        fetch("pop2piano", offline=True)
+    # Verify even locally cached checkpoints before any upstream code loads them.
+    if name == "tsumugi-cover":
+        for component in ("tsumugi", "cover", "sheet"):
+            fetch(component, offline=True)
+        if device == "cuda":
+            run("-c", "import torch; assert torch.cuda.is_available(), 'CUDA not found'")
+    elif name in SOURCES:
+        fetch(name, offline=True)
+
+    if name == "mr-mt3":
+        run("-I", ROOT / "tools/mr_mt3.py", HOME / "MR-MT3", *weights(name), wav, midi, device)
+    elif name == "yourmt3":
+        env["MT3_CHECKPOINT_DIR"] = str(HOME)
+        env["HF_HUB_OFFLINE"] = "1"
+        env["PYTHONUTF8"] = "1"
+        run("-m", "mt3_infer.cli", "transcribe", wav, "-m", "yourmt3", "-o", midi,
+            "-d", device, "--no-download")
+    elif name == "pop2piano":
         run(ROOT / "tools/pop2piano.py", HOME / "pop", wav, midi, device)
     elif name == "tsumugi":
         run("-m", "instrument_agnostic_amt.amt.cli.infer", "--device", device,
@@ -108,7 +132,12 @@ def execute(name, out, device):
 
 
 def inspect_models(probe):
+    if probe and Path(probe).suffix.lower() in {".mid", ".midi", ".json"}:
+        raise SystemExit("--probe requires audio or video, since MIDI/JSON bypass transcription")
     selected = sys.argv[4:] or list(MODELS)
+    if probe and not sys.argv[4:]:
+        selected.remove("tsumugi-cover")
+        print("tsumugi-cover skipped (heavy pipeline, use --only tsumugi-cover)", flush=True)
     failed = False
     for name in selected:
         if name not in MODELS:
@@ -116,7 +145,7 @@ def inspect_models(probe):
         try:
             check(name)
             if not probe:
-                print(name, "local files present (not tested)")
+                print(name, "local files present (not tested)", flush=True)
                 continue
             with tempfile.TemporaryDirectory() as tmp:
                 args = [sys.argv[3], "convert", probe, "--seconds", "12", "--out",
