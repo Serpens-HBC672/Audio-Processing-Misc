@@ -1,0 +1,3 @@
+verovio==6.5.0
+CairoSVG==2.9.1
+pypdf==7.4.2

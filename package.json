@@ -1,0 +1,8 @@
+{
+  "name": "audio-processing-misc-cli",
+  "private": true,
+  "description": "Native canvas binding for the offline frame writer",
+  "dependencies": {
+    "@napi-rs/canvas": "0.1.80"
+  }
+}

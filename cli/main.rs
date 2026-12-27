@@ -1,0 +1,355 @@
+//! Repository-local command. Engines run as separate processes and exchange files.
+mod samples;
+use anyhow::{ensure, Context, Result};
+use clap::{Parser, Subcommand, ValueEnum};
+use serde::Deserialize;
+use std::{
+    fs,
+    path::{Path, PathBuf},
+    process::{Command, Stdio},
+    time::Instant,
+};
+
+#[derive(Parser)]
+#[command(
+    version,
+    about = "Local audio/video → piano. Run from the repository root."
+)]
+struct Cli {
+    #[command(subcommand)]
+    command: Action,
+    /// Interpreter for optional models and PDF. Can be a venv path.
+    #[arg(long, global = true, default_value = "python")]
+    python: String,
+}
+#[derive(Subcommand)]
+enum Action {
+    /// Check local dependencies or actually infer on a short local recording.
+    Models {
+        #[arg(long)]
+        probe: Option<PathBuf>,
+        /// Restrict inference to one or more engines (comma-separated).
+        #[arg(long, requires = "probe", value_delimiter = ',')]
+        only: Vec<String>,
+    },
+    /// Convert a local media file, MIDI or note JSON into a new directory.
+    Convert(Job),
+}
+#[derive(clap::Args)]
+struct Job {
+    input: PathBuf,
+    #[arg(short, long)]
+    out: PathBuf,
+    #[arg(long, value_enum, default_value = "basic-pitch")]
+    model: Model,
+    /// Apply the two-hand reduction after transcription (or on MIDI/JSON import).
+    #[arg(long)]
+    playable: bool,
+    #[arg(long, value_delimiter = ',', value_enum, default_value = "xml,wav,mp4")]
+    export: Vec<Format>,
+    /// First N seconds of audio/video. MIDI and JSON must already fit in 10 minutes.
+    #[arg(long,default_value_t=600,value_parser=clap::value_parser!(u32).range(1..=600))]
+    seconds: u32,
+    #[arg(long,default_value="720",value_parser=["540","720","1080"])]
+    height: String,
+    #[arg(long,default_value="30",value_parser=["24","30","60"])]
+    fps: String,
+    #[arg(long,default_value="libx264", value_parser=["libx264","h264_nvenc","h264_qsv","h264_amf"])]
+    encoder: String,
+    #[arg(long, default_value = "")]
+    title: String,
+    #[arg(long, default_value = "")]
+    artist: String,
+    #[arg(long,default_value="auto",value_parser=["auto","cpu","cuda"])]
+    device: String,
+    #[arg(long,default_value="kernel",value_parser=["kernel","perf2score"])]
+    score: String,
+}
+#[derive(Clone, Copy, Debug, ValueEnum, PartialEq)]
+enum Model {
+    BasicPitch,
+    Transkun,
+    DemucsVocals,
+    DemucsPiano,
+    Pop2piano,
+    Tsumugi,
+    TsumugiCover,
+    Etude,
+}
+#[derive(Clone, ValueEnum, PartialEq)]
+enum Format {
+    Midi,
+    Xml,
+    Pdf,
+    Wav,
+    Mp4,
+}
+
+#[derive(Deserialize)]
+struct Note {
+    midi: u8,
+    start: f64,
+    dur: f64,
+    vel: f32,
+    hand: Option<String>,
+}
+#[derive(Deserialize)]
+struct Pedal {
+    start: f64,
+    end: f64,
+}
+#[derive(Deserialize)]
+struct Song {
+    notes: Vec<Note>,
+    #[serde(default)]
+    sustain: Vec<Pedal>,
+}
+
+fn run(c: &mut Command) -> Result<()> {
+    let now = Instant::now();
+    let code = c
+        .stdout(Stdio::inherit())
+        .status()
+        .with_context(|| format!("Cannot launch {:?}", c.get_program()))?;
+    ensure!(code.success(), "{:?} exited with {code}", c.get_program());
+    eprintln!(
+        "  {:?} {:.2}s",
+        c.get_program(),
+        now.elapsed().as_secs_f64()
+    );
+    Ok(())
+}
+fn main() -> Result<()> {
+    let cli = Cli::parse();
+    ensure!(
+        Path::new("tools/transcribe.mjs").exists(),
+        "Run from the repository root"
+    );
+    match cli.command {
+        Action::Models { probe, only } => {
+            let mut c = Command::new(&cli.python);
+            c.args(["tools/models.py", "list"]);
+            if let Some(input) = probe {
+                c.arg(input.canonicalize()?)
+                    .arg(std::env::current_exe()?)
+                    .args(only);
+            }
+            run(&mut c)
+        }
+        Action::Convert(job) => job.convert(&cli.python),
+    }
+}
+impl Job {
+    fn has(&self, f: Format) -> bool {
+        self.export.contains(&f)
+    }
+    fn convert(&self, python: &str) -> Result<()> {
+        let input = self.input.canonicalize().context("Input file missing")?;
+        ensure!(input.is_file(), "Expected a local file");
+        let suffix = input
+            .extension()
+            .unwrap_or_default()
+            .to_string_lossy()
+            .to_lowercase();
+        let symbolic = matches!(suffix.as_str(), "mid" | "midi" | "json");
+        ensure!(
+            !symbolic || self.model == Model::BasicPitch,
+            "--model requires audio/video input"
+        );
+        ensure!(
+            !symbolic || input.metadata()?.len() <= 32 * 1024 * 1024,
+            "MIDI/JSON exceeds 32 MiB"
+        );
+        ensure!(
+            self.title.chars().count() <= 100 && self.artist.chars().count() <= 80,
+            "Credit too long"
+        );
+        ensure!(
+            self.score == "kernel" || self.has(Format::Xml) || self.has(Format::Pdf),
+            "Choose --export xml or pdf for --score"
+        );
+        if self.device == "cuda" && !symbolic {
+            ensure!(
+                !matches!(self.model, Model::BasicPitch | Model::Transkun),
+                "CPU-only transcription path"
+            );
+        }
+        fs::create_dir(&self.out).context("Choose a NEW directory under an existing parent")?;
+        let out = self.out.canonicalize()?;
+        let prefix = out.join("source");
+        let xml = out.join("piano.musicxml");
+        let source = if symbolic {
+            input
+        } else {
+            let model = self.model.to_possible_value().unwrap();
+            let name = model.get_name();
+            eprintln!("Analyzing first {} s with {name}", self.seconds);
+            if matches!(
+                self.model,
+                Model::BasicPitch | Model::Transkun | Model::DemucsPiano | Model::DemucsVocals
+            ) {
+                let mode = match self.model {
+                    Model::BasicPitch => "direct",
+                    Model::Transkun => "transkun-piano",
+                    _ => name,
+                };
+                let device = if self.device == "auto" {
+                    "cpu"
+                } else {
+                    &self.device
+                };
+                run(Command::new("node")
+                    .arg("tools/transcribe.mjs")
+                    .arg(input)
+                    .arg(&prefix)
+                    .args([
+                        "--mode",
+                        mode,
+                        "--max-seconds",
+                        &self.seconds.to_string(),
+                        "--python",
+                        python,
+                        "--device",
+                        device,
+                    ]))?;
+                prefix.with_extension("json")
+            } else {
+                run(Command::new("node")
+                    .arg("tools/decode.mjs")
+                    .arg(input)
+                    .arg(out.join("input.wav"))
+                    .arg(self.seconds.to_string()))?;
+                run(Command::new(python)
+                    .args(["tools/models.py", name])
+                    .arg(&out)
+                    .arg(&self.device))?;
+                prefix.with_extension("mid")
+            }
+        };
+        let kernel = self.score == "kernel" && (self.has(Format::Xml) || self.has(Format::Pdf));
+        run(Command::new("node")
+            .arg("tools/prepare.mjs")
+            .arg(source)
+            .arg(&out)
+            .arg(self.playable.to_string())
+            .arg(kernel.to_string())
+            .arg(&self.title)
+            .arg(&self.artist))?;
+        let song: Song = serde_json::from_slice(&fs::read(out.join("piano.json"))?)?;
+        if self.score == "perf2score" {
+            run(Command::new(python)
+                .args(["tools/models.py", "perf2score"])
+                .arg(&out)
+                .arg(&self.device))?;
+        }
+        if self.has(Format::Pdf) {
+            run(Command::new(python).arg("tools/score_pdf.py").arg(&xml))?;
+        }
+        let movie = self.has(Format::Mp4);
+        if movie || self.has(Format::Wav) {
+            let fps = self.fps.parse::<u32>()?;
+            let first = song
+                .notes
+                .iter()
+                .map(|n| n.start)
+                .fold(f64::INFINITY, f64::min);
+            let shift = if movie { 1.84 - first } else { 0.0 };
+            let end = song
+                .notes
+                .iter()
+                .map(|n| n.start + n.dur)
+                .chain(song.sustain.iter().map(|s| s.end))
+                .fold(0., f64::max);
+            let frames = ((end + shift + 0.68) * fps as f64).ceil() as u32;
+            let wav = out.join("piano.wav");
+            let start = Instant::now();
+            samples::mix(&song, shift, frames as usize * 44100 / fps as usize, &wav)?;
+            eprintln!("Sample mix {:.2}s", start.elapsed().as_secs_f64());
+            if movie {
+                self.movie(&out, &song, shift, frames, fps)?;
+                if !self.has(Format::Wav) {
+                    fs::remove_file(wav)?;
+                }
+            }
+        }
+        println!("{} notes → {}", song.notes.len(), out.display());
+        Ok(())
+    }
+
+    fn movie(&self, out: &Path, song: &Song, shift: f64, frames: u32, fps: u32) -> Result<()> {
+        let height = self.height.parse::<u32>()?;
+        let size = format!("{}x{height}", height * 16 / 9);
+        let events: Vec<_> = song
+            .notes
+            .iter()
+            .map(|n| {
+                (
+                    n.start + shift,
+                    n.start + shift + n.dur,
+                    n.midi,
+                    n.vel,
+                    n.hand.as_deref().unwrap_or(""),
+                )
+            })
+            .collect();
+        let style = if self.title.is_empty() && self.artist.is_empty() {
+            "none"
+        } else {
+            "banner"
+        };
+        let job = serde_json::json!({"frames":frames,"fps":fps,"height":height,"events":events,"effects":true,"labels":false,
+          "card":{"style":style,"title":self.title,"artist":self.artist}});
+        let mut ff = Command::new("ffmpeg");
+        ff.args([
+            "-nostdin",
+            "-hide_banner",
+            "-loglevel",
+            "error",
+            "-n",
+            "-f",
+            "rawvideo",
+            "-pixel_format",
+            "rgba",
+            "-video_size",
+            &size,
+            "-framerate",
+            &self.fps,
+            "-i",
+            "pipe:0",
+            "-i",
+        ])
+        .arg(out.join("piano.wav"))
+        .args(["-c:v", &self.encoder]);
+        if self.encoder == "libx264" {
+            ff.args(["-preset", "veryfast", "-crf", "18"]);
+        }
+        let start = Instant::now();
+        let mut writer = Command::new("node")
+            .arg("desktop/roll-frames.cjs")
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .spawn()?;
+        ff.stdin(writer.stdout.take().unwrap())
+            .args(["-pix_fmt","yuv420p","-c:a","aac","-b:a","160k","-movflags","+faststart","-metadata",
+            "comment=Salamander Grand Piano by Alexander Holm (CC BY 3.0), https://sfzinstruments.github.io/pianos/salamander/ (resampled, mixed)"])
+            .arg(out.join("encoding.mp4"));
+        // Move the pipe into FFmpeg. Don't retain a reader on early encoder exit.
+        let result = (|| -> Result<()> {
+            serde_json::to_writer(writer.stdin.take().unwrap(), &job)?;
+            run(&mut ff)
+        })();
+        drop(ff);
+        if result.is_err() {
+            let _ = writer.kill();
+        }
+        let status = writer.wait()?;
+        result?;
+        ensure!(status.success(), "Frame renderer failed: {status}");
+        fs::rename(out.join("encoding.mp4"), out.join("piano.mp4"))?;
+        eprintln!(
+            "{frames} frames ({:.1} fps)",
+            frames as f64 / start.elapsed().as_secs_f64()
+        );
+        Ok(())
+    }
+}

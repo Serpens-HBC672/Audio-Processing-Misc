@@ -1,0 +1,11 @@
+# Runtime only. Install CPU or CUDA builds of torch/torchaudio separately.
+numpy==2.3.5
+scipy==1.18.1
+pretty-midi==0.2.11.post0
+mir-eval==0.8.2
+einops==0.8.2
+soundfile==0.14.0
+symusic==0.6.0
+safetensors==0.8.0
+huggingface-hub==0.36.2
+tqdm

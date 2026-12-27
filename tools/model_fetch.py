@@ -1,0 +1,74 @@
+"""Explicit, resumable by file, verified model downloads. Never called by convert."""
+import argparse
+import hashlib
+import os
+from pathlib import Path
+import tempfile
+import shutil
+import urllib.request
+
+from models import HOME
+
+V2 = "anime-song/tsumugi-piano-cover-v2/resolve/bd9ad18e8ce6fa0c4f2f7c29715a039359e19db0"
+SOURCES = {
+    "cover": (V2, "v2", {
+        "piano_cover/config.json": "bffc26dc8e6aab2867b6fe57e8a8d550b682a19e8b5347b99c5001cef4f8761b",
+        "piano_cover/model.safetensors": "3e7155e671b3fc808bca6c8ce7903ac7850610142671a90e3193d827e6870651",
+        "piano_cover/frames_pca.npz": "604a2b033724b400bd0daac24c52706f73cad65398514d4889e5e1563a695ad8",
+    }),
+    "sheet": ("anime-song/SheetSage2-Refined/resolve/5e9c494941b8c0bb322d9f17f365a6f886d5e562", "sheet-model", {
+        "config.json": "4673b3055583e03d400a62247bddf31d550ebfc6816da548b7269d95cf12a082",
+        "heads/beat-v7u.safetensors": "52e60b821924a3100ffd523c12d5851dd445f1f92356da4ed6c969daf5f3ab07",
+        "heads/melody-m4.safetensors": "0e5ddc07e8322a23667db266d35527a86ff28210d553503fe8cbcc71a9fa65ef",
+        "sheetsage2/model.safetensors": "68ea331558421117c5cdffe7f26c80ed1296fca3780508b7262810915e90ff26",
+    }),
+    "tsumugi": ("anime-song/instrument_agnostic_amt/resolve/c6ee8a22626cd7185031ee71ce7cea27ec862781",
+                "tsumugi/checkpoints", {
+        "best_model.pth": "ef752daf323314b9c36d8f7a41089661734627d3437aefbee211e7d130c3c80d",
+    }),
+    "perf2score": (V2, "v2", {
+        "piano_perf2score/config.json": "f25bbadf578dd384710f9511c8919418da0de3ca6f7b7e3a60634a06269f702f",
+        "piano_perf2score/model.safetensors": "f3b8fcced1204e115b7778386a68da956241da6ff201ad590e3f6c314158de62",
+    }),
+    "pop2piano": ("sweetcocoa/pop2piano/resolve/142e8ed35614bcf77a3515b979e48ed528342349", "pop", {
+        "config.json": "6b76f2c2296997fdd3ed220339cff883cbcfdbfbd15403c4be989503b1f7db56",
+        "generation_config.json": "756eb1c584427cb993d3ffdce1b872577752d7a359ff7eacdcdbd461c71c3920",
+        "preprocessor_config.json": "7d5f5c3817aa42f8db3402ebd24363b314282c9c5fefa17834cf22c54ab9e9c6",
+        "tokenizer_config.json": "1d9853b9c0f3f7f7c900993c9013f35c73259c72a0f5748268f8ac47f7b03c8a",
+        "vocab.json": "19fe1b739be0332f25749575484d4d0437a86130a1bda187cc66b2f93a0bd03a",
+        "pytorch_model.bin": "4ebff90f182961d1dc7c8cf481289b5c926610fe89993b5b02f1a61fb29dfa45",
+    }),
+}
+
+
+def verify(path, expected):
+    with path.open('rb') as f:
+        if hashlib.file_digest(f, 'sha256').hexdigest() != expected:
+            raise ValueError(f"SHA256 mismatch: {path}")
+
+
+def fetch(name, offline=False):
+    repo, folder, files = SOURCES[name]
+    for file, digest in files.items():
+        dest = HOME / folder / file
+        print("Checking", dest, flush=True)
+        if dest.exists() or offline:
+            verify(dest, digest)
+            continue
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        url = f"https://huggingface.co/{repo}/{file}"
+        with tempfile.TemporaryDirectory(dir=dest.parent) as tmp:
+            part = Path(tmp) / 'download'
+            with urllib.request.urlopen(url, timeout=120) as response, part.open('xb') as f:
+                shutil.copyfileobj(response, f, length=1024**2)
+            verify(part, digest)
+            os.link(part, dest)  # Atomic, never replace an existing weight.
+
+
+if __name__ == '__main__':
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('models', choices=sorted(SOURCES), nargs='+')
+    parser.add_argument('--verify-only', action='store_true')
+    args = parser.parse_args()
+    for model in args.models:
+        fetch(model, args.verify_only)

@@ -2,3 +2,9 @@
 /studio-check/
 __pycache__/
 /_site/
+
+/target/
+/outputs/
+
+/node_modules/
+/models/
