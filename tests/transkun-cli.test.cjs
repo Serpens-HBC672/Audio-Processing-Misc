@@ -56,8 +56,7 @@ test('missing interpreter never falls back to Basic Pitch or writes partial resu
 });
 
 test('CC64 is separate: lift, re-pedal, key-up and same-key reattack share a tick', () => {
-  const html=fs.readFileSync(path.join(root,'index_optimized_v6.html'),'utf8').replace(/\r\n/g,'\n');
-  const Midi=vm.runInNewContext(html.match(/(class MiniMidi \{[\s\S]*?)\n    const Midi = MiniMidi;/)[1]+'\nMiniMidi');
+  const Midi=require('../src/mini-midi.cjs');
   const midi=new Midi(), track=midi.addTrack();
   midi.header.setTempo(120);
   track.channel=2;

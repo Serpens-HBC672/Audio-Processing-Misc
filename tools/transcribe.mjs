@@ -1,8 +1,9 @@
-// Local CLI: uses the browser's checked-in Basic Pitch Worker and the same MIDI writer.
+// Local CLI: uses the shared Basic Pitch engine and the same MIDI writer.
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import vm from 'node:vm';
+import Midi from '../src/mini-midi.cjs';
+import ctx from '../src/analysis.cjs';
 import {fileURLToPath} from 'node:url';
 import {execFileSync} from 'node:child_process';
 import {performance} from 'node:perf_hooks';
@@ -49,14 +50,8 @@ function runTranskun(Midi) {
 }
 
 async function main(){
- const html=fs.readFileSync(new URL('../index_optimized_v6.html',import.meta.url),'utf8').replace(/\r\n/g,'\n');
- const ctx=vm.createContext({performance,postMessage(){},window:{}});
- const extract=re=>{const s=html.match(re)?.[1];if(!s)throw new Error('Bundled engine not found');return s;};
- vm.runInContext(extract(/(class MiniMidi \{[\s\S]*?)\n    const Midi = MiniMidi;/)+'\nthis.Midi=MiniMidi;',ctx);
- if(transkun)return runTranskun(ctx.Midi);
- vm.runInContext(extract(/<script>(window\.__BP = .*?)<\/script>/s),ctx);
- vm.runInContext(extract(/const WORKER_SRC = `\n([\s\S]*?)\n`;/),ctx);
- const model=ctx.window.__BP;
+ if(transkun)return runTranskun(Midi);
+ const model=(await import('../src/basic-pitch.cjs')).default;
  const read=k=>Uint8Array.from(Buffer.from(model[k],'base64')).buffer;
  await ctx.bpPrepare({key:'cli',spec:model.spec,w:read('w'),simd:read('simd'),scalar:read('scalar')});
  const candidates=[];
@@ -88,7 +83,7 @@ async function main(){
     totalProcessMs:Math.round(performance.now()-start),minMs,onset,frame,playable:!!v.playable,rawNoteCount:out.rawCount,droppedForPiano:out.dropped};
   const outPath=destination+(v.compare?'.'+c.route:'');
   fs.writeFileSync(outPath+'.json',JSON.stringify({meta,notes:out.seq},null,2)+'\n',{flag:'wx'});
-  const midi=new ctx.Midi();midi.header.setTempo(120);
+  const midi=new Midi();midi.header.setTempo(120);
   const channels={};for(const n of out.seq){
     const hand=n.hand||'raw';if(!channels[hand])channels[hand]=midi.addTrack();
     channels[hand].addNote({midi:n.midi,time:n.start,duration:n.dur,velocity:n.vel});

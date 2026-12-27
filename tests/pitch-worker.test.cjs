@@ -1,9 +1,8 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs'), vm = require('node:vm');
-const html = fs.readFileSync('index_optimized_v6.html', 'utf8').replace(/\r/g, '');
 const worker = vm.createContext({postMessage(){}, performance});
-vm.runInContext(html.match(/const WORKER_SRC = `\n([\s\S]*?)\n`;/)[1], worker);
+vm.runInContext(fs.readFileSync(require.resolve('../src/analysis.cjs'),'utf8'), worker);
 
 // Exercise the actual frame path (including analysis window and DC removal).
 function detect(algo, sr, samples, minFreq = 55) {

@@ -1,7 +1,5 @@
-const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm');
-const html=fs.readFileSync('index_optimized_v6.html','utf8').replace(/\r\n/g,'\n');
-const ctx=vm.createContext({postMessage(){},performance});
-vm.runInContext(html.match(/const WORKER_SRC = `\n([\s\S]*?)\n`;/)[1],ctx);
+const test=require('node:test'),assert=require('node:assert/strict');
+const ctx=require('../src/analysis.cjs');
 const note=(m,start=0,dur=.25)=>({midi:m,start,dur,vel:.8});
 test('dense chord retains melody and bass without new notes or excess span',()=>{
  const input=[32,36,40,44,48,52,56,60,64,68,72,76,80,84,88].map(m=>note(m));

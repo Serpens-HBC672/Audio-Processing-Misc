@@ -1,17 +1,12 @@
-// Test the actual browser importer and checked-in fixtures, without a synth or CDN.
+// Test the actual MIDI importer and checked-in fixtures, without a synth or CDN.
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const path = require('node:path');
 const fs = require('node:fs');
 const vm = require('node:vm');
 const ScoreKernel = require('../src/score-kernel.js');
-const html = fs.readFileSync(path.join(__dirname,'../index_optimized_v6.html'),'utf8').replace(/\r\n/g,'\n');
-const mini = html.match(/(class MiniMidi \{[\s\S]*?)\n    const Midi = MiniMidi;/)[1];
-const convert = html.match(/(function midiToNoteSeq\([\s\S]*?)\n    \/\/ ---------- Utilities/)[1];
-const controls = {includeMidiDrums:{checked:false},selMidiHands:{value:'auto'}};
-const {MiniMidi, midiToNoteSeq} = vm.runInNewContext(mini+'\n'+convert+'\n({MiniMidi,midiToNoteSeq})',{
-  TextDecoder,TextEncoder, $:id=>controls[id], clamp:(v,a,b)=>Math.max(a,Math.min(b,v))
-});
+const MiniMidi=require('../src/mini-midi.cjs');
+const midiToNoteSeq=require('../src/midi-notes.cjs');
 const read = file => fs.readFileSync(path.join(__dirname,'assets/MIDI',file));
 
 test('five real MIDI imports keep all notes available, excluding only GM percussion by default',()=>{

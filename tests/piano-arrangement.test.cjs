@@ -53,9 +53,7 @@ test('CLI writes two real MIDI tracks and a shared grand-staff MusicXML score',(
    assert.match(xml,/<staves>2<\/staves>/);assert.match(xml,/<staff>1<\/staff>/);assert.match(xml,/<staff>2<\/staff>/);
    assert.equal(raw.subarray(0,4).toString(),'MThd');assert.equal(raw.readUInt16BE(10),3); // meta + two named tracks
    const meta=readMidiMeta(raw);assert.ok(Math.abs(meta.tempos[0].bpm-96)<.001);assert.equal(meta.meters[0].beats,4);
-   const html=fs.readFileSync(path.join(root,'index_optimized_v6.html'),'utf8').replace(/\r\n/g,'\n');
-   const source=html.match(/(class MiniMidi \{[\s\S]*?)\n    const Midi = MiniMidi;/)[1];
-   const Midi=vm.runInNewContext(source+'\nMiniMidi',{TextDecoder});
+   const Midi=require('../src/mini-midi.cjs');
    const parsed=new Midi(Uint8Array.from(raw));
    assert.equal(parsed.tracks[0].name,'Right - Melody');assert.equal(parsed.tracks[1].name,'Left - Accompaniment');
    assert.equal(parsed.tracks[0].notes.length,expected.melody.length);assert.equal(parsed.tracks[1].notes.length,expected.left.length);
@@ -116,9 +114,7 @@ test('CLI emits the new third-beat bass in the actual MIDI and the correct Music
    fs.writeFileSync(mel,JSON.stringify([n(72,0,2)]));
    fs.writeFileSync(chart,JSON.stringify({bpm:120,beatsPerBar:4,reviewed:true,bars:[['C','D']]}));
    execFileSync(process.execPath,[path.join(root,'tools/arrange-piano.mjs'),mel,chart,out]);
-   const html=fs.readFileSync(path.join(root,'index_optimized_v6.html'),'utf8').replace(/\r\n/g,'\n');
-   const source=html.match(/(class MiniMidi \{[\s\S]*?)\n    const Midi = MiniMidi;/)[1];
-   const Midi=vm.runInNewContext(source+'\nMiniMidi',{TextDecoder});
+   const Midi=require('../src/mini-midi.cjs');
    const midi=new Midi(Uint8Array.from(fs.readFileSync(out+'.mid'))), left=midi.tracks.find(t=>t.name==='Left - Accompaniment');
    assert.equal(left.notes.filter(z=>Math.abs(z.time-1)<.001&&z.midi%12===2).length,1);
    const xml=fs.readFileSync(out+'.musicxml','utf8'), divisions=+xml.match(/<divisions>(\d+)<\/divisions>/)[1];

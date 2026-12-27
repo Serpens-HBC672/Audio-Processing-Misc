@@ -1,15 +1,9 @@
 import fs from 'node:fs';
-import vm from 'node:vm';
+import ctx from '../src/analysis.cjs';
+import m from '../src/basic-pitch.cjs';
 import {execFileSync} from 'node:child_process';
 import {performance} from 'node:perf_hooks';
-const [htmlPath, fixture, ...files] = process.argv.slice(2);
-const html = fs.readFileSync(htmlPath, 'utf8').replace(/\r\n/g,'\n');
-const ctx = vm.createContext({performance, postMessage() {}, window: {}});
-const model = html.match(/<script>(window\.__BP = .*?)<\/script>/s)?.[1];
-const worker = html.match(/const WORKER_SRC = `\n([\s\S]*?)\n`;/)?.[1];
-if (!model || !worker) throw new Error('App model or Worker not found');
-vm.runInContext(model,ctx); vm.runInContext(worker,ctx);
-const m=ctx.window.__BP;
+const [fixture, ...files] = process.argv.slice(2);
 const buffer = k=>Uint8Array.from(Buffer.from(m[k],'base64')).buffer;
 await ctx.bpPrepare({key:'qa',spec:m.spec,w:buffer('w'),simd:buffer('simd'),scalar:buffer('scalar')});
 const ref=JSON.parse(fs.readFileSync(fixture+'/reference.json'));

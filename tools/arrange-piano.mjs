@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 import fs from 'node:fs';
-import vm from 'node:vm';
+import MiniMidi from '../src/mini-midi.cjs';
 import path from 'node:path';
 import {createRequire} from 'node:module';
 import {arrangePiano} from '../src/arrangement-kernel.mjs';
@@ -12,10 +12,7 @@ const [input,chartPath,out]=args;
 const chart=JSON.parse(fs.readFileSync(chartPath,'utf8'));
 if(!chart||typeof chart!=='object')throw Error('Invalid chord chart');
 if((Object.hasOwn(chart,'reviewed')||chart.kind==='piano-harmony-draft-v1')&&chart.reviewed!==true)throw Error('Review the suggested bars and set reviewed to true before arranging');
-const html=fs.readFileSync(new URL('../index_optimized_v6.html',import.meta.url),'utf8').replace(/\r\n/g,'\n');
-const source=html.match(/(class MiniMidi \{[\s\S]*?)\n    const Midi = MiniMidi;/)?.[1];
-if(!source)throw Error('Bundled MIDI codec not found');
-const MiniMidi=vm.runInNewContext(source+'\nMiniMidi',{TextEncoder,TextDecoder});
+
 let notes;
 if(/\.midi?$/i.test(input)){
   const bytes=Uint8Array.from(fs.readFileSync(input)), meta=readMidiMeta(bytes), midi=new MiniMidi(bytes);

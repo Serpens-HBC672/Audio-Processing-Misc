@@ -3,11 +3,9 @@
 // Keep hand and finger labels outside the reducer. Compare only after inference.
 import fs from 'node:fs';
 import path from 'node:path';
-import vm from 'node:vm';
+import {createRequire} from 'node:module';
 const [repo,tsv] = process.argv.slice(2);
-const html=fs.readFileSync(path.resolve(repo,'index_optimized_v6.html'),'utf8').replace(/\r\n/g,'\n');
-const ctx=vm.createContext({postMessage(){},performance});
-vm.runInContext(html.match(/const WORKER_SRC = `\n([\s\S]*?)\n`;/)[1],ctx);
+const ctx=createRequire(import.meta.url)(path.resolve(repo,'src/analysis.cjs'));
 const lines=fs.readFileSync(tsv,'utf8').trim().split(/\r?\n/);
 if (lines.shift()!=='onset\tkey_offset\tframe_offset\tnote\tvelocity\thand\tfinger')throw Error('unexpected columns');
 const truth=[], events=lines.map((row,id)=>{

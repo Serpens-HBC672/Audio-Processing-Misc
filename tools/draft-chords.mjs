@@ -1,5 +1,5 @@
 import fs from 'node:fs';
-import vm from 'node:vm';
+import analysis from '../src/analysis.cjs';
 import {extractAudio} from './local-media.mjs';
 import {parseArgs} from 'node:util';
 import {draftChords} from '../src/chord-draft.mjs';
@@ -17,10 +17,7 @@ if(fs.existsSync(out))throw Error('Output already exists: '+out);
 const raw=extractAudio(input,{offset,seconds:gridSec,channels:1,sampleRate:11025});
 const pcm=new Float32Array(raw.length/4);
 for(let i=0;i<pcm.length;i++)pcm[i]=raw.readFloatLE(i*4);
-const html=fs.readFileSync(new URL('../index_optimized_v6.html',import.meta.url),'utf8').replace(/\r\n/g,'\n');
-const worker=html.match(/const WORKER_SRC = `\n([\s\S]*?)\n`;/)?.[1];
-if(!worker)throw Error('Bundled FFT worker not found');
-const fft=vm.runInNewContext(worker+'\nfft',{postMessage(){}});
+const {fft}=analysis;
 const review=draftChords(pcm,{bpm,beatsPerBar,bars},fft);
 const chart={bpm,beatsPerBar,reviewed:false,bars:review.map(x=>x.suggested??'N.C.'),audioOffsetSeconds:offset,review};
 fs.writeFileSync(out,JSON.stringify(chart,null,2)+'\n',{flag:'wx'});
