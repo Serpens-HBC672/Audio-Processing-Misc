@@ -1,0 +1,84 @@
+name: Publish verified model weights
+
+on:
+  push:
+    branches: [main]
+    paths: ['docs/releases/models-v1.tsv']
+  workflow_dispatch:
+
+permissions: {}
+concurrency: models-v1
+
+jobs:
+  publish:
+    if: github.repository == 'Serpens-HBC672/Audio-Processing-Misc' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: write
+    env:
+      GH_REPO: ${{ github.repository }}
+      TAG: models-v1
+    steps:
+      # No checkout, execution of repository code, or deserialization of models.
+      - name: Read the pinned file list and notices at the triggering commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          for file in releases/models-v1.tsv releases/models-v1.md licenses/MR-MT3-LICENSE.txt licenses/Tsumugi-LICENSE.txt; do
+            gh api -H 'Accept: application/vnd.github.raw+json' \
+              "repos/$GH_REPO/contents/docs/$file?ref=$GITHUB_SHA" > "$(basename "$file")"
+            test -s "$(basename "$file")"
+          done
+      - name: Download data only, without a GitHub token, and check every SHA-256
+        run: |
+          set -euo pipefail
+          mkdir weights
+          while IFS=$'\t' read -r group file sha url; do
+            [[ "$group" =~ ^(mr-mt3|tsumugi|cover|perf2score|sheet)$ ]]
+            [[ "$file" =~ ^[a-z0-9][a-z0-9_.-]+$ && "$sha" =~ ^[0-9a-f]{64}$ ]]
+            [[ "$url" =~ ^https://huggingface\.co/(gudgud1014/MR-MT3|anime-song/(instrument_agnostic_amt|tsumugi-piano-cover-v2|SheetSage2-Refined))/resolve/[0-9a-f]{40}/[a-zA-Z0-9_./=-]+$ ]]
+            test ! -e "weights/$file"
+            echo "Checking $group / $file"
+            curl -fsSL --proto '=https' --retry 4 --retry-all-errors --connect-timeout 30 \
+              --max-time 800 "$url?download=true" -o "weights/$file"
+            echo "$sha  weights/$file" | sha256sum --check -
+            test "$(stat -c%s "weights/$file")" -lt 2147483648
+          done < models-v1.tsv
+          test "$(ls -1 weights | wc -l)" -eq 11
+          cp models-v1.tsv models-v1.md *-LICENSE.txt weights/
+          cd weights
+          sha256sum * > ../SHA256SUMS.txt
+          cp ../SHA256SUMS.txt .
+      - name: Publish a separate data release after checking uploaded assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          find_release() {
+            gh api "repos/$GH_REPO/releases?per_page=100" --jq '.[] | select(.tag_name == "models-v1")'
+          }
+          entry="$(find_release)"
+          if [[ -z "$entry" ]]; then
+            gh release create "$TAG" --draft --target "$GITHUB_SHA" --latest=false \
+              --title "Piano models v1 · MR-MT3, Tsumugi, Cover, SheetSage2, Perf2Score" \
+              --notes-file models-v1.md
+            entry="$(find_release)"
+          fi
+          jq -e --arg sha "$GITHUB_SHA" '.draft and .target_commitish == $sha' <<< "$entry"
+          id="$(jq -er '.id' <<< "$entry")"
+          for path in weights/*; do
+            name="$(basename "$path")"
+            if ! jq -e --arg name "$name" '.assets | any(.name == $name)' <<< "$entry" >/dev/null; then
+              gh release upload "$TAG" "$path"
+            fi
+          done
+          gh api "repos/$GH_REPO/releases/$id/assets?per_page=100" > uploaded.json
+          test "$(jq length uploaded.json)" -eq "$(ls -1 weights | wc -l)"
+          for path in weights/*; do
+            hash="$(sha256sum "$path" | cut -d' ' -f1)"
+            jq -e --arg name "$(basename "$path")" --arg digest "sha256:$hash" \
+              'any(.name == $name and .state == "uploaded" and .digest == $digest)' uploaded.json
+          done
+          gh release edit "$TAG" --draft=false --latest=false

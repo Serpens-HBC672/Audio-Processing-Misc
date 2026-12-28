@@ -4,6 +4,8 @@ import hashlib
 import os
 from pathlib import Path
 import tempfile
+import sys
+import urllib.error
 import shutil
 import urllib.request
 
@@ -56,7 +58,32 @@ def verify(path, expected):
             raise ValueError(f"SHA256 mismatch: {path}")
 
 
-def fetch(name, offline=False):
+RELEASE = "https://github.com/Serpens-HBC672/Audio-Processing-Misc/releases/download/models-v1/"
+MANIFEST = Path(__file__).resolve().parents[1] / "docs/releases/models-v1.tsv"
+
+
+def mirrors():
+    result = {}
+    for line in MANIFEST.read_text(encoding="utf-8").splitlines():
+        group, asset, digest, url = line.split("\t")
+        prefix = "https://huggingface.co/" + SOURCES[group][0] + "/"
+        if (not url.startswith(prefix) or SOURCES[group][2].get(url[len(prefix):]) != digest
+                or not asset or Path(asset).name != asset or url in result):
+            raise ValueError(f"Bad release manifest entry: {asset}")
+        result[url] = RELEASE + asset
+    return result
+
+
+def download(url, part, digest):
+    with urllib.request.urlopen(url, timeout=120) as response, part.open('xb') as f:
+        shutil.copyfileobj(response, f, length=1024**2)
+    verify(part, digest)
+
+
+def fetch(name, offline=False, source="auto"):
+    if source not in {"auto", "upstream", "release"}:
+        raise ValueError(f"Unknown weight source: {source}")
+    mirror = {} if offline or source == "upstream" else mirrors()
     repo, folder, files = SOURCES[name]
     for file, digest in files.items():
         dest = HOME / folder / file
@@ -64,13 +91,27 @@ def fetch(name, offline=False):
         if dest.exists() or offline:
             verify(dest, digest)
             continue
-        dest.parent.mkdir(parents=True, exist_ok=True)
         url = f"https://huggingface.co/{repo}/{file}"
+        asset = mirror.get(url)
+        if source == "release" and not asset:
+            raise ValueError(f"{name} is upstream-only. Use --source upstream.")
+        dest.parent.mkdir(parents=True, exist_ok=True)
         with tempfile.TemporaryDirectory(dir=dest.parent) as tmp:
             part = Path(tmp) / 'download'
-            with urllib.request.urlopen(url, timeout=120) as response, part.open('xb') as f:
-                shutil.copyfileobj(response, f, length=1024**2)
-            verify(part, digest)
+            if asset:
+                print("GitHub Release:", asset, flush=True)
+                try:
+                    download(asset, part, digest)
+                except (urllib.error.URLError, TimeoutError, ConnectionError) as exc:
+                    if source != "auto":
+                        raise
+                    # A digest mismatch is a hard failure, never a reason to retry elsewhere.
+                    print(f"Release unavailable ({exc}), using pinned upstream", file=sys.stderr)
+                    part.unlink(missing_ok=True)
+                    download(url, part, digest)
+            else:
+                print("Upstream:", url, flush=True)
+                download(url, part, digest)
             os.link(part, dest)  # Atomic, never replace an existing weight.
 
 
@@ -78,6 +119,7 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('models', choices=sorted(SOURCES), nargs='+')
     parser.add_argument('--verify-only', action='store_true')
+    parser.add_argument('--source', choices=['auto', 'release', 'upstream'], default='auto')
     args = parser.parse_args()
     for model in args.models:
-        fetch(model, args.verify_only)
+        fetch(model, args.verify_only, args.source)
