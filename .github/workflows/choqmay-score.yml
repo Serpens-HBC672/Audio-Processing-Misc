@@ -1,0 +1,161 @@
+name: ChoQMay piano score
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/choqmay-score.yml']
+
+permissions:
+  contents: read
+
+jobs:
+  score:
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    env:
+      INPUT: 'tests/assets/MP3/貴方の恋人になりたい(想成为你的恋人) - チョーキューメイ.mp3'
+      SCORE_TITLE: '貴方の恋人になりたい'
+      SCORE_ARTIST: 'チョーキューメイ'
+      OMP_NUM_THREADS: '3'
+      MKL_NUM_THREADS: '3'
+      OPENBLAS_NUM_THREADS: '1'
+      PIP_DISABLE_PIP_VERSION_CHECK: '1'
+      PIP_NO_CACHE_DIR: '1'
+      HF_HUB_DISABLE_XET: '1'
+      PYTHONUNBUFFERED: '1'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: "24"
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: "3.12"
+      - name: Verify the existing input and build the unchanged CLI
+        run: |
+          test "$(git hash-object "$INPUT")" = 'ff4231ce737b9106b988a874294e0d42e1c91c11'
+          sudo apt-get -o Acquire::Retries=3 update
+          sudo apt-get install -y ffmpeg libcairo2 fonts-noto-cjk
+          npm ci --ignore-scripts --no-audit --no-fund
+          cargo build --release --locked
+      - name: Prepare Full and the dedicated PDF runtime
+        run: |
+          target/release/piano --python "$(command -v python)" choose --preset full --source release --device cpu --install --export midi,xml,pdf
+          models/runtimes/pdf-cpu/bin/python -c 'import verovio,cairosvg,pypdf'
+      - name: Run the original Full model chain through MusicXML (no video)
+        run: |
+          set -eo pipefail
+          target/release/piano --python "$(command -v python)" choose "$INPUT" --preset full --device cpu --run --export midi,xml -o full 2>&1 | grep -v '^@@notes '
+      - name: Verify score, set title and performer metadata, and retain MIDI
+        run: |
+          python - <<'PY'
+          import os, xml.etree.ElementTree as ET
+          from pathlib import Path
+          p = Path("full/piano.musicxml")
+          midi = Path("full/piano.mid")
+          assert midi.stat().st_size > 14 and midi.open("rb").read(4) == b"MThd"
+          tree = ET.parse(p)
+          root = tree.getroot()
+          assert root.tag == "score-partwise", root.tag
+          assert root.findall(".//measure") and root.findall(".//note/pitch"), "Empty score"
+          title, artist = os.environ["SCORE_TITLE"], os.environ["SCORE_ARTIST"]
+          movement = root.find("movement-title")
+          if movement is None:
+              movement = ET.Element("movement-title")
+              position = int(root.find("work") is not None) + int(root.find("movement-number") is not None)
+              root.insert(position, movement)
+          movement.text = title
+          work = root.find("work")
+          if work is not None:
+              work_title = work.find("work-title")
+              if work_title is not None:
+                  work_title.text = title
+          ident = root.find("identification")
+          if ident is None:
+              ident = ET.Element("identification")
+              root.insert(list(root).index(movement)+1, ident)
+          creator = next((c for c in ident.findall("creator") if c.attrib.get("type") == "performer"), None)
+          if creator is None:
+              creator = ET.Element("creator", {"type": "performer"})
+              ident.insert(0, creator)
+          creator.text = artist
+          for credit in root.findall("credit"):
+              if credit.findtext("credit-type") in ("title", "subtitle"):
+                  root.remove(credit)
+          part_list = root.find("part-list")
+          assert part_list is not None
+          for kind, words, y in [("title", title, "1500"), ("subtitle", artist, "1445")]:
+              credit = ET.Element("credit", {"page": "1"})
+              ET.SubElement(credit, "credit-type").text = kind
+              ET.SubElement(credit, "credit-words", {"justify": "center", "valign": "top", "default-x": "600", "default-y": y, "font-size": "20" if kind == "title" else "14", "font-family": "Noto Serif CJK JP"}).text = words
+              root.insert(list(root).index(part_list), credit)
+          tree.write(p, encoding="utf-8", xml_declaration=True)
+          print("Score measures:", len(root.findall(".//measure")), "pitched notes:", len(root.findall(".//note/pitch")), "MIDI bytes:", midi.stat().st_size)
+          PY
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: ChoQMay-score-source
+          path: |
+            full/piano.mid
+            full/piano.musicxml
+            full/piano.json
+            full/multitrack.mid
+            full/source.mid
+            full/cover/input.sheetsage.json
+          if-no-files-found: error
+          retention-days: 14
+      - name: Engrave the MusicXML into a vector PDF and verify every page
+        run: |
+          models/runtimes/pdf-cpu/bin/python tools/score_pdf.py full/piano.musicxml
+          models/runtimes/pdf-cpu/bin/python - <<'PY'
+          from pathlib import Path
+          from pypdf import PdfReader
+          p = Path("full/piano.pdf")
+          assert p.stat().st_size > 1000
+          reader = PdfReader(p)
+          assert len(reader.pages) > 0 and all(page.get_contents() is not None for page in reader.pages)
+          print("PDF pages:", len(reader.pages), "bytes:", p.stat().st_size)
+          PY
+          sha256sum full/piano.mid full/piano.musicxml full/piano.pdf
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: ChoQMay-score-pdf
+          path: full/piano.pdf
+          if-no-files-found: error
+          retention-days: 14
+  save:
+    needs: score
+    if: github.ref == 'refs/heads/main' && github.repository == 'Serpens-HBC672/Audio-Processing-Misc'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: main
+      - uses: actions/download-artifact@634f93cb2916e3fdff6788551b99b062d0335ce0
+        with:
+          name: ChoQMay-score-source
+          path: ${{ runner.temp }}/score
+      - uses: actions/download-artifact@634f93cb2916e3fdff6788551b99b062d0335ce0
+        with:
+          name: ChoQMay-score-pdf
+          path: ${{ runner.temp }}/pdf
+      - name: Commit the verified score and MIDI without replacing existing assets
+        run: |
+          set -euo pipefail
+          basename=ChoQMay-Anata-no-Koibito-ni-Naritai-Full
+          midi="tests/assets/MIDI/$basename.mid"
+          xml="tests/assets/XML/$basename.musicxml"
+          pdf="tests/assets/PDF/$basename.pdf"
+          for f in "$midi" "$xml" "$pdf"; do test ! -e "$f"; done
+          cp "$RUNNER_TEMP/score/piano.mid" "$midi"
+          cp "$RUNNER_TEMP/score/piano.musicxml" "$xml"
+          cp "$RUNNER_TEMP/pdf/piano.pdf" "$pdf"
+          for f in "$midi" "$xml" "$pdf"; do test -s "$f"; done
+          git add -f -- "$midi" "$xml" "$pdf"
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m 'Add ChoQMay Full piano MIDI and engraved score' -- "$midi" "$xml" "$pdf"
+          git push origin HEAD:main
