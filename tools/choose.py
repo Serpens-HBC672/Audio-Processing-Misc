@@ -103,6 +103,8 @@ def main(argv=None):
     route = PRESETS[selected]
     score = a.score or route.score
     names = stages(route, score)
+    if "game" in names and os.getenv("PIANO_GAME_LANGUAGE", "auto") not in {"auto", "ja", "zh", "en", "yue"}:
+        raise ValueError("PIANO_GAME_LANGUAGE 必须为 auto、ja、zh、en 或 yue")
     if a.input and not a.input.name:
         raise ValueError('请选择文件')
     if a.input and not a.out:

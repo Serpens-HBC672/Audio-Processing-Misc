@@ -4,6 +4,9 @@ Basic Pitch 内置。[models-v1](https://github.com/Serpens-HBC672/Audio-Process
 
 | 组件 | 核对对象 | 发布处理 |
 |---|---|---|
+| GAME Large 1.0.3 | [模型系列和许可](https://github.com/openvpi/GAME/releases/tag/v1.0.0)、[ONNX 原件](https://github.com/openvpi/GAME/releases/tag/v1.0.3) | Team OpenVPI 的模型采用 [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/)，项目代码为 MIT。仅从作者的 Release 下载约 362 MB。 |
+| ROSVOT | [官方代码与三组权重](https://github.com/RickyL-2000/ROSVOT/tree/3c8332bf43adae35f6e4d64971862f2f6139b310)、[原包](https://drive.google.com/file/d/1JNtNT37KiLq9uFQqHk7JFs-3trxd3bRh/view) | 代码为 MIT，权重从作者提供的 Google Drive 取回。解包后约 633 MB，含 RWBD 和 RMVPE。本项目未镜像该包。 |
+| VocalParse 1.7B | [代码](https://github.com/pymaster17/VocalParse/tree/e7b3946c940a9216a5314f9ba11a19fd70a6befb)、[模型卡和文件](https://huggingface.co/pymaster/VocalParse/tree/4c617b1a88c8e663351d9072c549d81d7f78a36f) | 代码与模型卡标注 Apache-2.0。从 Hugging Face 取约 4.1 GB，含处理器和词表，无需另取 Qwen 基座。 |
 | Basic Pitch | [Spotify 官方 0.4.0 wheel](https://pypi.org/project/basic-pitch/0.4.0/#files) 内的 basic_pitch/saved_models/icassp_2022/nmp.onnx 与同包 LICENSE、NOTICE；见 [Apache 2.0 §4](https://www.apache.org/licenses/LICENSE-2.0#redistribution) | 按包内 Apache 2.0 条款保留版权、完整许可证和适用 NOTICE，注明固定形状、紧凑权重与 WASM 移植等改动。校验的是上游原件，不声称已复现全部转换链。 |
 | Demucs 4.0.1 | [模型清单](https://github.com/facebookresearch/demucs/blob/e976d93ecc3865e5757426930257e200846a520a/demucs/remote/files.txt) 的 htdemucs_6s，5c90dfd2-34c22ccb.th；[维护者说明](https://github.com/facebookresearch/demucs/issues/327#issuecomment-1134828611) | MIT 代码不能覆盖权重。说明要求科学研究用途，且早于六轨版，未核到六轨版另行授权。限合规研究环境的现有可信缓存；不捆绑、不镜像、不自动下载。 |
 | Pop2Piano | [作者仓](https://github.com/sweetcocoa/pop2piano/tree/f218c094c3e185d43fa700ed5724cc616be5608f)、[模型卡](https://huggingface.co/sweetcocoa/pop2piano/tree/142e8ed35614bcf77a3515b979e48ed528342349) | 未见明确权重再分发许可，不打包。输出是钢琴改编，不是真值人声转写。 |

@@ -169,7 +169,14 @@ def inspect_models(probe):
                     args += ["--score", name, "--export", "xml"]
                 else:
                     args += ["--model", name, "--export", "midi"]
-                result = subprocess.run(args, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE,
+                # A probe should find the same per-stage environments as choose.
+                if __package__:
+                    from .model_setup import runtimes
+                else:
+                    from model_setup import runtimes
+                primary, env = runtimes((name,), "auto")
+                args[args.index("--python") + 1] = primary
+                result = subprocess.run(args, env=env, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE,
                                         text=True, errors="replace")
                 if result.returncode:
                     raise RuntimeError(result.stderr.strip()[-320:])

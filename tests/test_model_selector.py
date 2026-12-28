@@ -44,6 +44,21 @@ class SelectorTests(unittest.TestCase):
             choose.select(a, True)
         self.assertEqual(stopped.exception.code, 0)
 
+    def test_probe_reuses_selector_runtimes(self):
+        with patch.object(models, "check"), patch.object(setup, "runtimes", return_value=(
+                sys.executable, {"PIANO_GAME_PYTHON": "/custom/python"})), \
+                patch.object(sys, "argv", ["models.py", "list", "voice.wav", "piano", "game"]), \
+                patch.object(models.subprocess, "run") as run:
+            run.return_value.returncode = 0
+            models.inspect_models("voice.wav")
+            self.assertEqual(run.call_args.kwargs["env"]["PIANO_GAME_PYTHON"], "/custom/python")
+
+    def test_invalid_language_rejected_before_download(self):
+        with patch.dict(os.environ, PIANO_GAME_LANGUAGE="invalid"), patch.object(setup, "acquire") as acquire:
+            with self.assertRaisesRegex(ValueError, "PIANO_GAME_LANGUAGE"):
+                choose.main(["--preset", "game", "--install"])
+            acquire.assert_not_called()
+
     def test_score_input_bypasses_inference(self):
         a = choose.parse(["notes.mid", "--preset", "engrave", "--export", "xml", "-o", "new"])
         args = choose.command(a, routes.PRESETS["engrave"], "perf2score", sys.executable)
