@@ -1,0 +1,64 @@
+name: Vocal checkpoint inventory
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/vocal-inventory.yml']
+
+permissions:
+  contents: read
+
+jobs:
+  cpu:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: "3.12"
+      - name: Inspect published weights without deserializing checkpoints
+        run: |
+          pip install gdown onnxruntime
+          python - <<'PY'
+          from urllib.request import urlopen, urlretrieve
+          import hashlib, json, zipfile, onnxruntime as ort, gdown
+          def digest(f):
+              with open(f,'rb') as stream:
+                  return hashlib.file_digest(stream, 'sha256').hexdigest()
+          def inspect_zip(path):
+              print(path, digest(path))
+              with zipfile.ZipFile(path) as z:
+                  for n in z.namelist():
+                      if z.getinfo(n).is_dir(): continue
+                      data = z.read(n)
+                      print(n, len(data), hashlib.sha256(data).hexdigest())
+                      if n.endswith("config.json"): print(data[:600])
+                      if n.endswith(".onnx"):
+                          s = ort.InferenceSession(data, providers=["CPUExecutionProvider"])
+                          print([(i.name, i.type, i.shape) for i in s.get_inputs()], [i.name for i in s.get_outputs()])
+          def vocalparse():
+              repo = "pymaster/VocalParse"
+              info = json.load(urlopen(f"https://huggingface.co/api/models/{repo}?blobs=true"))
+              print(repo,info['sha'])
+              for f in info['siblings']:
+                  n = f["rfilename"]
+                  if "lfs" in f: print(n, f['lfs'])
+                  elif f['size'] < 25000000:
+                      url = f"https://huggingface.co/{repo}/resolve/{info['sha']}/{n}"
+                      print(n, f['size'], hashlib.sha256(urlopen(url).read()).hexdigest())
+          def game():
+              urlretrieve("https://github.com/openvpi/GAME/releases/download/v1.0.3/GAME-1.0.3-large-onnx.zip","game.zip")
+              assert digest("game.zip") == "8a5480539fe7d995800dc0efe149b83a1cd4f4e4a36aa2a1f7665f1765dcac08"
+              inspect_zip("game.zip")
+          def rosvot():
+              gdown.download(id='1JNtNT37KiLq9uFQqHk7JFs-3trxd3bRh',output="rosvot.zip",quiet=True)
+              inspect_zip("rosvot.zip")
+          failed = False
+          for inspect in [game, vocalparse, rosvot]:
+              try: inspect()
+              except Exception as exc:
+                  print(inspect.__name__,str(exc)[:350])
+                  failed = True
+          raise SystemExit(int(failed))
+          PY
