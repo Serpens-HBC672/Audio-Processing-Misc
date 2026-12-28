@@ -6,10 +6,11 @@ const path = require('node:path');
 const { chromium } = require('playwright-core');
 
 const prefix = '/Audio-Processing-Misc/';
-const types = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css' };
+const assets = new Set(require('./web-assets.cjs'));
+const types = { '.bin': 'application/octet-stream', '.json': 'application/json', '.wasm': 'application/wasm', '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css' };
 const server = http.createServer((req, res) => {
   const file = req.url.slice(prefix.length) || 'index.html';
-  if (req.url.startsWith(prefix) && /^(?:index\.html|(?:src|vendor)\/[\w.-]+\.(?:js|css))$/.test(file)) {
+  if (req.url.startsWith(prefix) && (assets.has(file) || /^(?:index\.html|vendor\/[\w.-]+\.js)$/.test(file))) {
     const target = path.resolve(__dirname, '../_site', file);
     if (fs.existsSync(target)) {
       res.setHeader('Content-Type', types[path.extname(file)]);
@@ -36,6 +37,18 @@ async function smoke() {
     await page.route('**/*', route => route.request().url().startsWith(base) ?
       route.continue() : route.abort());
     await page.goto(base, { waitUntil: 'load', timeout: 20000 });
+    await page.waitForFunction(() => window.__appReady, null, {timeout:10000});
+    assert(loaded.has(base+'web/main.js'));
+    assert(!loaded.has(base+'src/basic-pitch/weights.bin'), 'model should be lazy');
+    await page.evaluate(async () => {
+      const {bpNetPayload} = await import('./web/analysis/basic-pitch.js');
+      const {analyzerPool} = await import('./web/analysis/pool.js');
+      const net = await bpNetPayload();
+      const result = await analyzerPool.run('bpwin', {
+        net, audio:new Float32Array(43844), base:0, w0:0, w1:1
+      });
+      if (result.notes.length !== 1 || !result.notes[0].length) throw Error('No worker output');
+    });
     assert.deepEqual(errors, []);
     for (const file of ['studio.css', 'score-kernel.js', 'keyboard-layout.js', 'piano-impact.js', 'piano-roll.js', 'studio.js']) {
       assert(loaded.has(base + 'src/' + file), 'missing: ' + file);

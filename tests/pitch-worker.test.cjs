@@ -2,7 +2,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs'), vm = require('node:vm');
 const worker = vm.createContext({postMessage(){}, performance});
-vm.runInContext(fs.readFileSync(require.resolve('../src/analysis.cjs'),'utf8'), worker);
+vm.runInContext(fs.readFileSync(require.resolve('../src/analysis.js'),'utf8'), worker);
 
 // Exercise the actual frame path (including analysis window and DC removal).
 function detect(algo, sr, samples, minFreq = 55) {

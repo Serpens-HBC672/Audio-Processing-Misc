@@ -1,15 +1,12 @@
 // Exercise the page's release paths and real preview scheduler without network or wall-clock delays.
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const vm = require('node:vm');
+const loadModule = require('./load-browser-module.cjs');
 const fs = require('node:fs');
 const path = require('node:path');
-const html = fs.readFileSync(path.join(__dirname, '../index_optimized_v6.html'), 'utf8');
-const section = (a, b) => html.slice(html.indexOf(a), html.indexOf(b, html.indexOf(a)));
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(v, hi));
-const {AudioHost, pianoRelease} = vm.runInNewContext(
-  section('class AudioHost', 'const audioHost = new AudioHost') +
-  section('function pianoRelease(', 'const pianoTimbres') + '\n({AudioHost, pianoRelease})', {clamp});
+const {AudioHost} = loadModule('audio/host');
+const {pianoRelease, sequenceEnd} = loadModule('audio/duration', {clamp});
 
 test('all 88 keys ring out longer in the bass, with or without pedal', () => {
   for (const sustain of [false, true]) {
@@ -86,10 +83,8 @@ async function preview(seq) {
     return {src: {stop() {}, disconnect() {}}, stopAt, when};
   };
   const noop = () => {};
-  const {playSequence, playback, playbackTick, preparePlaybackSeq} = vm.runInNewContext(
-    section('function sequenceEnd(', '// ---------- Offline render') +
-    section('const playback = {', '// ---------- Timeline editor') +
-    '\n({playSequence, playback, playbackTick, preparePlaybackSeq})', {
+  const {playSequence, playback, playbackTick, preparePlaybackSeq} = loadModule('audio/playback', {
+      sequenceEnd,
       audioHost: host, triggerFastSynth: trigger(true), triggerPianoVoice: trigger(false),
       ensureGestureUnlocked: async () => true, document: {hidden: false}, $: noop,
       setInterval: noop, clearInterval: noop, setTimeout: noop, clearTimeout: noop,
@@ -121,10 +116,7 @@ test('a burst and sustained overload get protection; the quiet ending gets its o
 
 test('checked-in MIDI: a high average rate no longer replaces the instrument for the whole song', async t => {
   const dir = path.join(__dirname, 'assets/MIDI');
-  const {MiniMidi, midiToNoteSeq} = vm.runInNewContext(
-    section('class MiniMidi {', 'const Midi = MiniMidi;') +
-    section('function midiToNoteSeq(', '// ---------- Utilities') + '\n({MiniMidi, midiToNoteSeq})',
-    {TextDecoder, TextEncoder, clamp, $: () => ({checked: false, value: 'auto'})});
+  const {MiniMidi, midiToNoteSeq} = require('../src/midi.js');
   const files = [
     'Love Story - Taylor Swift.midi',
     'Love Story - Taylor Swift - Solo Piano.mid',

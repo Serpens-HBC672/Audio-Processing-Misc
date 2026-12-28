@@ -22,7 +22,8 @@ from check_vocals import vocals_ready
 
 ROOT = Path(__file__).resolve().parents[1]
 STAGE = ROOT / "desktop" / "stage"
-TYPES = {".js": "application/javascript", ".css": "text/css", ".html": "text/html"}
+TYPES = {".json": "application/json", ".wasm": "application/wasm", ".bin": "application/octet-stream",
+         ".js": "application/javascript", ".css": "text/css", ".html": "text/html"}
 FORMATS = {"mp3", "wav", "ogg", "flac", "mp4", "webm"}
 METHODS = {"instrument": "path", "direct": "strongest", "vocals": "strongest"}
 
@@ -189,7 +190,10 @@ class Studio(BaseHTTPRequestHandler):
         data = file.read_bytes()
         if file.suffix == ".html":
             data = data.replace(b"<head>", b'<head><meta name="piano-studio" content="local">')
-        self.send_data(200, data, "audio/mpeg" if file.suffix == ".mp3" else TYPES[file.suffix]+"; charset=utf-8")
+        mime = "audio/mpeg" if file.suffix == ".mp3" else TYPES[file.suffix]
+        if file.suffix in {".js", ".css", ".html", ".json"}:
+            mime += "; charset=utf-8"
+        self.send_data(200, data, mime)
 
     def do_POST(self):
         if not self.valid(True):
@@ -258,8 +262,18 @@ def serve(port, python=None):
     assets = {"/": STAGE/"index.html", "/index.html": STAGE/"index.html"}
     for folder in ("vendor", "src"):
         for file in (STAGE/folder).iterdir():
-            if file.suffix in TYPES and file.is_file() and not file.is_symlink():
+            if file.suffix in {".js", ".css"} and file.is_file() and not file.is_symlink():
                 assets["/"+folder+"/"+file.name] = file
+    web = STAGE/"web"
+    if not (web/"main.js").is_file():
+        raise SystemExit("请重新运行 node desktop/stage.cjs，更新网页模块")
+    for file in web.rglob("*"):
+        if file.suffix in {".js", ".css"} and file.is_file() and not file.is_symlink():
+            assets["/" + file.relative_to(STAGE).as_posix()] = file
+    for name in ("graph.json", "weights.bin", "simd.wasm", "scalar.wasm"):
+        file = STAGE/"src"/"basic-pitch"/name
+        if file.is_file() and not file.is_symlink():
+            assets["/src/basic-pitch/" + name] = file
     bank = STAGE/"samples"/"salamander"
     if not bank.is_dir():
         raise SystemExit("请重新运行 node desktop/stage.cjs，安装钢琴采样后再启动工作室")

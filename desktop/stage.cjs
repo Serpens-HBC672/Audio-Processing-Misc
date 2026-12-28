@@ -36,12 +36,17 @@ for (const [pkg, source, local] of vendor) {
   }
 }
 // Use the same locally served bank for Pages, Studio and packaged Electron.
-html = html.replace('https://tonejs.github.io/audio/salamander/', './samples/salamander/');
 fs.cpSync(path.join(project,'samples','salamander'),path.join(stage,'samples','salamander'),{recursive:true});
-// Copy only the front-end files referenced by the entry point, not CLI modules.
-fs.mkdirSync(path.join(stage, 'src'));
-for (const [, file] of html.matchAll(/(?:src|href)="\.\/src\/([\w.-]+\.(?:js|css))"/g)) {
-  fs.copyFileSync(path.join(project, 'src', file), path.join(stage, 'src', file));
+// Includes the module graph, classic worker and lazy Basic Pitch assets.
+for (const file of require('./web-assets.cjs')) {
+  const src = path.join(project, file), dest = path.join(stage, file);
+  fs.mkdirSync(path.dirname(dest), {recursive:true});
+  if (file === 'web/audio/sampler.js') {
+    const code = fs.readFileSync(src, 'utf8');
+    const url = 'https://tonejs.github.io/audio/salamander/';
+    if (!code.includes(url)) throw Error('Unexpected sample bank URL');
+    fs.writeFileSync(dest, code.replace(url, './samples/salamander/'));
+  } else fs.copyFileSync(src, dest);
 }
 fs.writeFileSync(path.join(stage, 'index.html'), html);
 fs.writeFileSync(path.join(stage, 'ABOUT.txt'),

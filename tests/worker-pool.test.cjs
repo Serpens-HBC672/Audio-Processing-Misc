@@ -1,6 +1,5 @@
 const test = require('node:test'), assert = require('node:assert/strict');
-const html = require('node:fs').readFileSync('index_optimized_v6.html','utf8');
-const code = html.slice(html.indexOf('class WorkerPool {'),html.indexOf('const analyzerPool = new WorkerPool'));
+const loadModule = require('./load-browser-module.cjs');
 
 function fixture(navigator={hardwareConcurrency:2}) {
   const timers=new Set(), workers=[];
@@ -10,12 +9,12 @@ function fixture(navigator={hardwareConcurrency:2}) {
     done(){ this.onmessage({data:{id:this.message.id,type:'done',result:42}}); }
     terminate(){ this.dead=true; }
   }
-  const pool = require('node:vm').runInNewContext(code+'\nnew WorkerPool("")', {
-    navigator, Worker, Blob, URL, revokeUrl:url=>URL.revokeObjectURL(url),
+  const {WorkerPool} = loadModule('analysis/worker-pool', {
+    navigator, Worker,
     setTimeout(fn,ms){ assert.equal(ms,30000); timers.add(fn); return fn; },
     clearTimeout(fn){ timers.delete(fn); }
   });
-  return {pool,workers,timers};
+  return {pool:new WorkerPool('analysis.js'),workers,timers};
 }
 
 test('model payload is shared only after success and only until worker expiry',async()=>{

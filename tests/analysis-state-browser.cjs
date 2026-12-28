@@ -96,7 +96,7 @@ function midi(name) {
       window.dispatchEvent(new Event('beforeunload')); // No AudioContext, no clicks.
       return [cleanupCount, revoked.length];
     });
-    assert.deepEqual(cold, [1,1], 'worker blob must also be released on a cold exit');
+    assert.deepEqual(cold, [1,0], 'the external analysis worker must not allocate a blob URL on a cold start');
     await load();
     await audio('first.wav');
     assert.deepEqual(await page.evaluate(() => {

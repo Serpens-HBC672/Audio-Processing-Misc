@@ -25,7 +25,8 @@ V2 = HOME / "v2"
 COVER = HOME / "tsumugi-piano-cover"
 ETUDE = HOME / "Etude"
 MODELS = {
-    "basic-pitch": [ROOT / "src/basic-pitch.cjs", ROOT / "src/analysis.cjs"],
+    "basic-pitch": [ROOT / "src/basic-pitch.cjs", ROOT / "src/analysis.cjs", ROOT / "src/analysis.js",
+                    *(ROOT / "src/basic-pitch" / f for f in ("graph.json", "weights.bin", "simd.wasm", "scalar.wasm"))],
     "transkun": [],
     "demucs-piano": [],
     "demucs-vocals": [],

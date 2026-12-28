@@ -4,7 +4,7 @@ import m from '../src/basic-pitch.cjs';
 import {execFileSync} from 'node:child_process';
 import {performance} from 'node:perf_hooks';
 const [fixture, ...files] = process.argv.slice(2);
-const buffer = k=>Uint8Array.from(Buffer.from(m[k],'base64')).buffer;
+const buffer = k => m[k];
 await ctx.bpPrepare({key:'qa',spec:m.spec,w:buffer('w'),simd:buffer('simd'),scalar:buffer('scalar')});
 const ref=JSON.parse(fs.readFileSync(fixture+'/reference.json'));
 function score(notes) {

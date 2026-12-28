@@ -1,3 +1,4 @@
+const assets = new Set(require('../desktop/web-assets.cjs'));
 // CHROMIUM=/path/to/chrome node tests/ui-review-browser.cjs
 // No network. Inject probes only into the in-memory test page, never the shipped app.
 const assert = require('node:assert/strict');
@@ -17,22 +18,28 @@ async function run() {
     const errors = [];
     page.on('pageerror',e=>errors.push(e.message));
     const html = fs.readFileSync(process.env.QA_HTML || path.join(root,'index_optimized_v6.html'),'utf8')
-      .replace(/<script [^>]*src="https:[^"]+"[^>]*><\/script>/g,'')
-      .replace('window.__appReady = true;', `window.qa = {
-        tl, redrawTimeline, quantizeSeq, SamplePiano, get notes(){return noteSeq;},
-        reset(notes){noteSeq=notes;tl.selectedIndex=tl.scrollX=0;tl.drag=null;redrawTimeline();},
-        failScore(){osmd={clear(){},load:async()=>{throw Error('test renderer');}};}
-      }; window.__appReady = true;`);
+      .replace(/<script [^>]*src="https:[^"]+"[^>]*><\/script>/g,'');
     await page.route('**/*',route=>{
       const u = new URL(route.request().url());
       if(u.host==='piano.invalid') {
         if(u.pathname==='/') return route.fulfill({body:html,contentType:'text/html'});
-        if(/^\/src\/[\w.-]+\.(css|js)$/.test(u.pathname)) return route.fulfill({path:path.join(root,u.pathname)});
+        if (assets.has(u.pathname.slice(1))) return route.fulfill({path:path.join(__dirname,'..',u.pathname)});
       }
       return route.abort();
     });
     await page.goto('https://piano.invalid/');
     await page.waitForFunction(()=>window.__appReady,null,{timeout:5000});
+    await page.evaluate(async () => {
+      const {session} = await import('./web/session.js');
+      const {tl,redrawTimeline} = await import('./web/editor/timeline.js');
+      const {quantizeSeq} = await import('./web/editor/timing.js');
+      const {SamplePiano} = await import('./web/audio/sampler.js');
+      window.qa = {
+        tl, redrawTimeline, quantizeSeq, SamplePiano, get notes(){return session.noteSeq;},
+        reset(notes){session.noteSeq=notes;tl.selectedIndex=tl.scrollX=0;tl.drag=null;redrawTimeline();},
+        failScore(){session.osmd={clear(){},load:async()=>{throw Error('test renderer');}};}
+      };
+    });
     const report = {};
     for(const [name,pattern] of [['missing',/渲染库未加载/], ['failed',/渲染失败：test renderer/]]) {
       if(name==='failed') await page.evaluate(()=>qa.failScore());

@@ -11,9 +11,12 @@ test('desktop stage is offline, retains worker/audio dependencies, and includes 
   assert.match(html, /id="lamejs-script" src="\.\/vendor\/lame\.min\.js"/);
   assert.doesNotMatch(html, /cdn\.jsdelivr\.net/);
   assert.deepEqual(fs.readdirSync(path.join(staging, 'src')).sort(),
-    ['keyboard-layout.js', 'piano-impact.js', 'piano-roll.js', 'score-kernel.js', 'studio.css', 'studio.js']);
+    ['analysis.js', 'basic-pitch', 'keyboard-layout.js', 'midi.js', 'piano-impact.js', 'piano-roll.js', 'score-kernel.js', 'studio.css', 'studio.js']);
   assert.match(html, /value="sample" selected/);
-  assert.match(html, /SALAMANDER_BASE = '\.\/samples\/salamander\//);
+  for (const file of require('./web-assets.cjs')) {
+    assert.ok(fs.statSync(path.join(staging, file)).size > 0, file);
+  }
+  assert.match(fs.readFileSync(path.join(staging, 'web/audio/sampler.js'), 'utf8'), /SALAMANDER_BASE = '\.\/samples\/salamander\//);
   assert.equal(fs.readdirSync(path.join(staging,'samples','salamander')).filter(x=>x.endsWith('.mp3')).length,30);
   assert.ok(fs.existsSync(path.join(staging,'licenses','Salamander.txt')));
   assert.match(html, /src="\.\/src\/score-kernel.js"/);

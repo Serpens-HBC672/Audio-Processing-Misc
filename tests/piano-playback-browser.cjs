@@ -1,3 +1,4 @@
+const assets = new Set(require('../desktop/web-assets.cjs'));
 // CHROMIUM=... [QA_SALAMANDER_DIR=...] node tests/piano-playback-browser.cjs
 // No network. Optional QA_SALAMANDER_DIR is a private local bank, never bundled.
 const assert = require('node:assert/strict');
@@ -20,18 +21,13 @@ async function main() {
     });
     // Expose only to this in-memory test page; no test hooks ship with the app.
     const html = fs.readFileSync('index_optimized_v6.html', 'utf8')
-      .replace(/<script [^>]*src="https:[^"]+"[^>]*><\/script>/g, '')
-      .replace('window.__appReady = true;', `window.qa = {
-        audioHost, playback, triggerSynth, triggerFastSynth, renderSequenceOffline, ensureGestureUnlocked,
-        noteOn, noteOff, playSequence, playbackTick, scene, drawRoll, fall, keyElementsByMidi,
-        decodeSelectedFile, getWave: () => wavesurfer
-      }; window.__appReady = true;`);
+      .replace(/<script [^>]*src="https:[^"]+"[^>]*><\/script>/g, '');
     const samples = process.env.QA_SALAMANDER_DIR;
     await page.route('**/*', r => {
       const url = new URL(r.request().url());
       if (url.host === 'piano.invalid') {
         if (url.pathname === '/') return r.fulfill({body: html, contentType: 'text/html'});
-        if (/^\/src\/[\w.-]+\.(css|js)$/.test(url.pathname)) return r.fulfill({path: '.' + url.pathname});
+        if (assets.has(url.pathname.slice(1))) return r.fulfill({path:path.join(__dirname,'..',url.pathname)});
       } else if (samples && url.host === 'tonejs.github.io' && /^\/audio\/salamander\/[ACDF]s?\d\.mp3$/.test(url.pathname)) {
         return r.fulfill({path: path.join(samples, path.basename(url.pathname)), headers: {'Access-Control-Allow-Origin': '*'}});
       }
@@ -40,6 +36,14 @@ async function main() {
     await page.goto('https://piano.invalid/');
     assert.deepEqual(errors, []);
     await page.waitForFunction(() => window.__appReady, null, {timeout: 5000});
+    await page.evaluate(async () => {
+      const {session} = await import('./web/session.js');
+      window.qa = {getWave: () => session.wavesurfer};
+      for (const name of ['audio/host','audio/playback','audio/voices','export/render',
+                          'piano/keyboard','piano/roll','io/media']) {
+        Object.assign(window.qa, await import('./web/' + name + '.js'));
+      }
+    });
 
     const results = await page.evaluate(async () => {
       const results = [], sr = 48000;

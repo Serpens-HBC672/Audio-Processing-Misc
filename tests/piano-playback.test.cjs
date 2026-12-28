@@ -1,15 +1,10 @@
 // Test the actual page module, without contacting a CDN or decoding an entire bank.
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const vm = require('node:vm');
-const fs = require('node:fs');
-const html = fs.readFileSync('index_optimized_v6.html', 'utf8');
-const section = (start, end) => html.slice(html.indexOf(start), html.indexOf(end, html.indexOf(start)));
+const loadModule = require('./load-browser-module.cjs');
 const ok = {ok: true, arrayBuffer: async () => new ArrayBuffer(16)};
 const makePiano = (fetch, decodeAudioData, schedule = setTimeout) => {
-  const SamplePiano = vm.runInNewContext(
-    section('const SALAMANDER_BASE', 'function pianoRelease') + '\nSamplePiano',
-    {fetch, AbortController, DOMException, setTimeout: schedule, clearTimeout});
+  const {SamplePiano} = loadModule('audio/sampler', {fetch, AbortController, DOMException, setTimeout: schedule, clearTimeout});
   return new SamplePiano({decodeAudioData});
 };
 
@@ -87,6 +82,6 @@ test('one timeout aborts the rest of the sample pool', async () => {
 });
 
 test('sequence duration includes notes held beyond the final onset', () => {
-  const sequenceEnd = vm.runInNewContext(section('function sequenceEnd(', '// ---------- Offline render')+'\nsequenceEnd');
+  const {sequenceEnd} = loadModule('audio/duration');
   assert.equal(sequenceEnd([{start: 0, dur: 4.1}, {start: 1, dur: .1}]), 4.1);
 });

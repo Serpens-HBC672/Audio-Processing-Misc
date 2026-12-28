@@ -1,11 +1,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const fs = require('node:fs');
-const path = require('node:path');
-const vm = require('node:vm');
-const html = fs.readFileSync(path.join(__dirname,'../index_optimized_v6.html'),'utf8');
-const helpers = html.slice(html.indexOf('function visibleScorePage('), html.indexOf('async function withScoreCanvas('));
-const {visibleScorePage, scoreRasterSize} = vm.runInNewContext(helpers+'\n({visibleScorePage,scoreRasterSize})');
+const loadModule = require('./load-browser-module.cjs');
+const { visibleScorePage, scoreRasterSize } = loadModule('score/geometry');
 
 test('current-page PNG follows the most visible score page, not the first page',()=>{
   const pages=[-700,100,900].map(top=>({getBoundingClientRect:()=>({top,bottom:top+780})}));

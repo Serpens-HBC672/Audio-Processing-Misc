@@ -56,7 +56,7 @@ cargo build --release --locked
 
 ## 本地开发
 
-在仓库根目录启动静态服务器，再打开 `http://localhost:8000/index_optimized_v6.html`。直接运行源码时，六个浏览器依赖从锁定版本的 CDN 地址加载并校验完整性；Pages 使用构建时锁定的本地副本。离线使用优先选 Windows 便携版。
+[网页模块与共享代码](web/README.md)列出了各目录的职责和验证命令。在仓库根目录启动静态服务器，再打开 `http://localhost:8000/index_optimized_v6.html`。直接运行源码时，六个浏览器依赖从锁定版本的 CDN 地址加载并校验完整性；Pages 使用构建时锁定的本地副本。离线使用优先选 Windows 便携版。
 
 ```sh
 python3 -m http.server 8000

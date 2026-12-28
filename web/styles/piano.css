@@ -1,0 +1,9 @@
+#pianoSection{scroll-margin-block-start:76px}
+.piano-fx-controls{display:flex;align-items:center;gap:.75rem;flex-wrap:wrap}
+.piano-fx-controls label{display:inline-flex;align-items:center;gap:.35rem}
+.piano-fx-controls select{background:#202636;color:#f7f6ff;border:1px solid #7a8098;padding:.35rem .45rem;border-radius:.4rem}
+.piano-fx-controls input{accent-color:#b498ff}
+@media(pointer:coarse){.piano-fx-controls label,.piano-fx-controls select{min-height:44px}}
+
+#pianoVisualWrap { overflow-x: auto; overflow-y: hidden; }
+#pianoInner { position: relative; width: 100%; min-width: 800px; margin: 0 auto; aspect-ratio: 16/9; }

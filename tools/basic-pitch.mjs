@@ -49,8 +49,7 @@ export function downmix(pcm, shared = false) {
 let prepared;
 async function prepare() {
   const {default:model} = await import('../src/basic-pitch.cjs');
-  const read = k => Uint8Array.from(Buffer.from(model[k], 'base64')).buffer;
-  await analysis.bpPrepare({key:'cli', spec:model.spec, w:read('w'), simd:read('simd'), scalar:read('scalar')});
+  await analysis.bpPrepare({key:'cli', ...model});
 }
 
 async function infer(range) {
