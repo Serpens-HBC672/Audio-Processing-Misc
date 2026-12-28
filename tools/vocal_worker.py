@@ -31,6 +31,8 @@ def game(home, pieces, sr, device):
     config = json.loads((root / "config.json").read_text())
     lang = os.environ.get("PIANO_GAME_LANGUAGE", "auto")
     language = 0 if lang == "auto" else config["languages"][lang]
+    # GAME's diffusion loop uses random nodes. Seed before creating sessions.
+    ort.set_seed(1234)
     options = ort.SessionOptions()
     options.intra_op_num_threads = max(1, int(os.getenv("OMP_NUM_THREADS", "3")))
     gpu = "CUDAExecutionProvider"
@@ -168,7 +170,11 @@ def vocalparse(home, pieces, sr, device):
         seq = getattr(output, "sequences", output)[0, inputs["input_ids"].shape[1]:]
         decoded = processor.tokenizer.decode(seq, skip_special_tokens=False)
         parsed = parse_transcription_text(decoded)
-        yield from ast_notes(parsed, NOTE_DUR_MAP, offset, len(part) / sr)
+        notes = list(ast_notes(parsed, NOTE_DUR_MAP, offset, len(part) / sr))
+        print(f"VocalParse @{offset:.2f}s: {len(seq)} tokens, "
+              f"{len(parsed['pitches']) if parsed else 0} AST pitches, {len(notes)} voiced notes",
+              flush=True)
+        yield from notes
 
 
 def save(notes, path):

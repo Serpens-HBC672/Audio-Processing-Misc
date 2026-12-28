@@ -26,10 +26,29 @@ def vowel(path):
         out.writeframes(samples.tobytes())
 
 
+def syllables(path):
+    """Synthesized counting speech resynthesized on A3. No song or reference notes."""
+    import numpy as np
+    import pyworld as pw
+    import soundfile as sf
+    subprocess.run(["espeak-ng", "-v", "cmn", "-s", "105", "-p", "63", "-w", path,
+                    "一二三四五六七八"], check=True)
+    voice, sr = sf.read(path)
+    f0, t = pw.dio(voice, sr)
+    f0 = pw.stonemask(voice, f0, t, sr)
+    spectrum = pw.cheaptrick(voice, f0, t, sr)
+    noise = pw.d4c(voice, f0, t, sr)
+    pitched = np.where(f0 > 0, 220 + 2 * np.sin(math.tau * 5 * t), 0.)
+    sf.write(path, pw.synthesize(pitched, spectrum, noise, sr), sr)
+
+
 if __name__ == "__main__":
     with tempfile.TemporaryDirectory() as d:
         wav, out = Path(d) / "vowel.wav", Path(d) / "result"
-        vowel(wav)
+        if sys.argv[1] == "vocalparse":
+            syllables(wav)
+        else:
+            vowel(wav)
         subprocess.run(["target/debug/piano", "choose", wav, "--preset", sys.argv[1],
                         "--device", "cpu", "--install", "--run", "--out", out,
                         "--export", "midi,xml"], check=True)
@@ -37,7 +56,7 @@ if __name__ == "__main__":
             assert (out / mid).read_bytes().startswith(b"MThd")
         pitches = ET.parse(out / "piano.musicxml").findall(".//pitch")
         assert pitches, "Empty score"
-        print("Synthetic vowel pitches", [(n.findtext("step"), n.findtext("alter"), n.findtext("octave"))
+        print("Synthetic test pitches", [(n.findtext("step"), n.findtext("alter"), n.findtext("octave"))
                                           for n in pitches[:20]])
         if sys.argv[1] == "vocal-check":
             result = json.loads((out / "vocal-review.json").read_text())
