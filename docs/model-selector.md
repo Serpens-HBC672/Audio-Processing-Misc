@@ -29,6 +29,20 @@ piano=./target/release/piano
 
 除 `solo`、`midi`、`engrave` 外，默认应用双手简化，可加 `--raw` 保留原始复音。双手限制不保证指法可行。可用 `--score kernel` 或 `--score perf2score` 覆盖制谱选择，后者要求在 `--export` 中包括 xml 或 pdf。输出 PDF 仍需系统 Cairo。多轨转录与生成式改编会产生不同的音符，不能用伴奏音符数判断转写准确度。
 
+## 从音视频到完整钢琴改编
+
+在仓库根目录运行。首次执行建议先转换 12 秒，输出目录必须尚不存在。视频合成依赖根目录的 Canvas 原生模块，PDF 导出需要系统 Cairo。
+
+~~~sh
+npm ci --ignore-scripts
+cargo build --release --locked
+./target/release/piano --python python3.12 choose input.mp4 --preset full \
+  --source release --install --device cpu --seconds 12 --run \
+  --export midi,xml,pdf,wav,mp4 -o first-cover
+~~~
+
+后续转换可省略 `--install`。多轨识别结果是 `multitrack.mid`，钢琴改编结果是 `source.mid`，双手简化后的导出文件以 `piano` 命名。首次完整运行还会从上游获取分轨等辅助模型，单独执行 `--fetch` 不能保证离线运行。可在 [Full piano pipeline](https://github.com/Serpens-HBC672/Audio-Processing-Misc/actions/workflows/full-smoke.yml) 查看 12 秒测试录音的端到端检查。
+
 ## 下载和运行
 
 ~~~sh

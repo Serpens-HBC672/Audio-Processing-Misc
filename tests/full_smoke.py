@@ -99,6 +99,10 @@ console.log(m.tracks.reduce((n,t) => n+t.notes.length, 0));
     frames = subprocess.check_output(["ffmpeg", "-v", "error", "-i", movie, "-vf",
         "fps=2,scale=64:36", "-pix_fmt", "gray", "-f", "rawvideo", "-"])
     assert len(set(frames[i:i+2304] for i in range(0,len(frames),2304))) >= 3
+    audio = subprocess.check_output(["ffmpeg", "-v", "error", "-i", movie, "-map", "0:a:0",
+                                     "-ac", "1", "-ar", "16000", "-f", "s16le", "-"])
+    assert max(map(abs, array("h", audio))) > 100
+    report["video_seconds"] = float(info["format"]["duration"])
     report["streams"] = info["streams"]
     (OUT / "report.json").write_text(json.dumps(report, indent=2))
     print(json.dumps(report))

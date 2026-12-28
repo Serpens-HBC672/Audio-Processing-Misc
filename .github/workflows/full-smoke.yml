@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ['tests/full_smoke.py']
+    paths: ['tests/full_smoke.py', '.github/workflows/full-smoke.yml']
 
 permissions:
   contents: read
@@ -33,6 +33,7 @@ jobs:
           python-version: "3.12"
       - name: Build CLI and prepare the test recording
         run: |
+          npm ci --ignore-scripts --no-audit --no-fund
           cargo build --release --locked
           if ! command -v ffmpeg || ! command -v ffprobe; then
             sudo apt-get -o Acquire::Retries=3 update

@@ -97,7 +97,7 @@ python tools/model_fetch.py perf2score
 
 ### Tsumugi Piano Cover V2（实验）
 
-需要上面的通用推理环境。分轨和编配分成两个子进程，分别使用 `PIANO_TSUMUGI_PYTHON` 和 `PIANO_TSUMUGI_COVER_PYTHON`，默认都用当前解释器。使用 [SheetSage2-Refined](https://github.com/anime-song/SheetSage2-Refined) 推理时需 torch 和 torchaudio 2.8 或更高版本，以及与 [TorchCodec](https://github.com/meta-pytorch/torchcodec#installing-torchcodec) 匹配的 FFmpeg 共享库。此路径会处理数 GB 权重，建议先单独试短音频。
+需要上面的通用推理环境。分轨和编配分成两个子进程，分别使用 `PIANO_TSUMUGI_PYTHON` 和 `PIANO_TSUMUGI_COVER_PYTHON`，默认都用当前解释器。使用 [SheetSage2-Refined](https://github.com/anime-song/SheetSage2-Refined) 推理时需 torch 和 torchaudio 2.8 或更高版本。分轨 WAV 默认由 TorchCodec 写入。当本机 FFmpeg 共享库与 TorchCodec 0.7 不兼容时，分轨子进程会自动改用 SoundFile 写入 16 位 PCM，不改动已安装的软件包。媒体解码和视频导出仍需 FFmpeg。此路径会处理数 GB 权重，建议先单独试短音频。
 
 ~~~sh
 python tools/model_code.py tsumugi tsumugi-piano-cover

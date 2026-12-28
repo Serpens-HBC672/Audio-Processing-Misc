@@ -195,6 +195,12 @@ impl Job {
                 "CPU-only transcription path"
             );
         }
+        if self.has(Format::Mp4) {
+            // Both renderers use Canvas for the keyboard and background.
+            run(Command::new("node")
+                .args(["-e", "require('@napi-rs/canvas').createCanvas(1, 1)"]))
+                .context("MP4 needs Canvas. Run npm ci --ignore-scripts in the repository root")?;
+        }
         fs::create_dir(&self.out).context("Choose a NEW directory under an existing parent")?;
         let out = self.out.canonicalize()?;
         let prefix = out.join("source");
