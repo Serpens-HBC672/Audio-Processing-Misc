@@ -10,7 +10,7 @@ python tools/model_code.py tsumugi tsumugi-piano-cover
 python tools/model_fetch.py tsumugi cover sheet perf2score --source release
 ~~~
 
-SheetSage2 主干按顺序分成 `.part0` 到 `.part3` 四份，清单以第一份标识整组。下载器会自动合并并校验完整文件，单份摘要见 `SHA256SUMS.txt`。文件名为便于区分做了调整，文件内容与上游一致。下载器会还原路径并检查 SHA-256。完整文件名、来源、固定版本和校验值见随附的 `models-v1.tsv`。使用对应的 Python 推理环境，详情见[安装说明](https://github.com/Serpens-HBC672/Audio-Processing-Misc/blob/main/docs/headless.md)。
+SheetSage2 主干按顺序分成 `.part0` 到 `.part3` 四份，清单中 sheet-backbone.safetensors 指合并后的文件。下载器会自动合并并校验完整文件，单份摘要见 `SHA256SUMS.txt`。文件名为便于区分做了调整，文件内容与上游一致。下载器会还原路径并检查 SHA-256。完整文件名、来源、固定版本和校验值见随附的 `models-v1.tsv`。使用对应的 Python 推理环境，详情见[安装说明](https://github.com/Serpens-HBC672/Audio-Processing-Misc/blob/main/docs/headless.md)。
 
 ## 署名与使用条件
 

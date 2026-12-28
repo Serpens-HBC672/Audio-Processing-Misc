@@ -76,7 +76,9 @@ def mirrors():
 
 def download(url, part, digest):
     # The SheetSage2 backbone exceeds GitHub's per-asset size limit.
-    urls = [url[:-1] + str(i) for i in range(4)] if url.endswith(".part0") else [url]
+    urls = [url]
+    if url == RELEASE + "sheet-backbone.safetensors":
+        urls = [url + ".part" + str(i) for i in range(4)]
     with part.open('xb') as f:
         for segment in urls:
             with urllib.request.urlopen(segment, timeout=120) as response:
