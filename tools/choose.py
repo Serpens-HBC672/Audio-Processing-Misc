@@ -1,0 +1,164 @@
+"""Terminal model selector. Print a plan by default, and use the normal Rust converter."""
+import argparse
+import os
+from pathlib import Path
+import shlex
+import subprocess
+import sys
+
+if __package__:
+    from . import model_setup as setup
+    from .model_presets import GOALS, PRESETS, MANUAL, SYMBOLIC, options, pipeline, stages
+else:
+    import model_setup as setup
+    from model_presets import GOALS, PRESETS, MANUAL, SYMBOLIC, options, pipeline, stages
+
+
+def parse(argv):
+    p = argparse.ArgumentParser(prog="piano choose", description="按输入、用途和设备选择钢琴处理方案")
+    p.add_argument("input", nargs="?", type=Path, help="音频、视频、MIDI 或音符 JSON")
+    p.add_argument("-o", "--out", type=Path, help="新输出目录")
+    p.add_argument("--list", action="store_true", help="离线列出可选组合")
+    p.add_argument("--goal", choices=GOALS)
+    p.add_argument("--preset", choices=PRESETS)
+    p.add_argument("--score", choices=("kernel", "perf2score"), help="覆盖方案的制谱器")
+    p.add_argument("--device", choices=("cpu", "cuda", "auto"), default="auto")
+    p.add_argument("--seconds", type=int, default=600, help="处理开头 1 到 600 秒")
+    p.add_argument("--export", help="逗号分隔 midi,xml,pdf,wav,mp4")
+    p.add_argument("--raw", action="store_true", help="关闭双手简化")
+    p.add_argument("--source", choices=("auto", "release", "upstream"), default="auto",
+                   help="选择模型权重来源，不影响代码和 Python 包来源")
+    mode = p.add_mutually_exclusive_group()
+    mode.add_argument("--fetch", action="store_true", help="准备方案所需的固定源码和权重")
+    mode.add_argument("--install", action="store_true", help="另安装独立 CPU 推理环境，推荐 Python 3.12")
+    p.add_argument("--run", action="store_true", help="执行转换，否则只预览或准备环境")
+    a = p.parse_args(argv)
+    if not 1 <= a.seconds <= 600:
+        p.error("--seconds 须在 1 到 600 之间")
+    if a.list and (a.run or a.install or a.fetch):
+        p.error("--list 只查看，不能同时下载或运行")
+    return a
+
+
+def prompt(items, label):
+    for i, text in enumerate(items.values(), 1):
+        print(f"  {i:2}. {text}")
+    while True:
+        x = input(label + "（输入序号，q 退出） ").strip()
+        if x.lower() == "q":
+            raise SystemExit(0)
+        if x.isdecimal() and 1 <= int(x) <= len(items):
+            return list(items)[int(x)-1]
+
+
+def describe(key, route, override):
+    score = override or route.score
+    status = setup.weight_state(stages(route, score))
+    return f"{key}  {pipeline(route, score)}\n      {route.note} · {status}"
+
+
+def select(a, interactive):
+    symbolic = a.input.suffix.lower() in SYMBOLIC if a.input else None
+    choices = options(a.goal, symbolic, a.device)
+    if a.preset:
+        choices = {k: v for k, v in choices.items() if k == a.preset}
+    if not choices:
+        raise ValueError("输入类型、设备与方案不匹配。MIDI/JSON 请用 midi 或 engrave，CPU 方案请用 --device cpu")
+    if a.list or (not interactive and not a.preset and len(choices) > 1):
+        for k, v in choices.items():
+            print(describe(k, v, a.score))
+        if not a.list and (a.run or a.install or a.fetch):
+            raise ValueError("请用 --preset 指定上面的一种方案")
+        return None
+    if len(choices) == 1:
+        return next(iter(choices))
+    goals = {k: label for k, label in GOALS.items() if any(v.goal == k for v in choices.values())}
+    goal = prompt(goals, "要处理什么") if len(goals) > 1 else next(iter(goals))
+    menu = {k: describe(k, v, a.score) for k, v in choices.items() if v.goal == goal}
+    return prompt(menu, "选择处理方案") if len(menu) > 1 else next(iter(menu))
+
+
+def command(a, route, score, python):
+    binary = os.environ.get("PIANO_CLI", "target/release/piano" + (".exe" if os.name == "nt" else ""))
+    args = [binary, "--python", python, "convert", str(a.input.resolve()), "-o", str(a.out),
+            "--device", a.device, "--score", score, "--export", a.export, "--seconds", str(a.seconds)]
+    if route.model:
+        args.extend(["--model", route.model])
+    if route.playable and not a.raw:
+        args.append("--playable")
+    return args
+
+
+def main(argv=None):
+    a = parse(argv)
+    interactive = not (a.list or a.preset or a.run or a.install or a.fetch) and sys.stdin.isatty()
+    if interactive and not a.input:
+        path = input("本地音频、视频或 MIDI 路径 ").strip().strip('"')
+        if not path:
+            raise ValueError("未指定输入文件")
+        a.input = Path(path).expanduser()
+    selected = select(a, interactive)
+    if not selected:
+        return
+    route = PRESETS[selected]
+    score = a.score or route.score
+    names = stages(route, score)
+    if a.input and not a.input.name:
+        raise ValueError('请选择文件')
+    if a.input and not a.out:
+        a.out = a.input.with_name(a.input.stem + "-" + selected)
+    if interactive and a.export is None:
+        a.export = prompt({"midi,xml": "MIDI + MusicXML", "midi,xml,pdf": "另存 PDF（需要系统 Cairo）",
+                           "midi,xml,wav,mp4": "另存 WAV 和落音视频",
+                           "midi,xml,pdf,wav,mp4": "全部格式（需要系统 Cairo）"}, "需要哪些文件")
+    a.export = a.export or "midi,xml,wav,mp4"
+    formats = set(a.export.split(","))
+    if not formats <= {"midi", "xml", "pdf", "wav", "mp4"}:
+        raise ValueError("--export 中含有未知格式")
+    if score == "perf2score" and not formats & {"xml", "pdf"}:
+        raise ValueError("Perf2Score 需要导出 xml 或 pdf，请调整 --export 或改用 --score kernel")
+    print(f"[{selected}] {pipeline(route, score, a.raw)}")
+    print(route.note, "·", setup.weight_state(names))
+    print("设备", a.device, "· 导出", a.export, "· 目录", a.out or "未指定")
+    if interactive:
+        actions = {"run": "用本地环境转换", "plan": "仅预览命令"}
+        if not set(names) & MANUAL and (set(names) - {"basic-pitch"} or "pdf" in formats):
+            actions["fetch"] = "准备源码和权重后转换（自备环境）"
+            if a.device != "cuda":
+                actions["install"] = "准备源码、权重和隔离 CPU 环境后转换（可能下载数 GB）"
+        action = prompt(actions, "下一步")
+        a.run, a.fetch, a.install = action != "plan", action == "fetch", action == "install"
+    if a.run:
+        if not a.input or not a.input.is_file():
+            raise ValueError("运行需要已有输入文件")
+        if a.out.exists() or a.out.is_symlink() or not a.out.parent.is_dir():
+            raise ValueError("请用 -o 指定现有父目录下的新目录")
+    if (a.install or a.fetch) and set(names) & MANUAL:
+        raise ValueError("此方案需要手动准备研究缓存或检查点，请参阅 docs/headless.md")
+    if a.install or a.run:
+        setup.validate(names, a.device, a.install, "pdf" in formats)
+    if a.fetch or a.install:
+        setup.acquire(names, a.source)
+    python, env = setup.runtimes(names, a.device, a.install, "pdf" in formats)
+    if not a.input:
+        return
+    args = command(a, route, score, python)
+    for k, value in sorted(env.items()):
+        if k.startswith("PIANO_") and k.endswith("_PYTHON") and os.environ.get(k) != value:
+            print(f"{k}={value}")
+    print(subprocess.list2cmdline(args) if os.name == "nt" else shlex.join(args), flush=True)
+    if a.run:
+        for name in names:
+            missing = next((p for p in setup.models.MODELS[name] if not p.is_file()), None)
+            if missing:
+                raise ValueError(f"缺少 {missing}，请使用 --fetch 或 --install，详见 docs/headless.md")
+        subprocess.run(args, env=env, check=True)
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except (OSError, ValueError, RuntimeError, subprocess.CalledProcessError) as exc:
+        raise SystemExit(str(exc)) from None
+    except (EOFError, KeyboardInterrupt):
+        raise SystemExit(130) from None

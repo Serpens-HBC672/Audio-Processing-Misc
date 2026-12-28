@@ -1,0 +1,7 @@
+-r requirements-inference.txt
+librosa==1.0.1
+torchcodec==0.7.*
+stem-splitter==0.0.9
+chord-romanizer==0.1.23
+dlchordx==1.0.5
+git+https://github.com/anime-song/SheetSage2-Refined.git@edb9e7562be134aac92d1eadf5bfe868453d9386

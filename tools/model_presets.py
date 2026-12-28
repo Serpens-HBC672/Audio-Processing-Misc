@@ -1,0 +1,79 @@
+"""Routes from a user's goal to real piano convert flags. No imports from the ML stack."""
+from dataclasses import dataclass
+
+GOALS = {
+    "quick": "快速试跑，无需额外模型",
+    "solo": "钢琴独奏或混音里的钢琴",
+    "melody": "人声或清晰乐器旋律",
+    "band": "多乐器混音，保留原始多轨 MIDI",
+    "cover": "将整首歌改编成双手钢琴",
+    "score": "已有 MIDI / 音符 JSON，直接制谱或重放",
+}
+
+
+@dataclass(frozen=True)
+class Preset:
+    goal: str
+    model: str
+    label: str
+    note: str
+    score: str = "kernel"
+    playable: bool = True
+
+
+PRESETS = {
+    "quick": Preset("quick", "basic-pitch", "Basic Pitch", "内置 CPU，适合先检查音高和导出流程"),
+    "solo": Preset("solo", "transkun", "Transkun", "钢琴独奏，CPU，保留踏板和原始复音", playable=False),
+    "piano-stem": Preset("solo", "demucs-piano", "Demucs → Basic Pitch", "先分离钢琴，需要已有研究缓存"),
+    "voice": Preset("melody", "demucs-vocals", "Demucs → Basic Pitch", "先分离人声，需要已有研究缓存"),
+    "instrument": Preset("melody", "tsumugi", "Tsumugi", "清晰乐器或混音，约 56 MB，会保留多个声部"),
+    "band": Preset("band", "yourmt3", "YourMT3+", "按乐器转录，保留 source.mid，约 562 MB"),
+    "memory": Preset("band", "mr-mt3", "MR-MT3", "跨片段记忆，约 583 MB，实验性，需校对音高"),
+    "pop": Preset("cover", "pop2piano", "Pop2Piano", "生成钢琴伴奏，可能改变原曲音符"),
+    "cover": Preset("cover", "tsumugi-cover", "Tsumugi → SheetSage2 → Piano Cover V2",
+                    "多轨、节拍、改编，约 3.29 GB，建议 GPU，仅非商用，可能另取分轨模型"),
+    "full": Preset("cover", "tsumugi-cover", "Tsumugi → SheetSage2 → Piano Cover V2",
+                   "改编并生成乐谱，约 3.73 GB，建议 GPU，仅非商用，可能另取分轨模型", "perf2score"),
+    "etude": Preset("cover", "etude", "Etude + Demucs", "需手动配置分轨缓存和检查点，非商用"),
+    "midi": Preset("score", "", "直接读取音符", "跳过音频转录，保留已有演奏", playable=False),
+    "engrave": Preset("score", "", "直接读取音符", "跳过音频转录，神经网络制谱，约 442 MB，仅非商用", "perf2score", False),
+}
+
+# Each entry represents one inference stage, not necessarily one file.
+# Tuple order matters: install source checkouts before writing checkpoints into them.
+SOURCES = {
+    "mr-mt3": ("MR-MT3",),
+    "tsumugi": ("tsumugi",),
+    "tsumugi-cover": ("tsumugi", "tsumugi-piano-cover"),
+    "perf2score": ("tsumugi-piano-cover",),
+}
+WEIGHTS = {
+    name: (name,) for name in ("mr-mt3", "yourmt3", "tsumugi", "perf2score", "pop2piano")
+}
+WEIGHTS["tsumugi-cover"] = ("tsumugi", "sheet", "cover")
+MANUAL = {"etude", "demucs-vocals", "demucs-piano"}
+CPU_ONLY = {"basic-pitch", "transkun"}
+SYMBOLIC = {".mid", ".midi", ".json"}
+
+
+def stages(preset, score):
+    return tuple(n for n in (preset.model, score) if n and n != "kernel")
+
+
+def options(goal=None, symbolic=None, device="auto"):
+    return {key: route for key, route in PRESETS.items()
+            if (goal is None or route.goal == goal)
+            and (symbolic is None or symbolic == (route.goal == "score"))
+            and not (device == "cuda" and route.model in CPU_ONLY)}
+
+
+def collect(table, names):
+    return tuple(dict.fromkeys(item for name in names for item in table.get(name, ())))
+
+
+def pipeline(preset, score, raw=False):
+    steps = [preset.label]
+    if preset.playable and not raw:
+        steps.append("双手简化")
+    steps.append("Perf2Score（仅非商用）" if score == "perf2score" else "内置制谱")
+    return " → ".join(steps)

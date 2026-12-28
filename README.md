@@ -16,6 +16,18 @@ cargo build --release --locked
 - 多乐器混音可试 [YourMT3+](docs/yourmt3.md) 或实验性的 [MR-MT3](docs/mr-mt3.md)。钢琴改编可试 Pop2Piano 或 Etude。多轨转录、双手简化与生成式改编各有用途，结果请试听校对。
 - [性能与验证](docs/cli-performance.md)说明线程上限、原生渲染和回归命令。未启用外部模型或 PDF 时无需安装 PyTorch 或 Python。
 
+## 按用途选择模型
+
+在仓库根目录构建上面的 `piano` 后，安装 Python 3.12 即可打开终端选择器。它会按输入格式和设备筛选方案，列出转录、改编、双手简化与制谱步骤，最后选择预览、安装或转换。
+
+~~~sh
+./target/release/piano choose input.mp4
+./target/release/piano choose --list
+./target/release/piano choose input.mp4 --preset instrument --source release --install --run --seconds 15 -o take2
+~~~
+
+[模型权重 Release](https://github.com/Serpens-HBC672/Audio-Processing-Misc/releases/tag/models-v1) 提供 MR-MT3、Tsumugi、Piano Cover V2、SheetSage2 和 Perf2Score 的固定权重与配置。Basic Pitch 随仓库提供。选择器按需取文件，可使用 [13 套方案、依赖和使用条件](docs/model-selector.md) 中的命令直接运行。完整改编还需独立的分轨等资源。
+
 ## 兼容入口
 
 [旧网页版](https://serpens-hbc672.github.io/Audio-Processing-Misc/)、本地工作室和既有 Windows 便携版仍可单独使用。下文仅适用于这些旧入口。

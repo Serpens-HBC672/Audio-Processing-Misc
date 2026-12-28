@@ -1,6 +1,6 @@
 # 模型与权重分发边界
 
-以下区分代码、模型文件、依赖和评测素材。Basic Pitch 随命令行和现有前端内置；其余项目的存在不表示已安装、实测、重新托管或获准发布。本轮不发布外部权重。
+Basic Pitch 内置。[models-v1](https://github.com/Serpens-HBC672/Audio-Processing-Misc/releases/tag/models-v1) 提供下表中的五组可选文件。具体版本、许可、署名和分片策略见[发行说明](releases/models-v1.md)，原始 SHA-256 和上游 URL 见[文件清单](releases/models-v1.tsv)。模型文件与运行环境分别安装。
 
 | 组件 | 核对对象 | 发布处理 |
 |---|---|---|
@@ -9,9 +9,9 @@
 | Pop2Piano | [作者仓](https://github.com/sweetcocoa/pop2piano/tree/f218c094c3e185d43fa700ed5724cc616be5608f)、[模型卡](https://huggingface.co/sweetcocoa/pop2piano/tree/142e8ed35614bcf77a3515b979e48ed528342349) | 未见明确权重再分发许可，不打包。输出是钢琴改编，不是真值人声转写。 |
 | ROSVOT | [上游 MIT 代码及外部模型包](https://github.com/RickyL-2000/ROSVOT/tree/3c8332bf43adae35f6e4d64971862f2f6139b310#model-weights) | 外部压缩包含 ROSVOT、RWBD 和 RMVPE，未核到三项逐一再分发授权，不打包。 |
 | Magenta MT3 | [Apache 2.0 代码](https://github.com/magenta/mt3/tree/7ecf19d75f5d5863ef46c5b47aceba0ab3bcbff9)、[外部检查点许可问题](https://github.com/magenta/mt3/issues/177) | 未核到单独覆盖 gs://mt3/checkpoints/mt3/ 的明确文件条款，不从代码推断，不打包。 |
-| MR-MT3 | [作者 MIT 代码](https://github.com/gudgud96/MR-MT3/tree/826ea84a933f93cd707d11e91af711f1d19c8d79) 指向 [明确标 MIT 的作者权重仓](https://huggingface.co/gudgud1014/MR-MT3/tree/4605c926496b29391a22913f5afc6f49b0f66067) | 自训 scratch 系列可作为保留 MIT 全文及版权声明的候选。不得由此反推其他仓的 MT3 或基于其再训练的文件。[命令行实测](mr-mt3.md)使用下方的 prevaug_frame=3 版本，源码和权重均从作者处获取，不捆绑。 |
+| MR-MT3 | [作者 MIT 代码](https://github.com/gudgud96/MR-MT3/tree/826ea84a933f93cd707d11e91af711f1d19c8d79) 指向 [明确标 MIT 的作者权重仓](https://huggingface.co/gudgud1014/MR-MT3/tree/4605c926496b29391a22913f5afc6f49b0f66067) | 发布 [MR-MT3 实测版本](mr-mt3.md)所用 scratch 系列 prevaug_frame=3 检查点，附 MIT 原文及版权声明。其他 MT3 检查点未包含。 |
 | YourMT3+ | [固定检查点与代码来源](yourmt3.md) | 仅从作者的模型空间按需下载并核验，不重新托管。 |
-| Tsumugi、Cover V2 和 Perf2Score | [来源及安装](headless.md) | 独立获取上游源码和权重。按各组件条款使用，注意 Cover V2 与 SheetSage2 的非商用条件。 |
+| Tsumugi、Cover V2、SheetSage2 和 Perf2Score | [来源及安装](headless.md) | [Tsumugi 权重](https://huggingface.co/anime-song/instrument_agnostic_amt) 按 MIT 分发。[Cover V2 与 Perf2Score](https://huggingface.co/anime-song/tsumugi-piano-cover-v2) 和 [SheetSage2](https://huggingface.co/anime-song/SheetSage2-Refined) 使用 [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/)，仅限非商用。保留署名与原始链接，文件内容不变，SheetSage2 下载时合并分片。 |
 | Etude | [上游许可](https://github.com/anime-song/Etude#license) | 上游检查点与分轨依赖各自适用其条款，不随仓库打包。 |
 
 ### 已核 SHA-256

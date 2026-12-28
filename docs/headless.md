@@ -18,6 +18,8 @@ piano=./target/release/piano
 
 ## 怎样选模型
 
+需要按目标搭配时运行 `"$piano" choose input.mp4`。可先用 `"$piano" choose --list` 查看本地文件与各方案的适用范围。[终端选择器](model-selector.md)支持准备权重、隔离运行环境并调用下列真实参数。
+
 | 目标 | 选项 | 要点 |
 | --- | --- | --- |
 | 快速检查输入和输出 | `--model basic-pitch` | 内置，CPU |
@@ -48,7 +50,7 @@ python -m pip install --upgrade pip
 - 只需 PDF 时，当前 Python 环境执行 `python -m pip install -r tools/requirements-pdf.txt`，系统需有 Cairo 共享库（Debian/Ubuntu 的 `libcairo2`）。用 `"$piano" convert first/piano.mid -o printed --export pdf` 同时得到 MusicXML 与 PDF。
 - 使用其他环境时，`"$piano" --python /绝对路径/bin/python convert ...` 指定默认解释器。可按模型单独设置 `PIANO_YOURMT3_PYTHON`、`PIANO_MR_MT3_PYTHON`、`PIANO_POP2PIANO_PYTHON`、`PIANO_TSUMUGI_PYTHON`、`PIANO_TSUMUGI_COVER_PYTHON`、`PIANO_PERF2SCORE_PYTHON` 或 `PIANO_ETUDE_PYTHON`。这里必须用绝对路径，因为上游程序会切换工作目录。
 - `tools/model_code.py` 按固定 Git 提交拉取源码。已有目录只校验提交和受跟踪文件，不覆盖本地修改。请**先装源码，再取权重**，尤其是 `tsumugi/checkpoints/` 位于源码目录中。若已有同名非 Git 目录，先选择一个新的 `PIANO_MODELS`，原文件无需删除。
-- `tools/model_fetch.py` 按文件校验上游权重的 SHA-256。中断后重新执行同一命令，已完成的文件会复核。两个工具都可加 `--verify-only` 离线检查。仅使用可信目录和来源，校验固定文件不包括额外缓存和未跟踪脚本。
+- `tools/model_fetch.py` 优先使用本项目的模型 Release，未镜像的文件从上游获取。可用 `--source release` 或 `--source upstream` 限定来源，始终按上游权重校验 SHA-256。中断后重新执行同一命令，已完成的文件会复核。两个工具都可加 `--verify-only` 离线检查。仅使用可信目录和来源，校验固定文件不包括额外缓存和未跟踪脚本。
 
 ### 通用推理环境
 

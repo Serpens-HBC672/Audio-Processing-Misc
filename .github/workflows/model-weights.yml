@@ -62,15 +62,13 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          find_release() {
-            gh api "repos/$GH_REPO/releases?per_page=100" --jq '.[] | select(.tag_name == "models-v1")'
-          }
-          entry="$(find_release)"
+          entry="$(gh api "repos/$GH_REPO/releases?per_page=100" --jq '.[] | select(.tag_name == "models-v1")')"
           if [[ -z "$entry" ]]; then
-            gh release create "$TAG" --draft --target "$GITHUB_SHA" --latest=false \
-              --title "Piano models v1 · MR-MT3, Tsumugi, Cover, SheetSage2, Perf2Score" \
-              --notes-file models-v1.md
-            entry="$(find_release)"
+            # The list endpoint can briefly lag behind creation. Use the POST result directly.
+            entry="$(gh api --method POST "repos/$GH_REPO/releases" \
+              -f tag_name="$TAG" -f target_commitish="$GITHUB_SHA" -F draft=true \
+              -f name="Piano models v1 · MR-MT3, Tsumugi, Cover, SheetSage2, Perf2Score" \
+              -F body=@models-v1.md)"
           fi
           jq -e --arg sha "$GITHUB_SHA" '.draft and .target_commitish == $sha' <<< "$entry"
           id="$(jq -er '.id' <<< "$entry")"

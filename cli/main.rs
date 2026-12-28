@@ -27,6 +27,12 @@ struct Cli {
 }
 #[derive(Subcommand)]
 enum Action {
+    /// Choose and run a model combination by input, goal and device.
+    #[command(disable_help_flag = true)]
+    Choose {
+        #[arg(num_args = 0.., trailing_var_arg = true, allow_hyphen_values = true)]
+        args: Vec<std::ffi::OsString>,
+    },
     /// Check local dependencies or actually infer on a short local recording.
     Models {
         #[arg(long)]
@@ -137,6 +143,10 @@ fn main() -> Result<()> {
         "Run from the repository root"
     );
     match cli.command {
+        Action::Choose { args } => run(Command::new(&cli.python)
+            .arg("tools/choose.py")
+            .args(args)
+            .env("PIANO_CLI", std::env::current_exe()?)),
         Action::Models { probe, only } => {
             let mut c = Command::new(&cli.python);
             c.args(["tools/models.py", "list"]);
@@ -256,7 +266,8 @@ impl Job {
                 .arg(&self.device))?;
         }
         if self.has(Format::Pdf) {
-            run(Command::new(python).arg("tools/score_pdf.py").arg(&xml))?;
+            let pdf_python = std::env::var_os("PIANO_PDF_PYTHON").unwrap_or_else(|| python.into());
+            run(Command::new(pdf_python).arg("tools/score_pdf.py").arg(&xml))?;
         }
         let movie = self.has(Format::Mp4);
         if movie || self.has(Format::Wav) {
