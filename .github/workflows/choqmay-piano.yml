@@ -1,0 +1,123 @@
+name: ChoQMay piano video
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/choqmay-piano.yml']
+
+permissions:
+  contents: read
+
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    env:
+      INPUT: 'tests/assets/MP3/貴方の恋人になりたい(想成为你的恋人) - チョーキューメイ.mp3'
+      OMP_NUM_THREADS: '3'
+      MKL_NUM_THREADS: '3'
+      OPENBLAS_NUM_THREADS: '1'
+      PIP_DISABLE_PIP_VERSION_CHECK: '1'
+      PIP_NO_CACHE_DIR: '1'
+      HF_HUB_DISABLE_XET: '1'
+      PYTHONUNBUFFERED: '1'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: "24"
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: "3.12"
+      - name: Inspect the repository recording and install Japanese fonts
+        run: |
+          test "$(git hash-object "$INPUT")" = 'ff4231ce737b9106b988a874294e0d42e1c91c11'
+          sudo apt-get -o Acquire::Retries=3 update
+          sudo apt-get install -y ffmpeg fonts-noto-cjk
+          ffprobe -v error -select_streams a:0 -show_entries stream=codec_name,sample_rate,channels,duration "$INPUT"
+          npm ci --ignore-scripts --no-audit --no-fund
+          node -e "if (!require('@napi-rs/canvas').GlobalFonts.has('Noto Serif CJK SC')) throw Error('Missing CJK font')"
+          cargo build --release --locked
+      - name: Prepare Full from verified model assets
+        run: target/release/piano choose --preset full --source release --device cpu --install --export midi,xml
+      - name: Separate the six stems and arrange for two hands
+        run: |
+          set -eo pipefail
+          target/release/piano choose "$INPUT" --preset full --device cpu --run --export midi,xml -o full 2>&1 | grep -v '^@@notes '
+      - name: Compare the direct transcription with Full
+        run: |
+          target/release/piano convert "$INPUT" --model basic-pitch --export midi -o direct
+          models/runtimes/cover-cpu/bin/python - <<'PY'
+          import json, statistics, pretty_midi
+          from pathlib import Path
+          grid = json.loads(Path('full/cover/input.sheetsage.json').read_text())
+          beats = grid['beats']
+          print('Beat count', len(beats), 'median BPM', round(60/statistics.median(b-a for a,b in zip(beats,beats[1:])),1))
+          print('Analysis fields', list(grid))
+          for path in ['full/multitrack.mid','direct/piano.mid','full/source.mid','full/piano.mid']:
+              m = pretty_midi.PrettyMIDI(path)
+              tracks = [(t.name[:50],len(t.notes)) for t in m.instruments if t.notes]
+              print(path, 'seconds',round(m.get_end_time(),2), 'tracks',tracks)
+              notes = [n for t in m.instruments for n in t.notes if not t.is_drum]
+              print('notes',len(notes),'shorter than 100ms',sum(n.end-n.start < .1 for n in notes))
+          PY
+      - name: Render with the original title banner and sampled piano
+        run: |
+          target/release/piano convert full/piano.json -o video --export mp4 --height 1080 --fps 60 \
+            --title '貴方の恋人になりたい' --artist 'チョーキューメイ'
+          if [ "$(stat -c%s video/piano.mp4)" -gt 99000000 ]; then
+            seconds=$(ffprobe -v error -show_entries format=duration -of csv=p=0 video/piano.mp4)
+            rate=$(awk -v s="$seconds" 'BEGIN {print int(95000*8/s)-180}')
+            ffmpeg -v error -i video/piano.mp4 -c:v libx264 -preset medium -crf 19 -maxrate "${rate}k" -bufsize "$((rate*2))k" -c:a copy -movflags +faststart piano.mp4
+          else
+            mv video/piano.mp4 piano.mp4
+          fi
+          test "$(stat -c%s piano.mp4)" -lt 104857600
+      - name: Check full duration, resolution, frame rate and decoded audio
+        run: |
+          python - <<'PY'
+          import array, json, os, subprocess
+          def probe(p):
+              return json.loads(subprocess.check_output(['ffprobe','-v','error','-show_entries','stream=codec_type,codec_name,duration,width,height,avg_frame_rate,nb_frames:format=duration','-of','json',p]))
+          meta=probe('piano.mp4')
+          print(meta)
+          v,a=[next(s for s in meta['streams'] if s['codec_type']==kind) for kind in ('video','audio')]
+          assert (v['width'], v['height'], v['avg_frame_rate']) == (1920,1080,'60/1')
+          assert abs(float(v['duration'])-float(a['duration']))<.2
+          assert abs(float(v['duration'])-float(probe(os.environ['INPUT'])['format']['duration']))<12
+          audio=subprocess.check_output(['ffmpeg','-v','error','-xerror','-i','piano.mp4','-ac','1','-ar','8000','-f','s16le','-'])
+          assert max(map(abs,array.array('h',audio)))>200
+          PY
+          ffmpeg -v error -xerror -i piano.mp4 -an -f null -
+          sha256sum piano.mp4
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: ChoQMay-1080p60
+          path: piano.mp4
+          if-no-files-found: error
+          retention-days: 14
+  save:
+    needs: render
+    if: github.ref == 'refs/heads/main' && github.repository == 'Serpens-HBC672/Audio-Processing-Misc'
+    permissions:
+      contents: write
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - uses: actions/download-artifact@634f93cb2916e3fdff6788551b99b062d0335ce0
+        with:
+          name: ChoQMay-1080p60
+          path: ${{ runner.temp }}/render
+      - name: Add only the verified MP4 without replacing other assets
+        run: |
+          set -euo pipefail
+          file=tests/assets/MP4/ChoQMay-Anata-no-Koibito-ni-Naritai-Full.mp4
+          test ! -e "$file"
+          test ! -L "$RUNNER_TEMP/render/piano.mp4"
+          cp "$RUNNER_TEMP/render/piano.mp4" "$file"
+          git add -f -- "$file"
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m 'Add ChoQMay Full piano arrangement at 1080p60' -- "$file"
+          git push origin HEAD:main
