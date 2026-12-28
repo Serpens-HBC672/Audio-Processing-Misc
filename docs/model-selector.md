@@ -50,3 +50,9 @@ piano=./target/release/piano
 - `--device cuda` 会排除 CPU 专用的 Basic Pitch 和 Transkun。请先自行安装与显卡匹配的 PyTorch，设置相应的 `PIANO_*_PYTHON` 绝对路径，再用 `--fetch --run`。重量级组合可能需要数 GB 额外空间和内存。选择器显示的体积不含运行环境。
 - `--list` 只统计本地文件。完整性检查和转录发生在后续步骤。要检查某个组合可以先运行 12 秒，再查看 MIDI、MusicXML 和对应音高。若失败，保留错误信息，不静默改用 Basic Pitch。
 - Pop2Piano 和 YourMT3+ 直接取自上游。Transkun 权重在 Python 包内。Demucs 和 Etude 仍需按[安装指南](headless.md)准备缓存与授权检查点。Cover、SheetSage2、Perf2Score 仅供非商用。完整 Cover 的上游程序还可能自行拉取分轨、节拍、修正等数据，请查看[模型说明](model-redistribution.md)。
+
+## 怎样判断安装成功
+
+[CPU 回归测试](https://github.com/Serpens-HBC672/Audio-Processing-Misc/actions/workflows/model-smoke.yml)只用同一个 A4 琴键，重复 20 次。它检查实际调用、MIDI 文件头和 MusicXML 中的音符。运行 `python tests/model_smoke.py instrument` 会安装 Tsumugi 和 Perf2Score，并下载完整改编方案的所有固定文件进行离线校验。测试使用临时输入输出，模型和环境会保留在 `PIANO_MODELS` 目录下。
+
+在[首轮回归](https://github.com/Serpens-HBC672/Audio-Processing-Misc/actions/runs/52213844295)中，Basic Pitch 和 Tsumugi 都返回 20 个 MIDI 69，MR-MT3 返回 19 个音，包含 MIDI 69 和 70。Perf2Score 成功从 Tsumugi 生成的钢琴 MIDI 制谱。这项测试无法评判整首歌的改编质量或混音中各乐器的准确率。

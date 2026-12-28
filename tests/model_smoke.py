@@ -7,7 +7,8 @@ import tempfile
 import xml.etree.ElementTree as ET
 
 
-def check(preset, weight_source="release"):
+def check(preset):
+    weight_source = "upstream" if preset in ("pop", "band") else "release"
     binary = Path("target/release/piano.exe" if sys.platform == "win32" else "target/release/piano")
     with tempfile.TemporaryDirectory() as folder:
         work = Path(folder)
@@ -27,7 +28,7 @@ def check(preset, weight_source="release"):
         notes = json.loads((out / "piano.json").read_text())["notes"]
         assert notes and (out / "piano.mid").read_bytes()[:4] == b"MThd"
         assert ET.parse(out / "piano.musicxml").find(".//note/pitch") is not None
-        if preset != "quick":
+        if preset not in ("quick", "solo"):
             assert (out / "source.mid").read_bytes()[:4] == b"MThd"
         print(f"{preset}: {len(notes)} notes, pitches {sorted(set(n['midi'] for n in notes))}, MIDI + XML OK",
               flush=True)
@@ -37,8 +38,14 @@ def check(preset, weight_source="release"):
                             "--install", "--source", weight_source, "--device", "cpu",
                             "--export", "xml", "--run"], check=True)
             assert ET.parse(score / "piano.musicxml").find(".//note/pitch") is not None
-            print("Perf2Score: MusicXML OK")
+            print("Perf2Score: MusicXML OK", flush=True)
+            # Exercise the complete release, including the 4-part backbone. This
+            # verifies offline preparation, not inference by upstream stem tools.
+            subprocess.run([*choose, "--preset", "full", "--source", "release", "--fetch"], check=True)
+            subprocess.run([sys.executable, "tools/model_fetch.py", "--verify-only",
+                            "tsumugi", "cover", "sheet", "perf2score"], check=True)
+            print("Cover + SheetSage2: all 10 files verified offline")
 
 
 if __name__ == "__main__":
-    check(*sys.argv[1:])
+    check(sys.argv[1])

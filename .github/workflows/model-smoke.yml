@@ -16,7 +16,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        preset: [quick, memory, instrument]
+        preset: [quick, memory, instrument, solo, band, pop]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -42,7 +42,7 @@ jobs:
           MKL_NUM_THREADS: '2'
           PIP_DISABLE_PIP_VERSION_CHECK: '1'
         run: |
-          if [[ "$PRESET" != quick ]]; then
+          if [[ "$PRESET" == memory || "$PRESET" == instrument ]]; then
             curl -fsSL --retry 12 --retry-all-errors --retry-delay 15 --max-time 30 \
               "https://github.com/Serpens-HBC672/Audio-Processing-Misc/releases/download/models-v1/SHA256SUMS.txt" \
               -o "$RUNNER_TEMP/weights.sha256"
