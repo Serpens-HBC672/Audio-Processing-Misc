@@ -1,5 +1,6 @@
 """Exercise a synthetic sustained vowel. Never download media for this test."""
 from array import array
+import json
 import math
 from pathlib import Path
 import subprocess
@@ -38,3 +39,7 @@ if __name__ == "__main__":
         assert pitches, "Empty score"
         print("Synthetic vowel pitches", [(n.findtext("step"), n.findtext("alter"), n.findtext("octave"))
                                           for n in pitches[:20]])
+        if sys.argv[1] == "vocal-check":
+            result = json.loads((out / "vocal-review.json").read_text())
+            assert result["game_notes"] and result["rosvot_notes"]
+            print("Cross-check", result["game_notes"], result["rosvot_notes"], result["counts"])

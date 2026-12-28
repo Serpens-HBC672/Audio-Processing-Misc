@@ -143,16 +143,30 @@ def main(argv=None):
     if not a.input:
         return
     args = command(a, route, score, python)
+    commands = [args]
+    if route.review:
+        check = argparse.Namespace(**vars(a))
+        check.out = a.out / route.review
+        check.export = "midi"
+        commands.append(command(check, PRESETS[route.review], "kernel", python))
     for k, value in sorted(env.items()):
         if k.startswith("PIANO_") and k.endswith("_PYTHON") and os.environ.get(k) != value:
             print(f"{k}={value}")
-    print(subprocess.list2cmdline(args) if os.name == "nt" else shlex.join(args), flush=True)
+    for cmd in commands:
+        print(subprocess.list2cmdline(cmd) if os.name == "nt" else shlex.join(cmd), flush=True)
     if a.run:
         for name in names:
             missing = next((p for p in setup.models.MODELS[name] if not p.is_file()), None)
             if missing:
                 raise ValueError(f"缺少 {missing}，请使用 --fetch 或 --install，详见 docs/headless.md")
-        subprocess.run(args, env=env, check=True)
+        for cmd in commands:
+            subprocess.run(cmd, env=env, check=True)
+        if route.review:
+            if __package__:
+                from .vocal_review import write_report
+            else:
+                from vocal_review import write_report
+            write_report(a.out, check.out)
 
 
 if __name__ == "__main__":

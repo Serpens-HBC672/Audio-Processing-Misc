@@ -19,6 +19,7 @@ class Preset:
     note: str
     score: str = "kernel"
     playable: bool = True
+    review: str = ""
 
 
 PRESETS = {
@@ -28,6 +29,9 @@ PRESETS = {
     "game": Preset("melody", "game", "GAME Large 1.0.3", "单主唱干声首选，约 362 MB，ONNX，保留原始旋律", playable=False),
     "rosvot": Preset("melody", "rosvot", "RMVPE + RWBD → ROSVOT", "单人演唱，词边界辅助切音，解包约 633 MB", playable=False),
     "vocalparse": Preset("melody", "vocalparse", "VocalParse 1.7B", "实验性词曲转录，约 4.1 GB，建议 GPU，时值按预测节拍估算", playable=False),
+    "vocal-check": Preset("melody", "game", "GAME Large + ROSVOT 交叉校对",
+                          "同一段人声分别转写，保留 GAME 结果，另存 ROSVOT 和分歧时间表",
+                          playable=False, review="rosvot"),
     "voice": Preset("melody", "demucs-vocals", "Demucs → Basic Pitch", "先分离人声，需要已有研究缓存"),
     "instrument": Preset("melody", "tsumugi", "Tsumugi", "清晰乐器或混音，约 56 MB，会保留多个声部"),
     "band": Preset("band", "yourmt3", "YourMT3+", "按乐器转录，保留 source.mid，约 562 MB"),
@@ -66,7 +70,7 @@ SYMBOLIC = {".mid", ".midi", ".json"}
 
 
 def stages(preset, score):
-    return tuple(n for n in (preset.model, score) if n and n != "kernel")
+    return tuple(n for n in (preset.model, preset.review, score) if n and n != "kernel")
 
 
 def options(goal=None, symbolic=None, device="auto"):

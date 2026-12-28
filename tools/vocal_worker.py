@@ -129,7 +129,8 @@ def vocalparse(home, pieces, sr, device):
     import torch
     sys.path.insert(0, str(home / "VocalParse"))
     from qwen_asr import Qwen3ASRModel
-    from vocalparse.model import patch_outer_forward, _vocalparse_tokens
+    from transformers import AutoConfig, GenerationConfig
+    from vocalparse.model import patch_outer_forward, _vocalparse_tokens, _infer_checkpoint_vocab_size
     from vocalparse.prompts import build_prefix_text
     from vocalparse.evaluation import parse_transcription_text, NOTE_DUR_MAP
 
@@ -140,12 +141,21 @@ def vocalparse(home, pieces, sr, device):
     dtype = (torch.bfloat16 if torch.cuda.is_bf16_supported() else torch.float16) if cuda else torch.float32
     # The published HF package contains the processor AND expanded vocabulary.
     # Load that full checkpoint directly, avoiding a second Qwen3-ASR download.
-    wrapper = Qwen3ASRModel.from_pretrained(str(home / "vocalparse-weights"),
+    checkpoint = str(home / "vocalparse-weights")
+    config = AutoConfig.from_pretrained(checkpoint, local_files_only=True)
+    # Published config retains Qwen's original size. Read the expanded embedding
+    # dimension before allocation, never discard the trained AST rows.
+    rows = _infer_checkpoint_vocab_size(checkpoint)
+    if not rows:
+        raise RuntimeError("Cannot read VocalParse embedding dimensions")
+    config.thinker_config.text_config.vocab_size = rows
+    wrapper = Qwen3ASRModel.from_pretrained(checkpoint, config=config,
         dtype=dtype, device_map=None, attn_implementation="sdpa")
     processor = wrapper.processor
     model = wrapper.model.to(target).eval()
     patch_outer_forward(model)
-    if not set(_vocalparse_tokens()).issubset(processor.tokenizer.get_vocab()):
+    model.generation_config = GenerationConfig.from_model_config(model.config)
+    if len(processor.tokenizer) != rows or not set(_vocalparse_tokens()).issubset(processor.tokenizer.get_vocab()):
         raise RuntimeError("VocalParse AST vocabulary missing")
     prefix = build_prefix_text(processor)
     for offset, part in pieces:

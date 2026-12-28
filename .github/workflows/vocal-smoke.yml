@@ -16,7 +16,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        preset: [game, rosvot, vocalparse]
+        preset: [vocal-check, vocalparse]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -30,7 +30,7 @@ jobs:
       - name: Compile CLI and run offline selector tests
         run: |
           cargo build --locked
-          python -m unittest tests/test_model_selector.py
+          python -m unittest tests/test_model_selector.py tests/test_vocal.py
           if ! command -v ffmpeg || ! command -v ffprobe; then
             sudo apt-get update
             sudo apt-get install -y ffmpeg
