@@ -45,6 +45,23 @@ def record():
         out.writeframes(array("h", (round(x*scale) for x in signal)).tobytes())
 
 
+def check_writer():
+    # Exercise the compatibility writer even on hosts with working TorchCodec.
+    import tempfile
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+    import soundfile as sf
+    import torch
+    from tools.cover_worker import write_stem
+
+    with tempfile.TemporaryDirectory() as folder:
+        path = Path(folder) / "stereo.wav"
+        signal = torch.tensor([[.1, .4, .8], [-.2, -.3, -.7]])
+        write_stem(path, signal, 44100)
+        audio, rate = sf.read(path, always_2d=True)
+        assert rate == 44100 and audio.shape == (3, 2)
+        assert abs(audio - signal.numpy().T).max() < 1/32768
+
+
 def check():
     report = {}
     for name in ("multitrack.mid", "source.mid", "piano.mid"):
@@ -88,4 +105,4 @@ console.log(m.tracks.reduce((n,t) => n+t.notes.length, 0));
 
 
 if __name__ == "__main__":
-    {"input": record, "check": check}[sys.argv[1]]()
+    {"input": record, "writer": check_writer, "check": check}[sys.argv[1]]()

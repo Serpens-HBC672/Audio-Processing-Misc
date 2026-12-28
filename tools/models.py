@@ -119,7 +119,8 @@ def execute(name, out, device):
     elif name == "tsumugi-cover":
         # Requires the upstream stem, refinement, velocity and beat/chord pipeline.
         source = out / "multitrack.mid"
-        run(COVER / "cover_studio/tsumugi_worker.py", "--tsumugi-dir", TS, "--audio",
+        run(ROOT / "tools/cover_worker.py", COVER / "cover_studio/tsumugi_worker.py",
+            "--tsumugi-dir", TS, "--audio",
             wav, "--out", source, "--device", device, engine="tsumugi")
         run("-m", "piano_cover.generate", "--checkpoint", V2, "--source", source,
             "--audio", wav, "--sheetsage-model", HOME / "sheet-model", "--out-dir", out / "cover", "--onset-bias", "4",

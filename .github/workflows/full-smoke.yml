@@ -44,6 +44,8 @@ jobs:
         run: |
           target/release/piano --python "$(command -v python)" choose --preset full --install --source release --device cpu --export midi,xml,pdf,wav,mp4
           df -h .
+      - name: Check PCM encoding, stereo channel order and sample rate
+        run: models/runtimes/cover-cpu/bin/python tests/full_smoke.py writer
       - name: Run the full selector on CPU
         run: |
           target/release/piano --python "$(command -v python)" choose probe.wav --preset full --device cpu --export midi,xml,pdf,wav,mp4 --run -o result
