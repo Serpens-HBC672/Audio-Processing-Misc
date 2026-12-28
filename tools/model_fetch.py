@@ -75,8 +75,12 @@ def mirrors():
 
 
 def download(url, part, digest):
-    with urllib.request.urlopen(url, timeout=120) as response, part.open('xb') as f:
-        shutil.copyfileobj(response, f, length=1024**2)
+    # The SheetSage2 backbone exceeds GitHub's per-asset size limit.
+    urls = [url[:-1] + str(i) for i in range(4)] if url.endswith(".part0") else [url]
+    with part.open('xb') as f:
+        for segment in urls:
+            with urllib.request.urlopen(segment, timeout=120) as response:
+                shutil.copyfileobj(response, f, length=1024**2)
     verify(part, digest)
 
 

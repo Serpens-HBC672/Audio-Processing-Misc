@@ -44,9 +44,15 @@ jobs:
             curl -fsSL --proto '=https' --retry 4 --retry-all-errors --connect-timeout 30 \
               --max-time 800 "$url?download=true" -o "weights/$file"
             echo "$sha  weights/$file" | sha256sum --check -
-            test "$(stat -c%s "weights/$file")" -lt 2147483648
+            stat -c '%n %s bytes' "weights/$file"
+            if [[ "$file" == sheet-backbone.safetensors ]]; then
+              split -n 4 -d -a 1 "weights/$file" "weights/$file.part"
+              cat "weights/$file".part[0-3] | sha256sum | grep -q "^$sha "
+              rm "weights/$file"
+            fi
           done < models-v1.tsv
-          test "$(ls -1 weights | wc -l)" -eq 11
+          test "$(ls -1 weights | wc -l)" -eq 14
+          for path in weights/*; do test "$(stat -c%s "$path")" -lt 2147483648; done
           cp models-v1.tsv models-v1.md *-LICENSE.txt weights/
           cd weights
           sha256sum * > ../SHA256SUMS.txt
