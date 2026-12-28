@@ -1,0 +1,42 @@
+name: Vocal CPU smoke
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/vocal-smoke.yml', 'tests/vocal_smoke.py', 'tools/vocal_*.py']
+
+permissions:
+  contents: read
+
+jobs:
+  cpu:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        preset: [game, rosvot, vocalparse]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: "24"
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: "3.12"
+      - name: Compile CLI and run offline selector tests
+        run: |
+          cargo build --locked
+          python -m unittest tests/test_model_selector.py
+          if ! command -v ffmpeg || ! command -v ffprobe; then
+            sudo apt-get update
+            sudo apt-get install -y ffmpeg
+          fi
+      - name: Fetch, install, infer and export via the public CLI
+        env:
+          PIANO_MODELS: ${{ runner.temp }}/voice-models
+          PIP_NO_CACHE_DIR: "1"
+        run: python tests/vocal_smoke.py ${{ matrix.preset }}

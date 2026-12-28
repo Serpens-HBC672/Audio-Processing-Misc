@@ -12,6 +12,8 @@ else:
 
 # The checkout names also match the paths used by tools/models.py.
 COMMITS = {
+    "ROSVOT": "3c8332bf43adae35f6e4d64971862f2f6139b310",
+    "VocalParse": "e7b3946c940a9216a5314f9ba11a19fd70a6befb",
     "MR-MT3": "826ea84a933f93cd707d11e91af711f1d19c8d79",
     "tsumugi": "f97690a37ee22d6bad0074bd0723cf6587758002",
     "tsumugi-piano-cover": "7f25c70680cdeefc7fdcb340aad5bafaa48060bb",
@@ -51,7 +53,8 @@ def prepare(name, verify_only=False):
             folder = Path(tmp) / name
             folder.mkdir()
             git(folder, "init", "--quiet")
-            owner = "gudgud96" if name == "MR-MT3" else "anime-song"
+            owner = {"MR-MT3": "gudgud96", "ROSVOT": "RickyL-2000",
+                     "VocalParse": "pymaster17"}.get(name, "anime-song")
             git(folder, "remote", "add", "origin", f"https://github.com/{owner}/{name}.git")
             git(folder, "fetch", "--depth=1", "--no-tags", "origin", commit)
             git(folder, "checkout", "--quiet", "--detach", commit)

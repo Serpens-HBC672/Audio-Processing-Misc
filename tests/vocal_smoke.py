@@ -1,0 +1,40 @@
+"""Exercise a synthetic sustained vowel. Never download media for this test."""
+from array import array
+import math
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+import wave
+import xml.etree.ElementTree as ET
+
+
+def vowel(path):
+    sr = 44100
+    samples = array("h")
+    phase = 0.
+    for i in range(sr * 4):
+        t = i / sr
+        phase += math.tau * (440 + 4 * math.sin(math.tau * 5 * t)) / sr
+        pulse = t % 1
+        amp = max(0., min(1., (pulse - .1) * 25, (.9 - pulse) * 15))
+        val = sum(a * math.sin(phase * j) for j, a in enumerate([0, 1, .8, .4, .1, .2, .1]))
+        samples.append(round(8500 * amp * val))
+    with wave.open(str(path), "wb") as out:
+        out.setparams((1, 2, sr, 0, "NONE", "NONE"))
+        out.writeframes(samples.tobytes())
+
+
+if __name__ == "__main__":
+    with tempfile.TemporaryDirectory() as d:
+        wav, out = Path(d) / "vowel.wav", Path(d) / "result"
+        vowel(wav)
+        subprocess.run(["target/debug/piano", "choose", wav, "--preset", sys.argv[1],
+                        "--device", "cpu", "--install", "--run", "--out", out,
+                        "--export", "midi,xml"], check=True)
+        for mid in ("source.mid", "piano.mid"):
+            assert (out / mid).read_bytes().startswith(b"MThd")
+        pitches = ET.parse(out / "piano.musicxml").findall(".//pitch")
+        assert pitches, "Empty score"
+        print("Synthetic vowel pitches", [(n.findtext("step"), n.findtext("alter"), n.findtext("octave"))
+                                          for n in pitches[:20]])

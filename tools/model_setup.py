@@ -15,6 +15,7 @@ else:
 ROOT = Path(__file__).resolve().parents[1]
 HOME = model_fetch.HOME
 PACKAGES = {
+    "game": "game", "rosvot": "rosvot", "vocalparse": "vocalparse",
     "mr-mt3": "mr-mt3", "yourmt3": "yourmt3", "pop2piano": "pop",
     "transkun": "transkun", "tsumugi": "inference", "perf2score": "inference",
     "tsumugi-cover": "cover",
@@ -80,7 +81,7 @@ def install_runtime(family):
     def pip(*args):
         subprocess.run([python, "-m", "pip", "install", *args], check=True)
 
-    if family != "pdf":
+    if family not in ("pdf", "game"):
         deps = ["torch==2.8.0", "torchaudio==2.8.0"]
         if family in ("mr-mt3", "yourmt3"):
             deps.append("torchvision==0.23.0")

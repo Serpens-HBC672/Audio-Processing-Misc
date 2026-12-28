@@ -1,0 +1,195 @@
+"""One isolated process and one loaded model per recording. No network calls."""
+import json
+import os
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+
+
+def chunks(audio, sr):
+    """Cut near low-energy regions, never drop the absolute timeline of a rest."""
+    import numpy as np
+    start = 0
+    while start < len(audio):
+        end = len(audio)
+        if end - start > 20 * sr:
+            left = start + 15 * sr
+            windows = audio[left:left + 4 * sr].reshape(200, -1)
+            end = left + int(np.argmin(np.mean(windows**2, axis=1))) * (sr // 50)
+        part = audio[start:end]
+        if np.max(np.abs(part)) > 1e-5:
+            yield start / sr, part
+        start = end
+
+
+def game(home, pieces, sr, device):
+    import numpy as np
+    import onnxruntime as ort
+
+    root = home / "game/GAME-1.0.3-large-onnx"
+    config = json.loads((root / "config.json").read_text())
+    lang = os.environ.get("PIANO_GAME_LANGUAGE", "auto")
+    language = 0 if lang == "auto" else config["languages"][lang]
+    options = ort.SessionOptions()
+    options.intra_op_num_threads = max(1, int(os.getenv("OMP_NUM_THREADS", "3")))
+    gpu = "CUDAExecutionProvider"
+    providers = ["CPUExecutionProvider"]
+    if device != "cpu" and gpu in ort.get_available_providers():
+        providers.insert(0, gpu)
+
+    def session(name):
+        s = ort.InferenceSession(str(root / (name + ".onnx")), options, providers=providers)
+        if device == "cuda" and gpu not in s.get_providers():
+            raise RuntimeError("GAME CUDA requires onnxruntime-gpu and a working CUDA runtime")
+        return s
+
+    encoder, segment, duration, estimate = map(session, ("encoder", "segmenter", "bd2dur", "estimator"))
+    for offset, part in pieces:
+        seconds = len(part) / sr
+        wave = np.pad(part, (0, max(0, sr - len(part))))
+        seg, est, mask = encoder.run(None, {"waveform": wave[None],
+                                            "duration": np.array([len(wave) / sr], np.float32)})
+        known = bd = np.zeros_like(mask)
+        threshold = np.array(0.2, np.float32)
+        for step in range(8):
+            bd, = segment.run(None, dict(x_seg=seg, language=np.array([language], np.int64),
+                known_boundaries=known, prev_boundaries=bd, t=np.array([step / 8], np.float32),
+                maskT=mask, threshold=threshold, radius=np.array(2, np.int64)))
+        lengths, valid = duration.run(None, dict(boundaries=bd, maskT=mask))
+        voiced, pitch = estimate.run(None, dict(x_est=est, boundaries=bd, maskT=mask,
+                                                maskN=valid, threshold=threshold))
+        pos = 0.
+        for dt, ok, active, score in zip(lengths[0], valid[0], voiced[0], pitch[0], strict=True):
+            end = min(seconds, pos + float(dt))
+            if ok and active and end > pos:
+                yield offset + pos, offset + end, round(float(score))
+            pos = end
+
+
+def rosvot(home, pieces, sr, device):
+    import soundfile as sf
+    import torch
+    root = home / "ROSVOT"
+    os.chdir(root)
+    sys.path.insert(0, str(root))
+    from inference import rosvot as upstream
+
+    if not torch.cuda.is_available():
+        if device == "cuda":
+            raise RuntimeError("ROSVOT requires a CUDA-enabled torch for --device cuda")
+        # The pinned worker hardcodes cuda:rank and moves CPU batches there.
+        # Override only that module's bindings, not torch or the source checkout.
+        class CPU:
+            def __getattr__(self, attr):
+                return getattr(torch, attr)
+
+            def device(self, *_):
+                return torch.device("cpu")
+        upstream.torch = CPU()
+        upstream.move_to_cuda = lambda batch, rank: batch
+
+    with tempfile.TemporaryDirectory() as tmp:
+        items, offsets = [], {}
+        for i, (offset, part) in enumerate(pieces):
+            path = Path(tmp) / f"clip{i}.wav"
+            sf.write(path, part, sr)
+            items.append(dict(item_name=path.stem, wav_fn=str(path)))
+            offsets[path.stem] = (offset, len(part) / sr)
+        if not items:
+            return
+        manifest = Path(tmp) / "audio.json"
+        manifest.write_text(json.dumps(items))
+        sys.argv = ["rosvot.py", "--metadata", str(manifest), "--save_dir", tmp,
+                    "--apply_rwbd", "--ds_workers", "0", "--bsz", "1",
+                    "--no_save_midi", "--no_save_every_npy", "--no_save_final_npy"]
+        worker = upstream.RosvotInfer(num_gpus=1)
+        for key, result in worker.run().items():
+            offset, seconds = offsets[key]
+            pos = 0.
+            for note, dt in zip(result["pitches"], result["note_durs"], strict=True):
+                end = min(seconds, pos + float(dt))
+                if note and end > pos:
+                    yield offset + pos, offset + end, int(note)
+                pos = end
+
+
+def ast_notes(parsed, units, offset, seconds):
+    if not parsed or not 0 < parsed["bpm"] <= 255:
+        return
+    pos = 0.
+    for word, pitch, token in zip(parsed["words"], parsed["pitches"], parsed["notes"], strict=True):
+        end = min(seconds, pos + units[token] * 60 / parsed["bpm"])
+        if word not in ("SP", "AP") and pitch and end > pos:
+            yield offset + pos, offset + end, pitch
+        pos = end
+
+
+def vocalparse(home, pieces, sr, device):
+    import torch
+    sys.path.insert(0, str(home / "VocalParse"))
+    from qwen_asr import Qwen3ASRModel
+    from vocalparse.model import patch_outer_forward, _vocalparse_tokens
+    from vocalparse.prompts import build_prefix_text
+    from vocalparse.evaluation import parse_transcription_text, NOTE_DUR_MAP
+
+    cuda = torch.cuda.is_available()
+    if device == "cuda" and not cuda:
+        raise RuntimeError("VocalParse CUDA unavailable")
+    target = "cuda:0" if cuda else "cpu"
+    dtype = (torch.bfloat16 if torch.cuda.is_bf16_supported() else torch.float16) if cuda else torch.float32
+    # The published HF package contains the processor AND expanded vocabulary.
+    # Load that full checkpoint directly, avoiding a second Qwen3-ASR download.
+    wrapper = Qwen3ASRModel.from_pretrained(str(home / "vocalparse-weights"),
+        dtype=dtype, device_map=None, attn_implementation="sdpa")
+    processor = wrapper.processor
+    model = wrapper.model.to(target).eval()
+    patch_outer_forward(model)
+    if not set(_vocalparse_tokens()).issubset(processor.tokenizer.get_vocab()):
+        raise RuntimeError("VocalParse AST vocabulary missing")
+    prefix = build_prefix_text(processor)
+    for offset, part in pieces:
+        batch = processor(text=[prefix], audio=[part], sampling_rate=sr, return_tensors="pt",
+                          padding=False, truncation=False)
+        inputs = {k: v.to(target) for k, v in batch.items()}
+        inputs["input_features"] = inputs["input_features"].to(dtype)
+        with torch.inference_mode():
+            output = model.generate(**inputs, max_new_tokens=512, do_sample=False)
+        seq = getattr(output, "sequences", output)[0, inputs["input_ids"].shape[1]:]
+        decoded = processor.tokenizer.decode(seq, skip_special_tokens=False)
+        parsed = parse_transcription_text(decoded)
+        yield from ast_notes(parsed, NOTE_DUR_MAP, offset, len(part) / sr)
+
+
+def save(notes, path):
+    import mido
+    mid = mido.MidiFile(type=0, ticks_per_beat=500)
+    track = mid.add_track()
+    track.append(mido.MetaMessage("set_tempo", tempo=500000))
+    prev = count = 0
+    for start, end, key in sorted(notes):
+        a, b = max(prev, round(start * 1000)), round(end * 1000)
+        if not 1 <= key <= 127 or b <= a:
+            continue
+        track.append(mido.Message("note_on", note=key, velocity=80, time=a-prev))
+        track.append(mido.Message("note_off", note=key, velocity=0, time=b-a))
+        prev = b
+        count += 1
+    if not count:
+        raise RuntimeError("No voiced notes detected; try an isolated lead vocal")
+    mid.save(path)
+    print(f"Vocal transcription: {count} notes", flush=True)
+
+
+def main(name, home, wav, midi, device):
+    import numpy as np
+    sr = {"game": 44100, "rosvot": 24000, "vocalparse": 16000}[name]
+    pcm = subprocess.check_output(["ffmpeg", "-v", "error", "-i", wav, "-ac", "1",
+                                   "-ar", str(sr), "-f", "f32le", "-"])
+    audio = np.frombuffer(pcm, dtype="<f4")
+    transcribe = {"game": game, "rosvot": rosvot, "vocalparse": vocalparse}[name]
+    save(transcribe(Path(home), chunks(audio, sr), sr, device), midi)
+
+
+if __name__ == "__main__":
+    main(*sys.argv[1:])

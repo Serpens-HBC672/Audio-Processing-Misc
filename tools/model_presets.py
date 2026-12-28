@@ -25,6 +25,9 @@ PRESETS = {
     "quick": Preset("quick", "basic-pitch", "Basic Pitch", "内置 CPU，适合先检查音高和导出流程"),
     "solo": Preset("solo", "transkun", "Transkun", "钢琴独奏，CPU，保留踏板和原始复音", playable=False),
     "piano-stem": Preset("solo", "demucs-piano", "Demucs → Basic Pitch", "先分离钢琴，需要已有研究缓存"),
+    "game": Preset("melody", "game", "GAME Large 1.0.3", "单主唱干声首选，约 362 MB，ONNX，保留原始旋律", playable=False),
+    "rosvot": Preset("melody", "rosvot", "RMVPE + RWBD → ROSVOT", "单人演唱，词边界辅助切音，解包约 633 MB", playable=False),
+    "vocalparse": Preset("melody", "vocalparse", "VocalParse 1.7B", "实验性词曲转录，约 4.1 GB，建议 GPU，时值按预测节拍估算", playable=False),
     "voice": Preset("melody", "demucs-vocals", "Demucs → Basic Pitch", "先分离人声，需要已有研究缓存"),
     "instrument": Preset("melody", "tsumugi", "Tsumugi", "清晰乐器或混音，约 56 MB，会保留多个声部"),
     "band": Preset("band", "yourmt3", "YourMT3+", "按乐器转录，保留 source.mid，约 562 MB"),
@@ -42,13 +45,15 @@ PRESETS = {
 # Each entry represents one inference stage, not necessarily one file.
 # Tuple order matters: install source checkouts before writing checkpoints into them.
 SOURCES = {
+    "rosvot": ("ROSVOT",),
+    "vocalparse": ("VocalParse",),
     "mr-mt3": ("MR-MT3",),
     "tsumugi": ("tsumugi",),
     "tsumugi-cover": ("tsumugi", "tsumugi-piano-cover"),
     "perf2score": ("tsumugi-piano-cover",),
 }
 WEIGHTS = {
-    name: (name,) for name in ("mr-mt3", "yourmt3", "tsumugi", "perf2score", "pop2piano")
+    name: (name,) for name in ("game", "rosvot", "vocalparse", "mr-mt3", "yourmt3", "tsumugi", "perf2score", "pop2piano")
 }
 WEIGHTS["tsumugi-cover"] = ("tsumugi", "sheet", "cover")
 MANUAL = {"etude", "demucs-vocals", "demucs-piano"}

@@ -84,6 +84,9 @@ struct Job {
 enum Model {
     BasicPitch,
     Transkun,
+    Game,
+    Rosvot,
+    Vocalparse,
     DemucsVocals,
     DemucsPiano,
     Pop2piano,

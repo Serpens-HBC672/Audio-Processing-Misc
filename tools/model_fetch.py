@@ -9,11 +9,17 @@ import urllib.error
 import shutil
 import urllib.request
 
+if __package__:
+    from . import vocal_weights
+else:
+    import vocal_weights
+
 HOME = Path(os.environ.get("PIANO_MODELS", Path(__file__).resolve().parents[1] / "models")).resolve()
 YOURMT3 = "mc13_256_g4_all_v7_mt3f_sqr_rms_moe_wf4_n8k2_silu_rope_rp_b36_nops"
 
 V2 = "anime-song/tsumugi-piano-cover-v2/resolve/bd9ad18e8ce6fa0c4f2f7c29715a039359e19db0"
 SOURCES = {
+    **vocal_weights.SOURCES,
     "mr-mt3": ("gudgud1014/MR-MT3/resolve/4605c926496b29391a22913f5afc6f49b0f66067", "mr-weights", {
         "scratch/exp_segmemV2_prev_context=64_prevaug_frame=3.ckpt":
             "d477dfb1f8bb7eecee54d996f68c7b9008d6ee2e84f62312d1826c60c8992f18",
@@ -89,6 +95,10 @@ def download(url, part, digest):
 def fetch(name, offline=False, source="auto"):
     if source not in {"auto", "upstream", "release"}:
         raise ValueError(f"Unknown weight source: {source}")
+    if not offline and name in vocal_weights.ARCHIVES:
+        if source == "release":
+            raise ValueError(f"{name} is upstream-only. Use --source upstream.")
+        return vocal_weights.acquire_zip(name, HOME, download, verify)
     mirror = {} if offline or source == "upstream" else mirrors()
     repo, folder, files = SOURCES[name]
     for file, digest in files.items():

@@ -25,6 +25,9 @@ V2 = HOME / "v2"
 COVER = HOME / "tsumugi-piano-cover"
 ETUDE = HOME / "Etude"
 MODELS = {
+    "game": weights("game"),
+    "rosvot": [HOME / "ROSVOT/inference/rosvot.py", *weights("rosvot")],
+    "vocalparse": [HOME / "VocalParse/vocalparse/model.py", *weights("vocalparse")],
     "basic-pitch": [ROOT / "src/basic-pitch.cjs", ROOT / "src/analysis.cjs", ROOT / "src/analysis.js",
                     *(ROOT / "src/basic-pitch" / f for f in ("graph.json", "weights.bin", "simd.wasm", "scalar.wasm"))],
     "transkun": [],
@@ -51,7 +54,8 @@ def check(name):
     missing = [str(p) for p in MODELS[name] if not p.is_file()]
     if missing:
         raise FileNotFoundError(missing[0])
-    sources = {"mr-mt3": ("MR-MT3",), "tsumugi": ("tsumugi",),
+    sources = {"rosvot": ("ROSVOT",), "vocalparse": ("VocalParse",),
+               "mr-mt3": ("MR-MT3",), "tsumugi": ("tsumugi",),
                "tsumugi-cover": ("tsumugi", "tsumugi-piano-cover"),
                "perf2score": ("tsumugi-piano-cover",), "etude": ("Etude",)}
     for source in sources.get(name, ()):
@@ -85,7 +89,10 @@ def execute(name, out, device):
     elif name in SOURCES:
         fetch(name, offline=True)
 
-    if name == "mr-mt3":
+    if name in ("game", "rosvot", "vocalparse"):
+        env.update(HF_HUB_OFFLINE="1", TRANSFORMERS_OFFLINE="1", PYTHONUTF8="1")
+        run("-I", ROOT / "tools/vocal_worker.py", name, HOME, wav, midi, device)
+    elif name == "mr-mt3":
         run("-I", ROOT / "tools/mr_mt3.py", HOME / "MR-MT3", *weights(name), wav, midi, device)
     elif name == "yourmt3":
         env["MT3_CHECKPOINT_DIR"] = str(HOME)
