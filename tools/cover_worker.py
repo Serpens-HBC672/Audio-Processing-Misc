@@ -1,4 +1,8 @@
 """Launch the pinned Tsumugi worker with a WAV writer for incompatible FFmpeg ABIs."""
+from functools import wraps
+import json
+import os
+import shutil
 from pathlib import Path
 import runpy
 import sys
@@ -28,7 +32,46 @@ def configure_writer():
         print("Stem WAV: TorchCodec", file=sys.stderr)
 
 
+def keep_fusion(result, out):
+    if result.get("vocal_melody_source") != "sheetsage2" or "vocal_melody_fusion" not in result:
+        raise RuntimeError("SheetSage2 vocal fusion did not run. See upstream warnings or use --preset full")
+    vocals = list(Path(result["stem_dir"]).rglob("*_vocals.wav"))
+    if len(vocals) != 1:
+        raise RuntimeError(f"Expected one separated vocal stem, found {len(vocals)}")
+    shutil.copyfile(vocals[0], out / "vocals.wav")
+    (out / "vocal-fusion.json").write_text(
+        json.dumps(result["vocal_melody_fusion"], default=str, indent=2), encoding="utf-8")
+
+
+def configure_fusion(ts, out):
+    os.chdir(ts)
+    sys.path.insert(0, str(ts))
+    from instrument_agnostic_amt.cli import infer_stem
+    from sheetsage2_refined.melody import HeadMelody
+
+    # Only the vocal melody uses SheetSage2 in this worker. Reuse our verified
+    # local bundle and fail loudly if the upstream pipeline silently falls back.
+    def local_melody(device, *, shared_encoder=None):
+        if shared_encoder is not None:
+            raise RuntimeError("Unexpected shared beat encoder in vocal-only mode")
+        return HeadMelody.load(model=ts.parent / "sheet-model", device=str(device))
+
+    original = infer_stem.run_stem_separated_transcription
+
+    @wraps(original)
+    def transcribe(*args, **kwargs):
+        result = original(*args, **kwargs)
+        keep_fusion(result, out)
+        return result
+
+    infer_stem.load_sheetsage_melody_model = local_melody
+    infer_stem.run_stem_separated_transcription = transcribe
+
+
 if __name__ == "__main__":
     script = Path(sys.argv.pop(1)).resolve()
     configure_writer()
+    if "--vocal-melody-source" in sys.argv and sys.argv[sys.argv.index("--vocal-melody-source") + 1] == "sheetsage2":
+        configure_fusion(Path(sys.argv[sys.argv.index("--tsumugi-dir") + 1]).resolve(),
+                         Path(sys.argv[sys.argv.index("--out") + 1]).resolve().parent)
     runpy.run_path(str(script), run_name="__main__")

@@ -37,6 +37,8 @@ PRESETS = {
                     "多轨、节拍、改编，约 3.29 GB，建议 GPU，仅非商用，可能另取分轨模型"),
     "full": Preset("cover", "tsumugi-cover", "Tsumugi → SheetSage2 → Piano Cover V2",
                    "改编并生成乐谱，约 3.73 GB，建议 GPU，仅非商用，可能另取分轨模型", "perf2score"),
+    "full-vocal": Preset("cover", "tsumugi-vocal", "Tsumugi + SheetSage2 人声融合 → Piano Cover V2",
+                         "实验性混音改编，保留 vocals.wav 与融合报告，约 3.73 GB，另需分轨，仅非商用", "perf2score"),
     "etude": Preset("cover", "etude", "Etude + Demucs", "需手动配置分轨缓存和检查点，非商用"),
     "midi": Preset("score", "", "直接读取音符", "跳过音频转录，保留已有演奏", playable=False),
     "engrave": Preset("score", "", "直接读取音符", "跳过音频转录，神经网络制谱，约 442 MB，仅非商用", "perf2score", False),
@@ -56,6 +58,8 @@ WEIGHTS = {
     name: (name,) for name in ("game", "rosvot", "vocalparse", "mr-mt3", "yourmt3", "tsumugi", "perf2score", "pop2piano")
 }
 WEIGHTS["tsumugi-cover"] = ("tsumugi", "sheet", "cover")
+SOURCES["tsumugi-vocal"] = SOURCES["tsumugi-cover"]
+WEIGHTS["tsumugi-vocal"] = WEIGHTS["tsumugi-cover"]
 MANUAL = {"etude", "demucs-vocals", "demucs-piano"}
 CPU_ONLY = {"basic-pitch", "transkun"}
 SYMBOLIC = {".mid", ".midi", ".json"}

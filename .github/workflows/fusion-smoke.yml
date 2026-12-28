@@ -1,0 +1,57 @@
+name: Vocal fusion pipeline
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['tools/cover_worker.py', '.github/workflows/fusion-smoke.yml']
+
+permissions:
+  contents: read
+
+jobs:
+  cpu:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      OMP_NUM_THREADS: '3'
+      MKL_NUM_THREADS: '3'
+      OPENBLAS_NUM_THREADS: '1'
+      PIP_DISABLE_PIP_VERSION_CHECK: '1'
+      PIP_NO_CACHE_DIR: '1'
+      HF_HUB_DISABLE_XET: '1'
+      PYTHONUNBUFFERED: '1'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: "24"
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: "3.12"
+      - name: Build CLI and prepare the test recording
+        run: |
+          cargo build --release --locked
+          if ! command -v ffmpeg || ! command -v ffprobe; then
+            sudo apt-get -o Acquire::Retries=3 update
+            sudo apt-get install -y ffmpeg libcairo2
+          fi
+          python tests/full_smoke.py input
+          python -c "from tests.vocal_smoke import vowel; vowel('tone.wav')"
+          ffmpeg -loglevel error -i probe.wav -stream_loop 2 -i tone.wav -filter_complex amix=inputs=2:duration=first mixed.wav
+          df -h .
+      - name: Prepare pinned weights, Cover and Perf2Score runtimes
+        run: |
+          target/release/piano --python "$(command -v python)" choose --preset full-vocal --install --source release --device cpu --export midi,xml
+          df -h .
+      - name: Check PCM encoding, stereo channel order and sample rate
+        run: models/runtimes/cover-cpu/bin/python tests/full_smoke.py writer
+      - name: Run the full selector on CPU
+        run: |
+          target/release/piano --python "$(command -v python)" choose mixed.wav --preset full-vocal --device cpu --export midi,xml --run -o result
+          test -s result/vocals.wav
+          test -s result/piano.mid
+          test -s result/piano.musicxml
+          python -m json.tool result/vocal-fusion.json

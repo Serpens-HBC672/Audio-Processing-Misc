@@ -92,6 +92,7 @@ enum Model {
     Pop2piano,
     Tsumugi,
     TsumugiCover,
+    TsumugiVocal,
     Etude,
     Yourmt3,
     MrMt3,

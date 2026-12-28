@@ -44,6 +44,8 @@ MODELS = {
 MODELS["tsumugi-cover"] = MODELS["tsumugi"] + [
     COVER / "cover_studio/tsumugi_worker.py", *weights("cover", "sheet")]
 
+MODELS["tsumugi-vocal"] = MODELS["tsumugi-cover"]
+
 
 def interpreter(name):
     key = "PIANO_" + name.upper().replace("-", "_") + "_PYTHON"
@@ -58,6 +60,7 @@ def check(name):
                "mr-mt3": ("MR-MT3",), "tsumugi": ("tsumugi",),
                "tsumugi-cover": ("tsumugi", "tsumugi-piano-cover"),
                "perf2score": ("tsumugi-piano-cover",), "etude": ("Etude",)}
+    sources["tsumugi-vocal"] = sources["tsumugi-cover"]
     for source in sources.get(name, ()):
         prepare(source, verify_only=True)
     if name == "transkun":
@@ -81,7 +84,7 @@ def execute(name, out, device):
         subprocess.run([interpreter(engine), *cmd], cwd=cwd, check=True, env=env)
 
     # Verify even locally cached checkpoints before any upstream code loads them.
-    if name == "tsumugi-cover":
+    if name in ("tsumugi-cover", "tsumugi-vocal"):
         for component in ("tsumugi", "cover", "sheet"):
             fetch(component, offline=True)
         if device == "cuda":
@@ -123,12 +126,14 @@ def execute(name, out, device):
         run("infer.py", "--config", config, "--input", wav, "--device", device,
             "--output_name", "cover", cwd=ETUDE)
         shutil.copyfile(out / "etude/cover.mid", midi)
-    elif name == "tsumugi-cover":
+    elif name in ("tsumugi-cover", "tsumugi-vocal"):
         # Requires the upstream stem, refinement, velocity and beat/chord pipeline.
         source = out / "multitrack.mid"
         run(ROOT / "tools/cover_worker.py", COVER / "cover_studio/tsumugi_worker.py",
             "--tsumugi-dir", TS, "--audio",
-            wav, "--out", source, "--device", device, engine="tsumugi")
+            wav, "--out", source, "--device", device,
+            *(["--vocal-melody-source", "sheetsage2"] if name == "tsumugi-vocal" else []),
+            engine="tsumugi")
         run("-m", "piano_cover.generate", "--checkpoint", V2, "--source", source,
             "--audio", wav, "--sheetsage-model", HOME / "sheet-model", "--out-dir", out / "cover", "--onset-bias", "4",
             "--dynamics", "1", "--fill", "0", "--span", "0", "--seed", "0", cwd=COVER)
@@ -146,6 +151,7 @@ def inspect_models(probe):
     selected = sys.argv[4:] or list(MODELS)
     if probe and not sys.argv[4:]:
         selected.remove("tsumugi-cover")
+        selected.remove("tsumugi-vocal")
         print("tsumugi-cover skipped (heavy pipeline, use --only tsumugi-cover)", flush=True)
     failed = False
     for name in selected:

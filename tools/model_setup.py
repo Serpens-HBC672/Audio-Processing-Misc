@@ -18,7 +18,7 @@ PACKAGES = {
     "game": "game", "rosvot": "rosvot", "vocalparse": "vocalparse",
     "mr-mt3": "mr-mt3", "yourmt3": "yourmt3", "pop2piano": "pop",
     "transkun": "transkun", "tsumugi": "inference", "perf2score": "inference",
-    "tsumugi-cover": "cover",
+    "tsumugi-cover": "cover", "tsumugi-vocal": "cover",
 }
 
 
@@ -98,7 +98,7 @@ def install_runtime(family):
 
 def requests_for(names, pdf):
     requests = [(n, PACKAGES[n]) for n in names if n in PACKAGES]
-    if "tsumugi-cover" in names:
+    if {"tsumugi-cover", "tsumugi-vocal"}.intersection(names):
         requests.append(("tsumugi", "cover"))
     if pdf:
         requests.append(("pdf", "pdf"))
