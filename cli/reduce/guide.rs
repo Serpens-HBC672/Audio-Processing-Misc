@@ -187,6 +187,21 @@ mod tests {
         assert_eq!(report["decisions"][0]["action"], "rescued");
     }
     #[test]
+    fn low_lead_uses_right_hand_when_left_must_cover_bass() {
+        let notes = [note(36, 0.), note(53, 0.), note(88, 0.)];
+        let low = Cue { midi: 53, ..cue(0.) };
+        let (kept, _) = evaluate(&notes, &[low]).unwrap();
+        assert_eq!(kept, vec![(0, 0, 0.5), (1, 1, 0.5)]);
+    }
+    #[test]
+    fn veto_displacing_a_retained_low_register_attack() {
+        let notes = [note(36, 0.), note(52, 0.), note(65, 0.12)];
+        let (kept, report) = evaluate(&notes, &[cue(0.12)]).unwrap();
+        assert_eq!(report["strategy"], "baseline");
+        assert_eq!(report["trials"][1]["loses_core"], true);
+        assert_eq!(kept, reduce(&mut notes.to_vec()));
+    }
+    #[test]
     fn reserve_space_for_upcoming_melody() {
         let notes = [note(40, 0.), note(88, 0.), note(65, 0.15)];
         let (_, report) = evaluate(&notes, &[cue(0.15)]).unwrap();

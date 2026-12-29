@@ -38,6 +38,16 @@ class LeadTests(unittest.TestCase):
             fetch.assert_not_called()
             run.assert_not_called()
 
+    def test_export_only_prepares_required_stages(self):
+        with patch.object(setup, "acquire") as fetch, patch.object(setup, "runtimes", return_value=("python", {})) as runtimes:
+            choose.main(["--preset", "full-lead", "--fetch", "--export", "midi,wav"])
+            self.assertEqual(fetch.call_args.args[0], ("tsumugi-vocal", "game", "rosvot"))
+            choose.main(["--preset", "full-lead", "--fetch", "--export", "pdf"])
+            self.assertIn("perf2score", fetch.call_args.args[0])
+            self.assertFalse(runtimes.call_args.args[3])
+            choose.main(["--preset", "full-lead", "--fetch", "--export", "pdf", "--pdf-engine", "verovio"])
+            self.assertTrue(runtimes.call_args.args[3])
+
     def test_agreement_is_not_pitch_class_or_split_note(self):
         a = [note(65)]
         for b in ([], [note(77)], [note(66)], [note(65, .1)],

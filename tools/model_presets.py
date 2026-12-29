@@ -90,9 +90,10 @@ def collect(table, names):
     return tuple(dict.fromkeys(item for name in names for item in table.get(name, ())))
 
 
-def pipeline(preset, score, raw=False):
+def pipeline(preset, score, raw=False, notation=True):
     steps = [preset.label]
     if preset.playable and not raw:
         steps.append("主旋律保护与双手简化" if preset.protect_vocals else "双手简化")
-    steps.append("Perf2Score（仅非商用）" if score == "perf2score" else "内置制谱")
+    if notation:
+        steps.append("Perf2Score（仅非商用）" if score == "perf2score" else "内置制谱")
     return " → ".join(steps)

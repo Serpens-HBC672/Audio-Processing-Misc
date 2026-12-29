@@ -28,11 +28,12 @@ piano=./target/release/piano
 | `cover` | 整首歌改编 | Tsumugi 多轨、SheetSage2 节拍与旋律、Piano Cover V2 |
 | `full` | 改编并用神经网络制谱 | 同 cover 再接 Perf2Score |
 | `full-vocal` | 从混音改编并保留人声 | 在 Full 的 Tsumugi 多轨阶段增加 SheetSage2 人声旋律融合 |
+| `full-lead` | 单主唱混音，保护钢琴主旋律 | Full-Vocal + GAME / ROSVOT 复核与 Rust 双手简化对照 |
 | `etude` | 另一种改编方案 | Etude 和 Demucs，需手动配置 |
 | `midi` | MIDI 或音符 JSON | 跳过转录，内置制谱或重放 |
 | `engrave` | 钢琴演奏 MIDI 或音符 JSON | 跳过转录，用 Perf2Score 制谱 |
 
-除 `solo`、`game`、`rosvot`、`vocal-check`、`vocalparse`、`midi`、`engrave` 外，默认应用双手简化，可加 `--raw` 保留原始复音。双手限制不保证指法可行。可用 `--score kernel` 或 `--score perf2score` 覆盖制谱选择，后者要求在 `--export` 中包括 xml 或 pdf。PDF 默认使用 [MuseScore Studio](engraving.md)，可加 `--pdf-engine verovio` 选择备用引擎。多轨转录与生成式改编会产生不同的音符，不能用伴奏音符数判断转写准确度。
+除 `solo`、`game`、`rosvot`、`vocal-check`、`vocalparse`、`midi`、`engrave` 外，默认应用双手简化。`full-lead` 固定启用简化，其他带简化的方案可加 `--raw` 保留原始复音。双手限制不保证指法可行。可用 `--score kernel` 或 `--score perf2score` 覆盖制谱选择，后者要求在 `--export` 中包括 xml 或 pdf。PDF 默认使用 [MuseScore Studio](engraving.md)，可加 `--pdf-engine verovio` 选择备用引擎。多轨转录与生成式改编会产生不同的音符，不能用伴奏音符数判断转写准确度。
 
 ## 单独检查人声
 
@@ -69,6 +70,31 @@ cargo build --release --locked
 ~~~
 
 后续转换可省略 `--install`。多轨识别结果是 `multitrack.mid`，钢琴改编结果是 `source.mid`，双手简化后的导出文件以 `piano` 命名。首次完整运行还会从上游获取分轨等辅助模型，单独执行 `--fetch` 不能保证离线运行。可在 [Full piano pipeline](https://github.com/Serpens-HBC672/Audio-Processing-Misc/actions/workflows/full-smoke.yml) 查看 12 秒测试录音的端到端检查。
+
+## 单主唱混音的旋律保护
+
+`full` 适合一般混音或器乐，也是对照基线。`full-vocal` 在改编前加入 SheetSage2 的人声证据，并保留分离人声。`full-lead` 适合主唱较清晰、伴奏或高音装饰容易盖住旋律的歌曲。合唱、现场串音、双主唱或刻意移调的编曲先对比前两种。GAME 与 ROSVOT 在同一份分轨上也可能一起出错。
+
+~~~sh
+# 新目录，首次自动安装。先用开头 30 秒确认路径。
+"$piano" choose song.wav --preset full-lead --source auto --install --run \
+  --device cpu --seconds 30 --export midi,xml -o lead
+
+# 对同一份编曲做 A/B，无需重新跑模型
+"$piano" convert lead/source.mid --playable --export midi,wav -o baseline
+"$piano" convert lead/source.mid --playable --vocal-guide lead/lead-guide.json \
+  --export midi,wav -o protected
+~~~
+
+首次准备沿用 Full 的依赖，另取 GAME 和 ROSVOT，磁盘还需容纳各自的运行环境。使用默认 `--source auto`，这两个检查点没有打包到项目 Release。遵守各上游权重的非商用等条件。原始改编保留在 `source.mid`，因此 `full-lead` 要求启用双手简化，不能与 `--raw` 同用。只导出 MIDI、音频或视频时，`full-lead` 自动跳过 Perf2Score 的下载和运行。上面的首次转换用 Perf2Score 制谱，以上 A/B 命令只比较同源 MIDI 与音频。
+
+1. Tsumugi 和 SheetSage2 先完成人声融合，Piano Cover V2 生成钢琴编曲。GAME 与 ROSVOT 在各自环境中依次读取同一个 `vocals.wav`，不重复分轨。原始转写保存在 `game/` 和 `rosvot/`。
+2. 检查 `vocal-review.json` 的分歧时间。仅对一一配对、同音高、起音和时值偏差都不超过 80 毫秒的音符，使用 GAME 时轴生成 `lead-guide.json`。要求重叠至少为短音的一半，GAME 时值至少 90 毫秒，音高在钢琴范围内。缺少共识或识别不到人声时保留普通双手简化结果。模型缺失或运行错误会明确失败。
+3. Rust 在 `source.mid` 中查找同音高、起音相差不超过 80 毫秒、至少 60 毫秒且满足相同重叠要求的音符。只有双向唯一匹配才参与保护。不会补入编曲中不存在的音、自动改八度或把钢琴起音挪到人声音轴上。
+4. 如果基线丢失匹配音，再评估两种候选。第一种优先分配匹配音，第二种还提前最多 200 毫秒为即将到来的匹配音留出手位。保留原有单手最多五音、跨度不超过十二个半音和双手交叉约束。候选须增加匹配音保留数，保住基线已有的匹配音和低音区音符（MIDI ≤ 55），并且不增加快速跳跃或同键快速重复的计数。
+5. 查看 `lead-report.json` 的 `baseline` 和 `final`。快速跳跃按同手相邻起音间隔大于 22 且小于 150 毫秒、音程超过八度统计，同键快速重复按间隔小于 80 毫秒统计。指标只用于对比同一份编曲，不能代替指法检查。逐项 `decisions` 中，`rescued` 表示基线漏掉但最终保留，`unmatched_or_ambiguous` 表示未找到唯一对应，`dropped` 表示最终方案没有保留。匹配率和两个模型的一致率均不能当成转写准确率。
+
+已经用 `vocal-check` 做过独立校对时，可用 `python tools/lead.py check` 从 `check/piano.json` 和 `check/rosvot/piano.json` 生成新文件 `check/lead-guide.json`。仅将它用于同一首歌、相同起点和速度的编曲。回放直接复用音符数据，不会自动校正前奏裁剪或不同版本之间的时差。
 
 ## 下载和运行
 

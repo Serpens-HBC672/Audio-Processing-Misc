@@ -1,10 +1,10 @@
 //! Two-hand reduction for the CLI. Keep source indices so the MIDI bridge
 //! can preserve articulation, track/channel metadata and arbitrary user fields.
 mod guide;
-use std::path::Path;
 use anyhow::{ensure, Context, Result};
 use serde::Deserialize;
 use std::io::{BufRead, BufReader, BufWriter, Read, Write};
+use std::path::Path;
 use std::process::{Command, Stdio};
 
 #[derive(Deserialize, Clone, Copy)]
@@ -56,17 +56,19 @@ fn select(notes: &mut [Attack], lead: &[bool], lookahead: bool) -> Selection {
         for hand in &mut active {
             hand.retain(|&j| notes[j].end() > t);
         }
+        let guided = !lead.is_empty() && lead[i..end].contains(&true);
+        let (first, second) = if guided { (lo, hi) } else { (hi, lo) };
         let priority = |idx: usize| {
             if lead.get(idx) == Some(&true) {
                 return 0;
             }
             let p = notes[idx].pitch;
-            1 + if p == hi {
-                0
-            } else if p == lo {
+            if p == first {
                 1
-            } else {
+            } else if p == second {
                 2
+            } else {
+                3
             }
         };
         // The input is already sorted by (start, pitch); stable ties retain that order.
@@ -113,7 +115,12 @@ fn select(notes: &mut [Attack], lead: &[bool], lookahead: bool) -> Selection {
                         }
                     }
                 }
-                if hand == 0 && n.pitch == hi && hi - lo > 12 && active[1].is_empty() {
+                // A low-register lead may still need the right hand to keep the bass reachable.
+                if hand == 0
+                    && (n.pitch == hi || lead.get(idx) == Some(&true))
+                    && n.pitch - lo > 12
+                    && active[1].is_empty()
+                {
                     continue;
                 }
                 let crosses = |p: u8| {

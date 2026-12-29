@@ -133,9 +133,13 @@ def main(argv=None):
     formats = set(a.export.split(","))
     if not formats <= {"midi", "xml", "pdf", "wav", "mp4"}:
         raise ValueError("--export 中含有未知格式")
-    if score == "perf2score" and not formats & {"xml", "pdf"}:
+    notation = bool(formats & {"xml", "pdf"})
+    if route.protect_vocals and not notation and a.score is None:
+        score = "kernel"
+        names = stages(route, score)
+    if score == "perf2score" and not notation:
         raise ValueError("Perf2Score 需要导出 xml 或 pdf，请调整 --export 或改用 --score kernel")
-    print(f"[{selected}] {pipeline(route, score, a.raw)}")
+    print(f"[{selected}] {pipeline(route, score, a.raw, notation)}")
     print(route.note, "·", setup.weight_state(names))
     print("设备", a.device, "· 导出", a.export, "· 目录", a.out or "未指定")
     if interactive:
@@ -153,8 +157,11 @@ def main(argv=None):
             raise ValueError("请用 -o 指定现有父目录下的新目录")
     if (a.install or a.fetch) and set(names) & MANUAL:
         raise ValueError("此方案需要手动准备研究缓存或检查点，请参阅 docs/headless.md")
+    # Standalone Studio rendering requires no extra Python packages. Existing
+    # routes keep their PDF environments for the legacy verification scripts.
+    pdf_runtime = "pdf" in formats and (a.pdf_engine == "verovio" or not route.protect_vocals)
     if a.install or a.run:
-        setup.validate(names, a.device, a.install, "pdf" in formats)
+        setup.validate(names, a.device, a.install, pdf_runtime)
     if a.install and "pdf" in formats and a.pdf_engine == "musescore":
         cli = os.environ.get("PIANO_CLI")
         if cli and not os.environ.get("PIANO_MUSESCORE"):
@@ -163,7 +170,7 @@ def main(argv=None):
             setup.musescore.locate(install=True)
     if a.fetch or a.install:
         setup.acquire(names, a.source)
-    python, env = setup.runtimes(names, a.device, a.install, "pdf" in formats, pdf_engine=a.pdf_engine)
+    python, env = setup.runtimes(names, a.device, a.install, pdf_runtime, pdf_engine=a.pdf_engine)
     if not a.input:
         return
     args = command(a, route, score, python)
