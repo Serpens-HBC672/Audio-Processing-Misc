@@ -2,12 +2,18 @@ name: Counting Stars piano comparison
 
 on:
   workflow_dispatch:
+    inputs:
+      reuse_run:
+        description: 'Optional previous comparison run ID to re-engrave without inference'
+        type: string
+        required: false
   push:
     branches: [main]
     paths: ['.github/workflows/counting-stars.yml']
 
 permissions:
   contents: read
+  actions: read
 
 jobs:
   cpu:
@@ -46,10 +52,36 @@ jobs:
           ffprobe -v error -select_streams a:0 -show_entries stream=codec_name,sample_rate,channels,duration:format_tags=title,artist "$INPUT"
           npm ci --ignore-scripts --no-audit --no-fund
           cargo build --release --locked
+      - name: Select a saved comparison if requested
+        id: source
+        env:
+          RUN_ID: ${{ inputs.reuse_run }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [ "$GITHUB_EVENT_NAME" = push ]; then
+            RUN_ID="$(git log -1 --format='%(trailers:key=Reuse-Run,valueonly)' HEAD)"
+          fi
+          if [ -n "$RUN_ID" ]; then
+            [[ "$RUN_ID" =~ ^[0-9]+$ ]]
+            test "$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN_ID" --jq '.path + ":" + .head_branch + ":" + .conclusion')" = '.github/workflows/counting-stars.yml:main:success'
+            gh run download "$RUN_ID" -n "Counting-Stars-$PRESET" -D saved
+            mv saved/result .
+            if [ -d saved/video ]; then mv saved/video .; fi
+            if [ "$PRESET" = full ]; then
+              gh run download "$RUN_ID" -n Counting-Stars-full-lead -D reference
+              cp reference/result/lead-guide.json /tmp/guide.json
+            else
+              cp result/lead-guide.json /tmp/guide.json
+            fi
+            mv result/piano.pdf saved/original.pdf
+            echo "reuse=true" >> "$GITHUB_OUTPUT"
+          fi
       - name: Install selected models
+        if: steps.source.outputs.reuse != 'true'
         run: target/release/piano choose --preset "$PRESET" --install --device cpu --export midi,xml
       - name: Transcribe and arrange
         id: arrange
+        if: steps.source.outputs.reuse != 'true'
         run: |
           set -eo pipefail
           target/release/piano choose "$INPUT" --preset "$PRESET" --device cpu --run --export midi,xml,wav --title 'Counting Stars' --artist OneRepublic -o result 2>&1 | grep -v '^@@notes '
@@ -64,12 +96,31 @@ jobs:
               if path.exists():
                   data = json.loads(path.read_text())
                   print(name, {k:len(v) if isinstance(v,list) else v for k,v in data.items() if k not in ('decisions','trials','metadata') and (not isinstance(v,dict) or k in ('baseline','final','counts'))})
+          guide = pathlib.Path('/tmp/guide.json')
+          if guide.exists():
+              # One-to-one, same MIDI pitch, onset difference <= 120 ms. No octave folding.
+              notes = json.loads(pathlib.Path('result/piano.json').read_text())['notes']
+              targets = json.loads(guide.read_text())['notes']
+              unused = set(range(len(notes)))
+              matched = []
+              for target in sorted(targets, key=lambda t: t['start']):
+                  delta, index = min(((abs(notes[i]['start']-target['start']), i) for i in unused if notes[i]['midi']==target['midi']), default=(1,None))
+                  if delta <= .12:
+                      unused.remove(index)
+                      matched.append(target)
+              for start in range(0,258,30):
+                  print('Window',start,*(sum(start<=n['start']<start+30 for n in group) for group in (matched,targets)))
+              print('Guide matches',len(matched),len(targets))
           PY
-          ffmpeg -v info -i result/piano.wav -af volumedetect -f null - 2>&1 | tail -6
+          sha256sum result/piano.*
+          ffmpeg -v info -i result/piano.wav -af volumedetect -f null - 2>&1 | tail -20
       - name: Engrave the generated MusicXML in MuseScore Studio
-        if: always() && steps.arrange.outcome == 'success'
+        if: ${{ !cancelled() && (steps.arrange.outcome == 'success' || steps.source.outputs.reuse == 'true') }}
         run: |
-          target/release/piano pdf result/piano.musicxml --install -o result/piano.pdf
+          target/release/piano pdf result/piano.musicxml --title "Counting Stars" --artist OneRepublic --install -o result/piano.pdf
+          pdftotext -f 1 -l 1 result/piano.pdf first.txt
+          grep -F 'Counting Stars' first.txt
+          grep -F 'OneRepublic' first.txt
           pdfinfo result/piano.pdf
           pdffonts result/piano.pdf
           mkdir -p previews
@@ -78,9 +129,11 @@ jobs:
             base64 -w 6500 "$page" | sed "s|^|PAGE $page |"
           done
       - name: Render Full-Lead from the saved notes
-        if: always() && steps.arrange.outcome == 'success' && matrix.preset == 'full-lead'
+        if: ${{ !cancelled() && (steps.arrange.outcome == 'success' || steps.source.outputs.reuse == 'true') && matrix.preset == 'full-lead' }}
         run: |
-          target/release/piano convert result/piano.json -o video --export mp4 --height 1080 --fps 60 --title 'Counting Stars' --artist OneRepublic
+          test -s video/piano.mp4 || target/release/piano convert result/piano.json -o video --export mp4 --height 1080 --fps 60 --title 'Counting Stars' --artist OneRepublic
+          sha256sum video/piano.mp4
+          ffmpeg -v error -xerror -i video/piano.mp4 -f null -
           ffprobe -v error -show_entries stream=codec_name,width,height,r_frame_rate,duration video/piano.mp4
           ffmpeg -v error -ss 20 -i video/piano.mp4 -frames:v 1 -vf scale=720:-2 -f image2pipe -c:v mjpeg - | base64 -w 6500 | sed 's/^/FRAME /'
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
