@@ -86,6 +86,12 @@ def locate(explicit=None, install=False):
         if (CACHE / name).is_file():
             verify(CACHE / name, digest)
             return CACHE / name
+        if "PIANO_MODELS" not in os.environ:
+            cache = Path(os.getenv("XDG_CACHE_HOME", Path.home() / ".cache"))
+            native = cache / "piano" / "musescore" / VERSION / name
+            if native.is_file():
+                verify(native, digest)
+                return native
         if install:
             return fetch()
     if key == "windows":

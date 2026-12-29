@@ -150,7 +150,11 @@ def main(argv=None):
     if a.install or a.run:
         setup.validate(names, a.device, a.install, "pdf" in formats)
     if a.install and "pdf" in formats and a.pdf_engine == "musescore":
-        setup.musescore.locate(install=True)
+        cli = os.environ.get("PIANO_CLI")
+        if cli and not os.environ.get("PIANO_MUSESCORE"):
+            subprocess.run([cli, "engines", "install", "musescore"], check=True)
+        else:
+            setup.musescore.locate(install=True)
     if a.fetch or a.install:
         setup.acquire(names, a.source)
     python, env = setup.runtimes(names, a.device, a.install, "pdf" in formats, pdf_engine=a.pdf_engine)

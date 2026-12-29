@@ -6,6 +6,10 @@ on:
     paths:
       - '.github/workflows/score-pdf.yml'
       - 'cli/main.rs'
+      - 'cli/engines.rs'
+      - 'cli/download.rs'
+      - 'cli/engraving.rs'
+      - 'cli/pdf.rs'
       - 'tools/choose.py'
       - 'tools/model_setup.py'
       - 'tools/score_pdf.py'

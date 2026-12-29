@@ -4,10 +4,11 @@
 
 ## 已有 MusicXML 时直接打印
 
-安装 MuseScore Studio 4 和 Python 3.11+ 后，在仓库根目录执行以下命令。Linux 首次使用可加 `--install` 下载并校验官方构建。无需启动网页、转写模型或编译 C++。[打印指南](docs/engraving.md)包含无桌面部署、备用引擎和逐页校对方法。
+从 [Standalone piano CLI](https://github.com/Serpens-HBC672/Audio-Processing-Misc/actions/workflows/portable-score.yml) 下载对应系统的构建产物并解压，或用 `cargo build --release --locked` 编译。默认打印可以脱离仓库运行，不需要 Python 或 Node.js。首次缺少引擎时自动下载校验官方 MuseScore Studio。系统库、字体、缓存和离线选项见[打印指南](docs/engraving.md)。
 
 ~~~sh
-python tools/score_pdf.py score.musicxml -o score.pdf
+# Windows PowerShell 使用 .\piano.exe
+./piano pdf score.musicxml -o score.pdf
 ~~~
 
 ## 快速开始

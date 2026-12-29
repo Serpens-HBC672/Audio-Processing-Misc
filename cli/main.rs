@@ -1,5 +1,9 @@
 //! Repository-local command. Engines run as separate processes and exchange files.
+mod download;
+mod engines;
+mod engraving;
 mod media;
+mod pdf;
 mod reduce;
 mod roll;
 mod samples;
@@ -16,23 +20,26 @@ use std::{
 #[derive(Parser)]
 #[command(
     version,
-    about = "Local audio/video → piano. Run from the repository root."
+    about = "Local audio/video → piano. PDF and engine commands can run standalone."
 )]
 struct Cli {
     #[command(subcommand)]
     command: Action,
-    /// Interpreter for optional models and PDF. Can be a venv path.
+    /// Interpreter for optional models and Verovio. Can be a venv path.
     #[arg(long, global = true, default_value = "python")]
     python: String,
 }
 #[derive(Subcommand)]
 enum Action {
-    /// Engrave existing MusicXML directly, without running any models.
-    #[command(disable_help_flag = true)]
-    Pdf {
-        #[arg(num_args = 0.., trailing_var_arg = true, allow_hyphen_values = true)]
-        args: Vec<std::ffi::OsString>,
+    /// Manage the portable MuseScore Studio cache.
+    Engines {
+        #[command(subcommand)]
+        command: engines::Engines,
     },
+    /// Check local Studio availability and fonts without downloading.
+    Doctor,
+    /// Engrave existing MusicXML directly, without running any models.
+    Pdf(pdf::Print),
     /// Choose and run a model combination by input, goal and device.
     #[command(disable_help_flag = true)]
     Choose {
@@ -151,15 +158,19 @@ fn run(c: &mut Command) -> Result<()> {
 }
 fn main() -> Result<()> {
     let cli = Cli::parse();
-    ensure!(
-        Path::new("tools/transcribe.mjs").exists(),
-        "Run from the repository root"
-    );
+    if matches!(
+        &cli.command,
+        Action::Convert(_) | Action::Choose { .. } | Action::Models { .. }
+    ) {
+        ensure!(
+            Path::new("tools/transcribe.mjs").exists(),
+            "Run from the repository root"
+        );
+    }
     match cli.command {
-        Action::Pdf { args } => {
-            let python = std::env::var_os("PIANO_PDF_PYTHON").unwrap_or_else(|| cli.python.into());
-            run(Command::new(python).arg("tools/score_pdf.py").args(args))
-        }
+        Action::Engines { command } => engines::manage(command),
+        Action::Doctor => engines::doctor(),
+        Action::Pdf(print) => print.export(&cli.python),
         Action::Choose { args } => run(Command::new(&cli.python)
             .arg("tools/choose.py")
             .args(args)
@@ -214,8 +225,7 @@ impl Job {
         }
         if self.has(Format::Mp4) {
             // Both renderers use Canvas for the keyboard and background.
-            run(Command::new("node")
-                .args(["-e", "require('@napi-rs/canvas').createCanvas(1, 1)"]))
+            run(Command::new("node").args(["-e", "require('@napi-rs/canvas').createCanvas(1, 1)"]))
                 .context("MP4 needs Canvas. Run npm ci --ignore-scripts in the repository root")?;
         }
         fs::create_dir(&self.out).context("Choose a NEW directory under an existing parent")?;
@@ -289,19 +299,13 @@ impl Job {
                 .arg(&self.device))?;
         }
         if self.has(Format::Pdf) {
-            let pdf_python = std::env::var_os("PIANO_PDF_PYTHON").unwrap_or_else(|| python.into());
-            let mut print = Command::new(pdf_python);
-            print.arg("tools/score_pdf.py").arg(&xml);
-            if let Some(engine) = &self.pdf_engine {
-                print.arg("--engine").arg(engine);
-            }
-            if !self.title.is_empty() {
-                print.arg(format!("--title={}", self.title));
-            }
-            if !self.artist.is_empty() {
-                print.arg(format!("--artist={}", self.artist));
-            }
-            run(&mut print)?;
+            pdf::Print::converted(
+                xml.clone(),
+                self.pdf_engine.clone(),
+                self.title.clone(),
+                self.artist.clone(),
+            )
+            .export(python)?;
         }
         let movie = self.has(Format::Mp4);
         if movie || self.has(Format::Wav) {
