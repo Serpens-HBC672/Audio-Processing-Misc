@@ -1,0 +1,68 @@
+name: Archive verified Counting Stars artifacts
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/archive-counting-stars-once.yml']
+permissions:
+  contents: write
+  actions: read
+jobs:
+  archive:
+    if: github.event.head_commit.message == 'Archive existing Counting Stars comparison artifacts'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: main
+      - name: Download existing artifacts without inference
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh api /repos/"$GITHUB_REPOSITORY"/actions/artifacts/18131243647/zip > "$RUNNER_TEMP/full.zip"
+          gh api /repos/"$GITHUB_REPOSITORY"/actions/artifacts/18131688862/zip > "$RUNNER_TEMP/full-lead.zip"
+          cd "$RUNNER_TEMP"
+          printf '%s\n' '6d38576f669b7b7bd79fa5f03e5ef16911a5185e4055959338fe9b74eb79221a  full.zip' '562010d3db1d13d2b0816112249bc20a836430abf6e4a9d1ed5e3c07324c7593  full-lead.zip' | sha256sum -c -
+      - name: Copy only verified outputs into asset directories
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          from zipfile import ZipFile
+          import os, hashlib
+          root = Path('tests/assets')
+          sources = {
+              'result/piano.mid': ('MIDI', '.mid'),
+              'result/piano.musicxml': ('XML', '.musicxml'),
+              'result/piano.wav': ('WAV', '.wav'),
+              'result/piano.pdf': ('PDF', '.pdf'),
+              'result/piano.json': ('JSON', '-Piano.json'),
+              'result/lead-guide.json': ('JSON', '-Lead-Guide.json'),
+              'result/lead-report.json': ('JSON', '-Lead-Report.json'),
+              'result/vocal-review.json': ('JSON', '-Vocal-Review.json'),
+              'video/piano.mp4': ('MP4', '.mp4'),
+          }
+          counts = 0
+          for preset, label, expected_count in [('full', 'Full', 5), ('full-lead', 'Full-Lead', 9)]:
+              with ZipFile(Path(os.environ['RUNNER_TEMP']) / (preset + '.zip')) as z:
+                  assert z.testzip() is None
+                  assert len(z.namelist()) == expected_count and len(set(z.namelist())) == expected_count
+                  for item in z.namelist():
+                      directory, suffix = sources[item]
+                      out = root / directory / ('Counting-Stars-OneRepublic-' + label + suffix)
+                      out.parent.mkdir(parents=True, exist_ok=True)
+                      data = z.read(item)
+                      assert not out.exists() or out.read_bytes() == data
+                      out.write_bytes(data)
+                      print(hashlib.sha256(data).hexdigest(), out)
+                      counts += 1
+          assert counts == 14
+          PY
+          git add tests/assets
+          git diff --cached --stat
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          if ! git diff --cached --quiet; then
+            git commit -m 'Preserve verified Counting Stars Full and Full-Lead comparison assets'
+            git push origin HEAD:main
+          fi
