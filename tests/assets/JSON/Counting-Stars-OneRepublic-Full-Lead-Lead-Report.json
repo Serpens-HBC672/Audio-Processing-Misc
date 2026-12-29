@@ -1,0 +1,1771 @@
+{
+  "baseline": {
+    "lead": 84,
+    "low_register": 893,
+    "rapid_jumps": 18,
+    "rapid_repeats": 4,
+    "retained": 2362
+  },
+  "decisions": [
+    {
+      "action": "unmatched_or_ambiguous",
+      "midi": 54,
+      "source_index": null,
+      "time": 0.66
+    },
+    {
+      "action": "unmatched_or_ambiguous",
+      "midi": 56,
+      "source_index": null,
+      "time": 1.24
+    },
+    {
+      "action": "unmatched_or_ambiguous",
+      "midi": 57,
+      "source_index": null,
+      "time": 2.33
+    },
+    {
+      "action": "unmatched_or_ambiguous",
+      "midi": 54,
+      "source_index": null,
+      "time": 2.47
+    },
+    {
+      "action": "unmatched_or_ambiguous",
+      "midi": 54,
+      "source_index": null,
+      "time": 2.87
+    },
+    {
+      "action": "unmatched_or_ambiguous",
+      "midi": 56,
+      "source_index": null,
+      "time": 3.15
+    },
+    {
+      "action": "unmatched_or_ambiguous",
+      "midi": 52,
+      "source_index": null,
+      "time": 7.09
+    },
+    {
+      "action": "unmatched_or_ambiguous",
+      "midi": 56,
+      "source_index": null,
+      "time": 7.41
+    },
+    {
+      "action": "unmatched_or_ambiguous",
+      "midi": 44,
+      "source_index": null,
+      "time": 9.29
+    },
+    {
+      "action": "unmatched_or_ambiguous",
+      "midi": 56,
+      "source_index": null,
+      "time": 10.09
+    },
+    {
+      "action": "unmatched_or_ambiguous",
+      "midi": 54,
+      "source_index": null,
+      "time": 11.72
+    },
+    {
+      "action": "unmatched_or_ambiguous",
+      "midi": 56,
+      "source_index": null,
+      "time": 12.01
+    },
+    {
+      "action": "unmatched_or_ambiguous",
+      "midi": 54,
+      "source_index": null,
+      "time": 14.57
+    },
+    {
+      "action": "unmatched_or_ambiguous",
+      "midi": 56,
+      "source_index": null,
+      "time": 14.84
+    },
+    {
+      "action": "unmatched_or_ambiguous",
+      "midi": 54,
+      "source_index": null,
+      "time": 15.66
+    },
+    {
+      "action": "unmatched_or_ambiguous",
+      "midi": 52,
+      "source_index": null,
+      "time": 15.88
+    },
+    {
+      "action": "unmatched_or_ambiguous",
+      "midi": 54,
+      "source_index": null,
+      "time": 16.52
+    },
+    {
+      "action": "unmatched_or_ambiguous",
+      "midi": 54,
+      "source_index": null,
+      "time": 16.82
+    },
+    {
+      "action": "unmatched_or_ambiguous",
+      "midi": 54,
+      "source_index": null,
+      "time": 19.9
+    },
+    {
+      "action": "unmatched_or_ambiguous",
+      "midi": 54,
+      "source_index": null,
+      "time": 20.19
+    },
+    {
+      "action": "unmatched_or_ambiguous",
+      "midi": 52,
+      "source_index": null,
+      "time": 21.66
+    },
+    {
+      "action": "unmatched_or_ambiguous",
+      "midi": 49,
+      "source_index": null,
+      "time": 21.87
+    },
+    {
+      "action": "unmatched_or_ambiguous",
+      "midi": 56,
+      "source_index": null,
+      "time": 38.26
+    },
+    {
+      "action": "unmatched_or_ambiguous",
+      "midi": 56,
+      "source_index": null,
+      "time": 39.24
+    },
+    {
+      "action": "unmatched_or_ambiguous",
+      "midi": 56,
+      "source_index": null,
+      "time": 39.7
+    },
+    {
+      "action": "unmatched_or_ambiguous",
+      "midi": 56,
+      "source_index": null,
+      "time": 40.76
+    },
+    {
+      "action": "unmatched_or_ambiguous",
+      "midi": 56,
+      "source_index": null,
+      "time": 41.03
+    },
+    {
+      "action": "unmatched_or_ambiguous",
+      "midi": 54,
+      "source_index": null,
+      "time": 41.91
+    },
+    {
+      "action": "unmatched_or_ambiguous",
+      "midi": 50,
+      "source_index": null,
+      "time": 45.21
+    },
+    {
+      "action": "unmatched_or_ambiguous",
+      "midi": 57,
+      "source_index": null,
+      "time": 47.39
+    },
+    {
+      "action": "unmatched_or_ambiguous",
+      "midi": 56,
+      "source_index": null,
+      "time": 47.65
+    },
+    {
+      "action": "unmatched_or_ambiguous",
+      "midi": 56,
+      "source_index": null,
+      "time": 47.96
+    },
+    {
+      "action": "unmatched_or_ambiguous",
+      "midi": 56,
+      "source_index": null,
+      "time": 49.12
+    },
+    {
+      "action": "unmatched_or_ambiguous",
+      "midi": 57,
+      "source_index": null,
+      "time": 49.38
+    },
+    {
+      "action": "unmatched_or_ambiguous",
+      "midi": 56,
+      "source_index": null,
+      "time": 49.62
+    },
+    {
+      "action": "unmatched_or_ambiguous",
+      "midi": 52,
+      "source_index": null,
+      "time": 50.86
+    },
+    {
+      "action": "unmatched_or_ambiguous",
+      "midi": 49,
+      "source_index": null,
+      "time": 51.08
+    },
+    {
+      "action": "unmatched_or_ambiguous",
+      "midi": 55,
+      "source_index": null,
+      "time": 52.0
+    },
+    {
+      "action": "unmatched_or_ambiguous",
+      "midi": 51,
+      "source_index": null,
+      "time": 52.47
+    },
+    {
+      "action": "unmatched_or_ambiguous",
+      "midi": 54,
+      "source_index": null,
+      "time": 53.32
+    },
+    {
+      "action": "unmatched_or_ambiguous",
+      "midi": 55,
+      "source_index": null,
+      "time": 54.01
+    },
+    {
+      "action": "retained",
+      "midi": 66,
+      "source_index": 402,
+      "time": 56.78
+    },
+    {
+      "action": "retained",
+      "midi": 64,
+      "source_index": 406,
+      "time": 57.27
+    },
+    {
+      "action": "retained",
+      "midi": 66,
+      "source_index": 417,
+      "time": 58.26
+    },
+    {
+      "action": "retained",
+      "midi": 63,
+      "source_index": 433,
+      "time": 59.7
+    },
+    {
+      "action": "retained",
+      "midi": 64,
+      "source_index": 436,
+      "time": 59.96
+    },
+    {
+      "action": "unmatched_or_ambiguous",
+      "midi": 55,
+      "source_index": null,
+      "time": 62.39
+    },
+    {
+      "action": "unmatched_or_ambiguous",
+      "midi": 64,
+      "source_index": null,
+      "time": 63.41
+    },
+    {
+      "action": "retained",
+      "midi": 66,
+      "source_index": 487,
+      "time": 64.65
+    },
+    {
+      "action": "retained",
+      "midi": 64,
+      "source_index": 490,
+      "time": 65.1
+    },
+    {
+      "action": "unmatched_or_ambiguous",
+      "midi": 68,
+      "source_index": null,
+      "time": 65.73
+    },
+    {
+      "action": "retained",
+      "midi": 66,
+      "source_index": 500,
+      "time": 66.0
+    },
+    {
+      "action": "unmatched_or_ambiguous",
+      "midi": 62,
+      "source_index": null,
+      "time": 67.09
+    },
+    {
+      "action": "unmatched_or_ambiguous",
+      "midi": 63,
+      "source_index": null,
+      "time": 67.82
+    },
+    {
+      "action": "retained",
+      "midi": 61,
+      "source_index": 525,
+      "time": 68.31
+    },
+    {
+      "action": "unmatched_or_ambiguous",
+      "midi": 59,
+      "source_index": null,
+      "time": 70.89
+    },
+    {
+      "action": "unmatched_or_ambiguous",
+      "midi": 61,
+      "source_index": null,
+      "time": 71.54
+    },
+    {
+      "action": "unmatched_or_ambiguous",
+      "midi": 61,
+      "source_index": null,
+      "time": 72.03
+    },
+    {
+      "action": "unmatched_or_ambiguous",
+      "midi": 61,
+      "source_index": null,
+      "time": 72.5
+    },
+    {
+      "action": "unmatched_or_ambiguous",
+      "midi": 59,
+      "source_index": null,
+      "time": 72.87
+    },
+    {
+      "action": "unmatched_or_ambiguous",
+      "midi": 61,
+      "source_index": null,
+      "time": 73.02
+    },
+    {
+      "action": "unmatched_or_ambiguous",
+      "midi": 59,
+      "source_index": null,
+      "time": 73.25
+    },
+    {
+      "action": "retained",
+      "midi": 61,
+      "source_index": 583,
+      "time": 73.95
+    },
+    {
+      "action": "unmatched_or_ambiguous",
+      "midi": 59,
+      "source_index": null,
+      "time": 74.46
+    },
+    {
+      "action": "unmatched_or_ambiguous",
+      "midi": 54,
+      "source_index": null,
+      "time": 74.96
+    },
+    {
+      "action": "unmatched_or_ambiguous",
+      "midi": 52,
+      "source_index": null,
+      "time": 75.43
+    },
+    {
+      "action": "unmatched_or_ambiguous",
+      "midi": 55,
+      "source_index": null,
+      "time": 76.43
+    },
+    {
+      "action": "unmatched_or_ambiguous",
+      "midi": 47,
+      "source_index": null,
+      "time": 77.59
+    },
+    {
+      "action": "unmatched_or_ambiguous",
+      "midi": 54,
+      "source_index": null,
+      "time": 78.17
+    },
+    {
+      "action": "unmatched_or_ambiguous",
+      "midi": 54,
+      "source_index": null,
+      "time": 79.39
+    },
+    {
+      "action": "unmatched_or_ambiguous",
+      "midi": 54,
+      "source_index": null,
+      "time": 79.85
+    },
+    {
+      "action": "unmatched_or_ambiguous",
+      "midi": 56,
+      "source_index": null,
+      "time": 80.94
+    },
+    {
+      "action": "unmatched_or_ambiguous",
+      "midi": 54,
+      "source_index": null,
+      "time": 82.09
+    },
+    {
+      "action": "unmatched_or_ambiguous",
+      "midi": 56,
+      "source_index": null,
+      "time": 83.06
+    },
+    {
+      "action": "retained",
+      "midi": 54,
+      "source_index": 646,
+      "time": 83.31
+    },
+    {
+      "action": "unmatched_or_ambiguous",
+      "midi": 52,
+      "source_index": null,
+      "time": 83.57
+    },
+    {
+      "action": "unmatched_or_ambiguous",
+      "midi": 56,
+      "source_index": null,
+      "time": 83.82
+    },
+    {
+      "action": "retained",
+      "midi": 49,
+      "source_index": 654,
+      "time": 84.36
+    },
+    {
+      "action": "retained",
+      "midi": 52,
+      "source_index": 659,
+      "time": 84.78
+    },
+    {
+      "action": "unmatched_or_ambiguous",
+      "midi": 54,
+      "source_index": null,
+      "time": 87.72
+    },
+    {
+      "action": "unmatched_or_ambiguous",
+      "midi": 56,
+      "source_index": null,
+      "time": 87.97
+    },
+    {
+      "action": "unmatched_or_ambiguous",
+      "midi": 54,
+      "source_index": null,
+      "time": 88.24
+    },
+    {
+      "action": "retained",
+      "midi": 54,
+      "source_index": 706,
+      "time": 90.18
+    },
+    {
+      "action": "unmatched_or_ambiguous",
+      "midi": 56,
+      "source_index": null,
+      "time": 90.42
+    },
+    {
+      "action": "retained",
+      "midi": 54,
+      "source_index": 720,
+      "time": 91.18
+    },
+    {
+      "action": "unmatched_or_ambiguous",
+      "midi": 52,
+      "source_index": null,
+      "time": 91.32
+    },
+    {
+      "action": "unmatched_or_ambiguous",
+      "midi": 54,
+      "source_index": null,
+      "time": 91.92
+    },
+    {
+      "action": "unmatched_or_ambiguous",
+      "midi": 54,
+      "source_index": null,
+      "time": 92.16
+    },
+    {
+      "action": "unmatched_or_ambiguous",
+      "midi": 55,
+      "source_index": null,
+      "time": 93.06
+    },
+    {
+      "action": "retained",
+      "midi": 66,
+      "source_index": 764,
+      "time": 95.58
+    },
+    {
+      "action": "retained",
+      "midi": 68,
+      "source_index": 767,
+      "time": 95.84
+    },
+    {
+      "action": "unmatched_or_ambiguous",
+      "midi": 67,
+      "source_index": null,
+      "time": 96.11
+    },
+    {
+      "action": "unmatched_or_ambiguous",
+      "midi": 64,
+      "source_index": null,
+      "time": 96.26
+    },
+    {
+      "action": "unmatched_or_ambiguous",
+      "midi": 64,
+      "source_index": null,
+      "time": 99.3
+    },
+    {
+      "action": "retained",
+      "midi": 68,
+      "source_index": 815,
+      "time": 99.55
+    },
+    {
+      "action": "unmatched_or_ambiguous",
+      "midi": 61,
+      "source_index": null,
+      "time": 100.08
+    },
+    {
+      "action": "retained",
+      "midi": 64,
+      "source_index": 827,
+      "time": 100.51
+    },
+    {
+      "action": "unmatched_or_ambiguous",
+      "midi": 65,
+      "source_index": null,
+      "time": 100.87
+    },
+    {
+      "action": "retained",
+      "midi": 66,
+      "source_index": 859,
+      "time": 103.49
+    },
+    {
+      "action": "retained",
+      "midi": 66,
+      "source_index": 887,
+      "time": 105.95
+    },
+    {
+      "action": "retained",
+      "midi": 68,
+      "source_index": 890,
+      "time": 106.18
+    },
+    {
+      "action": "unmatched_or_ambiguous",
+      "midi": 66,
+      "source_index": null,
+      "time": 106.9
+    },
+    {
+      "action": "unmatched_or_ambiguous",
+      "midi": 64,
+      "source_index": null,
+      "time": 107.07
+    },
+    {
+      "action": "unmatched_or_ambiguous",
+      "midi": 66,
+      "source_index": null,
+      "time": 107.42
+    },
+    {
+      "action": "retained",
+      "midi": 66,
+      "source_index": 930,
+      "time": 108.89
+    },
+    {
+      "action": "unmatched_or_ambiguous",
+      "midi": 56,
+      "source_index": null,
+      "time": 116.99
+    },
+    {
+      "action": "unmatched_or_ambiguous",
+      "midi": 56,
+      "source_index": null,
+      "time": 117.25
+    },
+    {
+      "action": "unmatched_or_ambiguous",
+      "midi": 56,
+      "source_index": null,
+      "time": 119.22
+    },
+    {
+      "action": "unmatched_or_ambiguous",
+      "midi": 54,
+      "source_index": null,
+      "time": 120.59
+    },
+    {
+      "action": "retained",
+      "midi": 54,
+      "source_index": 1038,
+      "time": 121.41
+    },
+    {
+      "action": "unmatched_or_ambiguous",
+      "midi": 54,
+      "source_index": null,
+      "time": 122.3
+    },
+    {
+      "action": "unmatched_or_ambiguous",
+      "midi": 49,
+      "source_index": null,
+      "time": 123.77
+    },
+    {
+      "action": "unmatched_or_ambiguous",
+      "midi": 56,
+      "source_index": null,
+      "time": 126.38
+    },
+    {
+      "action": "unmatched_or_ambiguous",
+      "midi": 56,
+      "source_index": null,
+      "time": 128.11
+    },
+    {
+      "action": "unmatched_or_ambiguous",
+      "midi": 56,
+      "source_index": null,
+      "time": 128.35
+    },
+    {
+      "action": "unmatched_or_ambiguous",
+      "midi": 56,
+      "source_index": null,
+      "time": 128.6
+    },
+    {
+      "action": "unmatched_or_ambiguous",
+      "midi": 52,
+      "source_index": null,
+      "time": 129.58
+    },
+    {
+      "action": "unmatched_or_ambiguous",
+      "midi": 49,
+      "source_index": null,
+      "time": 129.81
+    },
+    {
+      "action": "unmatched_or_ambiguous",
+      "midi": 51,
+      "source_index": null,
+      "time": 131.19
+    },
+    {
+      "action": "unmatched_or_ambiguous",
+      "midi": 49,
+      "source_index": null,
+      "time": 131.72
+    },
+    {
+      "action": "unmatched_or_ambiguous",
+      "midi": 54,
+      "source_index": null,
+      "time": 132.06
+    },
+    {
+      "action": "unmatched_or_ambiguous",
+      "midi": 55,
+      "source_index": null,
+      "time": 133.21
+    },
+    {
+      "action": "unmatched_or_ambiguous",
+      "midi": 64,
+      "source_index": null,
+      "time": 134.23
+    },
+    {
+      "action": "retained",
+      "midi": 66,
+      "source_index": 1174,
+      "time": 135.47
+    },
+    {
+      "action": "retained",
+      "midi": 64,
+      "source_index": 1178,
+      "time": 135.92
+    },
+    {
+      "action": "retained",
+      "midi": 66,
+      "source_index": 1187,
+      "time": 136.83
+    },
+    {
+      "action": "unmatched_or_ambiguous",
+      "midi": 59,
+      "source_index": null,
+      "time": 140.0
+    },
+    {
+      "action": "unmatched_or_ambiguous",
+      "midi": 61,
+      "source_index": null,
+      "time": 141.86
+    },
+    {
+      "action": "unmatched_or_ambiguous",
+      "midi": 61,
+      "source_index": null,
+      "time": 142.38
+    },
+    {
+      "action": "unmatched_or_ambiguous",
+      "midi": 61,
+      "source_index": null,
+      "time": 142.84
+    },
+    {
+      "action": "unmatched_or_ambiguous",
+      "midi": 59,
+      "source_index": null,
+      "time": 145.29
+    },
+    {
+      "action": "unmatched_or_ambiguous",
+      "midi": 54,
+      "source_index": null,
+      "time": 145.81
+    },
+    {
+      "action": "unmatched_or_ambiguous",
+      "midi": 52,
+      "source_index": null,
+      "time": 146.29
+    },
+    {
+      "action": "unmatched_or_ambiguous",
+      "midi": 54,
+      "source_index": null,
+      "time": 147.76
+    },
+    {
+      "action": "retained",
+      "midi": 56,
+      "source_index": 1291,
+      "time": 149.23
+    },
+    {
+      "action": "unmatched_or_ambiguous",
+      "midi": 54,
+      "source_index": null,
+      "time": 150.21
+    },
+    {
+      "action": "unmatched_or_ambiguous",
+      "midi": 54,
+      "source_index": null,
+      "time": 150.67
+    },
+    {
+      "action": "unmatched_or_ambiguous",
+      "midi": 52,
+      "source_index": null,
+      "time": 151.33
+    },
+    {
+      "action": "unmatched_or_ambiguous",
+      "midi": 52,
+      "source_index": null,
+      "time": 154.39
+    },
+    {
+      "action": "unmatched_or_ambiguous",
+      "midi": 56,
+      "source_index": null,
+      "time": 154.65
+    },
+    {
+      "action": "retained",
+      "midi": 56,
+      "source_index": 1368,
+      "time": 157.1
+    },
+    {
+      "action": "unmatched_or_ambiguous",
+      "midi": 54,
+      "source_index": null,
+      "time": 158.07
+    },
+    {
+      "action": "unmatched_or_ambiguous",
+      "midi": 54,
+      "source_index": null,
+      "time": 158.53
+    },
+    {
+      "action": "unmatched_or_ambiguous",
+      "midi": 56,
+      "source_index": null,
+      "time": 158.79
+    },
+    {
+      "action": "unmatched_or_ambiguous",
+      "midi": 54,
+      "source_index": null,
+      "time": 160.73
+    },
+    {
+      "action": "retained",
+      "midi": 54,
+      "source_index": 1404,
+      "time": 160.99
+    },
+    {
+      "action": "unmatched_or_ambiguous",
+      "midi": 56,
+      "source_index": null,
+      "time": 161.24
+    },
+    {
+      "action": "unmatched_or_ambiguous",
+      "midi": 57,
+      "source_index": null,
+      "time": 161.51
+    },
+    {
+      "action": "unmatched_or_ambiguous",
+      "midi": 56,
+      "source_index": null,
+      "time": 161.74
+    },
+    {
+      "action": "retained",
+      "midi": 54,
+      "source_index": 1417,
+      "time": 162.0
+    },
+    {
+      "action": "unmatched_or_ambiguous",
+      "midi": 52,
+      "source_index": null,
+      "time": 162.14
+    },
+    {
+      "action": "unmatched_or_ambiguous",
+      "midi": 54,
+      "source_index": null,
+      "time": 162.74
+    },
+    {
+      "action": "unmatched_or_ambiguous",
+      "midi": 54,
+      "source_index": null,
+      "time": 162.98
+    },
+    {
+      "action": "unmatched_or_ambiguous",
+      "midi": 64,
+      "source_index": null,
+      "time": 164.17
+    },
+    {
+      "action": "unmatched_or_ambiguous",
+      "midi": 69,
+      "source_index": null,
+      "time": 165.46
+    },
+    {
+      "action": "unmatched_or_ambiguous",
+      "midi": 71,
+      "source_index": null,
+      "time": 165.61
+    },
+    {
+      "action": "unmatched_or_ambiguous",
+      "midi": 69,
+      "source_index": null,
+      "time": 165.94
+    },
+    {
+      "action": "unmatched_or_ambiguous",
+      "midi": 66,
+      "source_index": null,
+      "time": 166.08
+    },
+    {
+      "action": "retained",
+      "midi": 66,
+      "source_index": 1468,
+      "time": 166.4
+    },
+    {
+      "action": "retained",
+      "midi": 68,
+      "source_index": 1471,
+      "time": 166.66
+    },
+    {
+      "action": "unmatched_or_ambiguous",
+      "midi": 67,
+      "source_index": null,
+      "time": 166.93
+    },
+    {
+      "action": "retained",
+      "midi": 66,
+      "source_index": 1491,
+      "time": 168.67
+    },
+    {
+      "action": "unmatched_or_ambiguous",
+      "midi": 66,
+      "source_index": null,
+      "time": 168.92
+    },
+    {
+      "action": "retained",
+      "midi": 66,
+      "source_index": 1512,
+      "time": 169.88
+    },
+    {
+      "action": "unmatched_or_ambiguous",
+      "midi": 64,
+      "source_index": null,
+      "time": 170.12
+    },
+    {
+      "action": "retained",
+      "midi": 61,
+      "source_index": 1525,
+      "time": 170.89
+    },
+    {
+      "action": "retained",
+      "midi": 64,
+      "source_index": 1531,
+      "time": 171.35
+    },
+    {
+      "action": "unmatched_or_ambiguous",
+      "midi": 66,
+      "source_index": null,
+      "time": 171.81
+    },
+    {
+      "action": "unmatched_or_ambiguous",
+      "midi": 71,
+      "source_index": null,
+      "time": 173.46
+    },
+    {
+      "action": "retained",
+      "midi": 66,
+      "source_index": 1560,
+      "time": 173.82
+    },
+    {
+      "action": "retained",
+      "midi": 66,
+      "source_index": 1565,
+      "time": 174.3
+    },
+    {
+      "action": "retained",
+      "midi": 68,
+      "source_index": 1568,
+      "time": 174.55
+    },
+    {
+      "action": "retained",
+      "midi": 66,
+      "source_index": 1588,
+      "time": 176.49
+    },
+    {
+      "action": "retained",
+      "midi": 66,
+      "source_index": 1593,
+      "time": 176.77
+    },
+    {
+      "action": "unmatched_or_ambiguous",
+      "midi": 64,
+      "source_index": null,
+      "time": 177.73
+    },
+    {
+      "action": "unmatched_or_ambiguous",
+      "midi": 66,
+      "source_index": null,
+      "time": 178.25
+    },
+    {
+      "action": "retained",
+      "midi": 66,
+      "source_index": 1619,
+      "time": 178.49
+    },
+    {
+      "action": "unmatched_or_ambiguous",
+      "midi": 66,
+      "source_index": null,
+      "time": 178.76
+    },
+    {
+      "action": "unmatched_or_ambiguous",
+      "midi": 64,
+      "source_index": null,
+      "time": 179.0
+    },
+    {
+      "action": "unmatched_or_ambiguous",
+      "midi": 61,
+      "source_index": null,
+      "time": 182.89
+    },
+    {
+      "action": "unmatched_or_ambiguous",
+      "midi": 59,
+      "source_index": null,
+      "time": 183.46
+    },
+    {
+      "action": "unmatched_or_ambiguous",
+      "midi": 61,
+      "source_index": null,
+      "time": 183.73
+    },
+    {
+      "action": "unmatched_or_ambiguous",
+      "midi": 62,
+      "source_index": null,
+      "time": 183.88
+    },
+    {
+      "action": "retained",
+      "midi": 64,
+      "source_index": 1659,
+      "time": 184.16
+    },
+    {
+      "action": "retained",
+      "midi": 63,
+      "source_index": 1661,
+      "time": 184.4
+    },
+    {
+      "action": "retained",
+      "midi": 59,
+      "source_index": 1665,
+      "time": 184.79
+    },
+    {
+      "action": "unmatched_or_ambiguous",
+      "midi": 63,
+      "source_index": null,
+      "time": 184.99
+    },
+    {
+      "action": "retained",
+      "midi": 63,
+      "source_index": 1669,
+      "time": 185.24
+    },
+    {
+      "action": "retained",
+      "midi": 63,
+      "source_index": 1676,
+      "time": 186.34
+    },
+    {
+      "action": "unmatched_or_ambiguous",
+      "midi": 63,
+      "source_index": null,
+      "time": 186.48
+    },
+    {
+      "action": "retained",
+      "midi": 61,
+      "source_index": 1679,
+      "time": 186.62
+    },
+    {
+      "action": "retained",
+      "midi": 59,
+      "source_index": 1682,
+      "time": 186.83
+    },
+    {
+      "action": "unmatched_or_ambiguous",
+      "midi": 63,
+      "source_index": null,
+      "time": 186.96
+    },
+    {
+      "action": "unmatched_or_ambiguous",
+      "midi": 64,
+      "source_index": null,
+      "time": 187.2
+    },
+    {
+      "action": "unmatched_or_ambiguous",
+      "midi": 63,
+      "source_index": null,
+      "time": 187.32
+    },
+    {
+      "action": "retained",
+      "midi": 61,
+      "source_index": 1689,
+      "time": 187.57
+    },
+    {
+      "action": "retained",
+      "midi": 63,
+      "source_index": 1694,
+      "time": 188.32
+    },
+    {
+      "action": "dropped",
+      "midi": 61,
+      "source_index": 1696,
+      "time": 188.55
+    },
+    {
+      "action": "rescued",
+      "midi": 59,
+      "source_index": 1698,
+      "time": 188.72
+    },
+    {
+      "action": "unmatched_or_ambiguous",
+      "midi": 63,
+      "source_index": null,
+      "time": 188.91
+    },
+    {
+      "action": "retained",
+      "midi": 63,
+      "source_index": 1702,
+      "time": 189.17
+    },
+    {
+      "action": "unmatched_or_ambiguous",
+      "midi": 64,
+      "source_index": null,
+      "time": 189.87
+    },
+    {
+      "action": "retained",
+      "midi": 59,
+      "source_index": 1715,
+      "time": 190.77
+    },
+    {
+      "action": "unmatched_or_ambiguous",
+      "midi": 63,
+      "source_index": null,
+      "time": 190.88
+    },
+    {
+      "action": "retained",
+      "midi": 61,
+      "source_index": 1723,
+      "time": 191.51
+    },
+    {
+      "action": "unmatched_or_ambiguous",
+      "midi": 64,
+      "source_index": null,
+      "time": 192.0
+    },
+    {
+      "action": "retained",
+      "midi": 63,
+      "source_index": 1728,
+      "time": 192.25
+    },
+    {
+      "action": "retained",
+      "midi": 61,
+      "source_index": 1731,
+      "time": 192.48
+    },
+    {
+      "action": "retained",
+      "midi": 59,
+      "source_index": 1734,
+      "time": 192.65
+    },
+    {
+      "action": "retained",
+      "midi": 63,
+      "source_index": 1740,
+      "time": 193.11
+    },
+    {
+      "action": "unmatched_or_ambiguous",
+      "midi": 64,
+      "source_index": null,
+      "time": 193.81
+    },
+    {
+      "action": "retained",
+      "midi": 63,
+      "source_index": 1749,
+      "time": 194.19
+    },
+    {
+      "action": "retained",
+      "midi": 59,
+      "source_index": 1759,
+      "time": 194.68
+    },
+    {
+      "action": "retained",
+      "midi": 64,
+      "source_index": 1765,
+      "time": 195.07
+    },
+    {
+      "action": "retained",
+      "midi": 63,
+      "source_index": 1767,
+      "time": 195.19
+    },
+    {
+      "action": "retained",
+      "midi": 61,
+      "source_index": 1770,
+      "time": 195.43
+    },
+    {
+      "action": "unmatched_or_ambiguous",
+      "midi": 63,
+      "source_index": null,
+      "time": 196.19
+    },
+    {
+      "action": "unmatched_or_ambiguous",
+      "midi": 61,
+      "source_index": null,
+      "time": 196.42
+    },
+    {
+      "action": "unmatched_or_ambiguous",
+      "midi": 59,
+      "source_index": null,
+      "time": 196.58
+    },
+    {
+      "action": "unmatched_or_ambiguous",
+      "midi": 63,
+      "source_index": null,
+      "time": 196.79
+    },
+    {
+      "action": "dropped",
+      "midi": 63,
+      "source_index": 1789,
+      "time": 197.05
+    },
+    {
+      "action": "unmatched_or_ambiguous",
+      "midi": 61,
+      "source_index": null,
+      "time": 197.27
+    },
+    {
+      "action": "unmatched_or_ambiguous",
+      "midi": 64,
+      "source_index": null,
+      "time": 197.74
+    },
+    {
+      "action": "unmatched_or_ambiguous",
+      "midi": 64,
+      "source_index": null,
+      "time": 199.0
+    },
+    {
+      "action": "unmatched_or_ambiguous",
+      "midi": 63,
+      "source_index": null,
+      "time": 199.1
+    },
+    {
+      "action": "unmatched_or_ambiguous",
+      "midi": 59,
+      "source_index": null,
+      "time": 200.43
+    },
+    {
+      "action": "unmatched_or_ambiguous",
+      "midi": 51,
+      "source_index": null,
+      "time": 201.48
+    },
+    {
+      "action": "unmatched_or_ambiguous",
+      "midi": 54,
+      "source_index": null,
+      "time": 202.06
+    },
+    {
+      "action": "unmatched_or_ambiguous",
+      "midi": 49,
+      "source_index": null,
+      "time": 206.58
+    },
+    {
+      "action": "retained",
+      "midi": 56,
+      "source_index": 1840,
+      "time": 207.26
+    },
+    {
+      "action": "unmatched_or_ambiguous",
+      "midi": 56,
+      "source_index": null,
+      "time": 208.96
+    },
+    {
+      "action": "unmatched_or_ambiguous",
+      "midi": 52,
+      "source_index": null,
+      "time": 212.43
+    },
+    {
+      "action": "unmatched_or_ambiguous",
+      "midi": 56,
+      "source_index": null,
+      "time": 212.68
+    },
+    {
+      "action": "retained",
+      "midi": 49,
+      "source_index": 1894,
+      "time": 213.21
+    },
+    {
+      "action": "retained",
+      "midi": 52,
+      "source_index": 1899,
+      "time": 213.63
+    },
+    {
+      "action": "retained",
+      "midi": 56,
+      "source_index": 1911,
+      "time": 215.15
+    },
+    {
+      "action": "unmatched_or_ambiguous",
+      "midi": 59,
+      "source_index": null,
+      "time": 215.59
+    },
+    {
+      "action": "unmatched_or_ambiguous",
+      "midi": 54,
+      "source_index": null,
+      "time": 216.57
+    },
+    {
+      "action": "unmatched_or_ambiguous",
+      "midi": 56,
+      "source_index": null,
+      "time": 216.83
+    },
+    {
+      "action": "unmatched_or_ambiguous",
+      "midi": 54,
+      "source_index": null,
+      "time": 217.1
+    },
+    {
+      "action": "retained",
+      "midi": 54,
+      "source_index": 1945,
+      "time": 219.03
+    },
+    {
+      "action": "unmatched_or_ambiguous",
+      "midi": 56,
+      "source_index": null,
+      "time": 219.28
+    },
+    {
+      "action": "unmatched_or_ambiguous",
+      "midi": 57,
+      "source_index": null,
+      "time": 219.55
+    },
+    {
+      "action": "unmatched_or_ambiguous",
+      "midi": 54,
+      "source_index": null,
+      "time": 220.77
+    },
+    {
+      "action": "unmatched_or_ambiguous",
+      "midi": 54,
+      "source_index": null,
+      "time": 221.02
+    },
+    {
+      "action": "unmatched_or_ambiguous",
+      "midi": 69,
+      "source_index": null,
+      "time": 223.48
+    },
+    {
+      "action": "retained",
+      "midi": 66,
+      "source_index": 2004,
+      "time": 224.44
+    },
+    {
+      "action": "retained",
+      "midi": 68,
+      "source_index": 2007,
+      "time": 224.69
+    },
+    {
+      "action": "unmatched_or_ambiguous",
+      "midi": 67,
+      "source_index": null,
+      "time": 224.96
+    },
+    {
+      "action": "retained",
+      "midi": 66,
+      "source_index": 2032,
+      "time": 226.95
+    },
+    {
+      "action": "retained",
+      "midi": 66,
+      "source_index": 2048,
+      "time": 227.91
+    },
+    {
+      "action": "unmatched_or_ambiguous",
+      "midi": 64,
+      "source_index": null,
+      "time": 228.16
+    },
+    {
+      "action": "retained",
+      "midi": 68,
+      "source_index": 2054,
+      "time": 228.43
+    },
+    {
+      "action": "unmatched_or_ambiguous",
+      "midi": 61,
+      "source_index": null,
+      "time": 228.66
+    },
+    {
+      "action": "retained",
+      "midi": 64,
+      "source_index": 2066,
+      "time": 229.39
+    },
+    {
+      "action": "unmatched_or_ambiguous",
+      "midi": 66,
+      "source_index": null,
+      "time": 229.7
+    },
+    {
+      "action": "unmatched_or_ambiguous",
+      "midi": 64,
+      "source_index": null,
+      "time": 230.13
+    },
+    {
+      "action": "retained",
+      "midi": 66,
+      "source_index": 2097,
+      "time": 232.34
+    },
+    {
+      "action": "unmatched_or_ambiguous",
+      "midi": 66,
+      "source_index": null,
+      "time": 236.28
+    },
+    {
+      "action": "unmatched_or_ambiguous",
+      "midi": 66,
+      "source_index": null,
+      "time": 236.52
+    },
+    {
+      "action": "unmatched_or_ambiguous",
+      "midi": 66,
+      "source_index": null,
+      "time": 236.79
+    },
+    {
+      "action": "unmatched_or_ambiguous",
+      "midi": 61,
+      "source_index": null,
+      "time": 238.48
+    },
+    {
+      "action": "unmatched_or_ambiguous",
+      "midi": 63,
+      "source_index": null,
+      "time": 241.39
+    },
+    {
+      "action": "unmatched_or_ambiguous",
+      "midi": 62,
+      "source_index": null,
+      "time": 241.69
+    },
+    {
+      "action": "unmatched_or_ambiguous",
+      "midi": 64,
+      "source_index": null,
+      "time": 241.89
+    },
+    {
+      "action": "retained",
+      "midi": 63,
+      "source_index": 2228,
+      "time": 242.39
+    },
+    {
+      "action": "unmatched_or_ambiguous",
+      "midi": 61,
+      "source_index": null,
+      "time": 242.64
+    },
+    {
+      "action": "retained",
+      "midi": 61,
+      "source_index": 2246,
+      "time": 243.5
+    },
+    {
+      "action": "unmatched_or_ambiguous",
+      "midi": 64,
+      "source_index": null,
+      "time": 245.83
+    },
+    {
+      "action": "retained",
+      "midi": 63,
+      "source_index": 2289,
+      "time": 246.34
+    },
+    {
+      "action": "unmatched_or_ambiguous",
+      "midi": 61,
+      "source_index": null,
+      "time": 246.58
+    },
+    {
+      "action": "unmatched_or_ambiguous",
+      "midi": 59,
+      "source_index": null,
+      "time": 246.74
+    },
+    {
+      "action": "retained",
+      "midi": 64,
+      "source_index": 2298,
+      "time": 246.94
+    },
+    {
+      "action": "retained",
+      "midi": 63,
+      "source_index": 2303,
+      "time": 247.21
+    },
+    {
+      "action": "unmatched_or_ambiguous",
+      "midi": 63,
+      "source_index": null,
+      "time": 248.3
+    },
+    {
+      "action": "unmatched_or_ambiguous",
+      "midi": 63,
+      "source_index": null,
+      "time": 248.43
+    },
+    {
+      "action": "unmatched_or_ambiguous",
+      "midi": 61,
+      "source_index": null,
+      "time": 248.56
+    },
+    {
+      "action": "unmatched_or_ambiguous",
+      "midi": 64,
+      "source_index": null,
+      "time": 248.92
+    },
+    {
+      "action": "unmatched_or_ambiguous",
+      "midi": 65,
+      "source_index": null,
+      "time": 249.15
+    },
+    {
+      "action": "retained",
+      "midi": 63,
+      "source_index": 2347,
+      "time": 250.28
+    },
+    {
+      "action": "unmatched_or_ambiguous",
+      "midi": 61,
+      "source_index": null,
+      "time": 250.52
+    },
+    {
+      "action": "unmatched_or_ambiguous",
+      "midi": 59,
+      "source_index": null,
+      "time": 250.66
+    },
+    {
+      "action": "retained",
+      "midi": 64,
+      "source_index": 2357,
+      "time": 250.88
+    },
+    {
+      "action": "unmatched_or_ambiguous",
+      "midi": 63,
+      "source_index": null,
+      "time": 252.24
+    },
+    {
+      "action": "unmatched_or_ambiguous",
+      "midi": 59,
+      "source_index": null,
+      "time": 252.71
+    },
+    {
+      "action": "unmatched_or_ambiguous",
+      "midi": 64,
+      "source_index": null,
+      "time": 252.84
+    },
+    {
+      "action": "retained",
+      "midi": 63,
+      "source_index": 2382,
+      "time": 253.2
+    }
+  ],
+  "eligible": 287,
+  "final": {
+    "lead": 85,
+    "low_register": 893,
+    "rapid_jumps": 17,
+    "rapid_repeats": 4,
+    "retained": 2353
+  },
+  "matched": 87,
+  "schema": 1,
+  "source_notes": 2388,
+  "strategy": "lookahead",
+  "trials": [
+    {
+      "loses_core": false,
+      "metrics": {
+        "lead": 84,
+        "low_register": 893,
+        "rapid_jumps": 17,
+        "rapid_repeats": 4,
+        "retained": 2361
+      },
+      "safe": true,
+      "strategy": "priority"
+    },
+    {
+      "loses_core": false,
+      "metrics": {
+        "lead": 85,
+        "low_register": 893,
+        "rapid_jumps": 17,
+        "rapid_repeats": 4,
+        "retained": 2353
+      },
+      "safe": true,
+      "strategy": "lookahead"
+    }
+  ]
+}
