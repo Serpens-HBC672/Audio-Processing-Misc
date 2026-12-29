@@ -1,0 +1,96 @@
+name: Counting Stars piano comparison
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/counting-stars.yml']
+
+permissions:
+  contents: read
+
+jobs:
+  cpu:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    strategy:
+      fail-fast: false
+      matrix:
+        preset: [full-lead, full]
+    env:
+      PRESET: ${{ matrix.preset }}
+      INPUT: "tests/assets/MP3/Counting Stars - OneRepublic.mp3"
+      PIANO_GAME_LANGUAGE: en
+      OMP_NUM_THREADS: '3'
+      MKL_NUM_THREADS: '3'
+      OPENBLAS_NUM_THREADS: '1'
+      PIP_DISABLE_PIP_VERSION_CHECK: '1'
+      PIP_NO_CACHE_DIR: '1'
+      HF_HUB_DISABLE_XET: '1'
+      PYTHONUNBUFFERED: '1'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: "24"
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: "3.12"
+      - name: Verify the uploaded recording and build
+        run: |
+          test "$(git hash-object "$INPUT")" = 9dbdc8a588b793cd923e5ded6d520afdab2f725e
+          sudo apt-get -o Acquire::Retries=3 update -qq
+          sudo apt-get install -y fonts-noto-cjk poppler-utils libopengl0 libegl1 libgles2 libgl1 libxcomposite1 libxrandr2 libxtst6 libasound2t64 libpulse0 libnss3 libxkbcommon0 libxrender1 libxext6 libxi6 libxss1 libxcursor1 libxdamage1 libxfixes3 libx11-xcb1 libxcb-shape0 libxcb-xkb1 libxkbfile1 libxcb-randr0 libxcb-render0 libxinerama1 libsndfile1 libjack-jackd2-0 libpipewire-0.3-0t64 libportaudio2 libdbus-1-3 libxcb-cursor0 libxcb-icccm4 libxcb-image0 libxcb-keysyms1 libxcb-render-util0 libxcb-xinerama0 libxkbcommon-x11-0 xvfb xauth ffmpeg
+          ffprobe -v error -select_streams a:0 -show_entries stream=codec_name,sample_rate,channels,duration:format_tags=title,artist "$INPUT"
+          npm ci --ignore-scripts --no-audit --no-fund
+          cargo build --release --locked
+      - name: Install selected models
+        run: target/release/piano choose --preset "$PRESET" --install --device cpu --export midi,xml
+      - name: Transcribe and arrange
+        id: arrange
+        run: |
+          set -eo pipefail
+          target/release/piano choose "$INPUT" --preset "$PRESET" --device cpu --run --export midi,xml,wav --title 'Counting Stars' --artist OneRepublic -o result 2>&1 | grep -v '^@@notes '
+      - name: Inspect arrangement and score
+        run: |
+          python - <<'PY'
+          import json, pathlib, xml.etree.ElementTree as ET
+          root = ET.parse('result/piano.musicxml')
+          print('XML totals', {k:len(root.findall('.//'+k)) for k in ('measure','pitch','rest','chord','harmony')})
+          for name in ['piano','lead-report','vocal-review']:
+              path = pathlib.Path('result',name+'.json')
+              if path.exists():
+                  data = json.loads(path.read_text())
+                  print(name, {k:len(v) if isinstance(v,list) else v for k,v in data.items() if k not in ('decisions','trials','metadata') and (not isinstance(v,dict) or k in ('baseline','final','counts'))})
+          PY
+          ffmpeg -v info -i result/piano.wav -af volumedetect -f null - 2>&1 | tail -6
+      - name: Engrave the generated MusicXML in MuseScore Studio
+        if: always() && steps.arrange.outcome == 'success'
+        run: |
+          target/release/piano pdf result/piano.musicxml --install -o result/piano.pdf
+          pdfinfo result/piano.pdf
+          pdffonts result/piano.pdf
+          mkdir -p previews
+          pdftoppm -scale-to 810 -gray -png result/piano.pdf previews/page
+          for page in previews/*.png; do
+            base64 -w 6500 "$page" | sed "s|^|PAGE $page |"
+          done
+      - name: Render Full-Lead from the saved notes
+        if: always() && steps.arrange.outcome == 'success' && matrix.preset == 'full-lead'
+        run: |
+          target/release/piano convert result/piano.json -o video --export mp4 --height 1080 --fps 60 --title 'Counting Stars' --artist OneRepublic
+          ffprobe -v error -show_entries stream=codec_name,width,height,r_frame_rate,duration video/piano.mp4
+          ffmpeg -v error -ss 20 -i video/piano.mp4 -frames:v 1 -vf scale=720:-2 -f image2pipe -c:v mjpeg - | base64 -w 6500 | sed 's/^/FRAME /'
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: Counting-Stars-${{ matrix.preset }}
+          if-no-files-found: error
+          path: |
+            result/piano.*
+            result/lead-report.json
+            result/lead-guide.json
+            result/vocal-review.json
+            video/piano.mp4
