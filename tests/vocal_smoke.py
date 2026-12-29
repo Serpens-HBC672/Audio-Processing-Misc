@@ -62,3 +62,19 @@ if __name__ == "__main__":
             result = json.loads((out / "vocal-review.json").read_text())
             assert result["game_notes"] and result["rosvot_notes"]
             print("Cross-check", result["game_notes"], result["rosvot_notes"], result["counts"])
+            # Use real model predictions as the guide. The score is a controlled
+            # stress case with fixed, known pulses independent of those predictions.
+            subprocess.run([sys.executable, "tools/lead.py", out], check=True)
+            guide = out / "lead-guide.json"
+            print("Guide", guide.read_text(), "Review", result["flags"][:4], flush=True)
+            dense = Path(d) / "dense.json"
+            notes = [dict(midi=p, start=i + .1, dur=.8, vel=.75)
+                     for i in range(4) for p in (40, 69, 91)]
+            dense.write_text(json.dumps({"notes": notes}))
+            dest = Path(d) / "protected"
+            subprocess.run(["target/debug/piano", "convert", dense, "--playable",
+                            "--vocal-guide", guide, "--export", "midi,xml", "-o", dest], check=True)
+            report = json.loads((dest / "lead-report.json").read_text())
+            print("Controlled lead protection", report, flush=True)
+            assert report["final"]["lead"] > report["baseline"]["lead"]
+            assert report["final"]["low_register"] == 4

@@ -50,13 +50,20 @@ class LeadTests(unittest.TestCase):
 
     def test_agreement_is_not_pitch_class_or_split_note(self):
         a = [note(65)]
-        for b in ([], [note(77)], [note(66)], [note(65, .1)],
-                  [note(65, 0., .25), note(65, .25, .25)], [note(65, 0., .8)]):
+        for b in ([], [note(77)], [note(66)], [note(65, .21)],
+                  [note(65, 0., .25), note(65, .25, .25)], [note(65, 0., 1.)]):
             self.assertFalse(lead.guide(a, b)[0]["notes"])
         self.assertEqual(lead.guide(a, [note(65, .02)])[1]["eligible"], 1)
         self.assertEqual(lead.guide([], [note(65)])[1]["eligible"], 0)
         short = [note(65, dur=.05)]
         self.assertEqual(lead.guide(short, short)[1]["eligible"], 0)
+
+    def test_sustained_pitch_with_timing_disagreement_is_reported(self):
+        data, report = lead.guide([note(69, .1, .8)], [note(69, .2, .64)])
+        self.assertEqual(len(data["notes"]), 1)
+        self.assertEqual(report["timing_only_accepted"], 1)
+        self.assertEqual(report["counts"], {"duration": 1, "onset": 1})
+        self.assertFalse(lead.guide([note(69, .1, .8)], [note(81, .2, .64)])[0]["notes"])
 
     def test_one_stem_and_two_independent_workers(self):
         with tempfile.TemporaryDirectory() as folder:

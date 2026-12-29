@@ -12,10 +12,27 @@ else:
 def guide(game, rosvot):
     # compare flags every unmatched or ambiguous note, including many-to-one.
     report = vocal_review.compare(game, rosvot, tolerance=.08)
-    rejected = {flag["game"]["start"] for flag in report["flags"] if flag["game"] is not None}
-    notes = [dict(midi=n["midi"], start=n["start"], dur=n["dur"])
-             for n in sorted(game, key=lambda n: n["start"])
-             if n["start"] not in rejected and n["dur"] >= .09 and 21 <= n["midi"] <= 108]
+    flags = {flag["game"]["start"]: flag for flag in report["flags"] if flag["game"] is not None}
+    notes = []
+    timing_only = 0
+    for n in sorted(game, key=lambda n: n["start"]):
+        if n["dur"] < .09 or not 21 <= n["midi"] <= 108:
+            continue
+        flag = flags.get(n["start"])
+        if flag:
+            # A timing warning stays in the review. It need not veto the pitch of
+            # a sustained tone with strong overlap and an unambiguous attack.
+            if set(flag["issues"]) - {"onset", "duration"}:
+                continue
+            other, = flag["rosvot"]
+            left, right = n["start"], other["start"]
+            overlap = min(left + n["dur"], right + other["dur"]) - max(left, right)
+            if (min(n["dur"], other["dur"]) < .2 or abs(left - right) > .18
+                    or overlap < .6 * max(n["dur"], other["dur"])):
+                continue
+            timing_only += 1
+        notes.append(dict(midi=n["midi"], start=n["start"], dur=n["dur"]))
+    report["timing_only_accepted"] = timing_only
     report["eligible"] = len(notes)
     return {"schema": 1, "notes": notes}, report
 
