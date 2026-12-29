@@ -25,6 +25,10 @@ def parse(argv):
     p.add_argument("--device", choices=("cpu", "cuda", "auto"), default="auto")
     p.add_argument("--seconds", type=int, default=600, help="处理开头 1 到 600 秒")
     p.add_argument("--export", help="逗号分隔 midi,xml,pdf,wav,mp4")
+    p.add_argument("--pdf-engine", choices=("musescore", "verovio"),
+                   default=os.getenv("PIANO_PDF_ENGINE", "musescore"))
+    p.add_argument("--title", default="")
+    p.add_argument("--artist", default="")
     p.add_argument("--raw", action="store_true", help="关闭双手简化")
     p.add_argument("--source", choices=("auto", "release", "upstream"), default="auto",
                    help="选择模型权重来源，不影响代码和 Python 包来源")
@@ -82,6 +86,12 @@ def command(a, route, score, python):
     binary = os.environ.get("PIANO_CLI", "target/release/piano" + (".exe" if os.name == "nt" else ""))
     args = [binary, "--python", python, "convert", str(a.input.resolve()), "-o", str(a.out),
             "--device", a.device, "--score", score, "--export", a.export, "--seconds", str(a.seconds)]
+    if "pdf" in a.export.split(","):
+        args.extend(["--pdf-engine", a.pdf_engine])
+    if a.title:
+        args.append("--title=" + a.title)
+    if a.artist:
+        args.append("--artist=" + a.artist)
     if route.model:
         args.extend(["--model", route.model])
     if route.playable and not a.raw:
@@ -110,9 +120,9 @@ def main(argv=None):
     if a.input and not a.out:
         a.out = a.input.with_name(a.input.stem + "-" + selected)
     if interactive and a.export is None:
-        a.export = prompt({"midi,xml": "MIDI + MusicXML", "midi,xml,pdf": "另存 PDF（需要系统 Cairo）",
+        a.export = prompt({"midi,xml": "MIDI + MusicXML", "midi,xml,pdf": "另存 PDF（默认 MuseScore Studio）",
                            "midi,xml,wav,mp4": "另存 WAV 和落音视频",
-                           "midi,xml,pdf,wav,mp4": "全部格式（需要系统 Cairo）"}, "需要哪些文件")
+                           "midi,xml,pdf,wav,mp4": "全部格式（默认 MuseScore Studio）"}, "需要哪些文件")
     a.export = a.export or "midi,xml,wav,mp4"
     formats = set(a.export.split(","))
     if not formats <= {"midi", "xml", "pdf", "wav", "mp4"}:
@@ -139,9 +149,11 @@ def main(argv=None):
         raise ValueError("此方案需要手动准备研究缓存或检查点，请参阅 docs/headless.md")
     if a.install or a.run:
         setup.validate(names, a.device, a.install, "pdf" in formats)
+    if a.install and "pdf" in formats and a.pdf_engine == "musescore":
+        setup.musescore.locate(install=True)
     if a.fetch or a.install:
         setup.acquire(names, a.source)
-    python, env = setup.runtimes(names, a.device, a.install, "pdf" in formats)
+    python, env = setup.runtimes(names, a.device, a.install, "pdf" in formats, pdf_engine=a.pdf_engine)
     if not a.input:
         return
     args = command(a, route, score, python)

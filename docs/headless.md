@@ -49,7 +49,7 @@ python -m pip install --upgrade pip
 
 `models` 只检查文件和部分前置条件。`models --probe` 实际截取本地音视频前 12 秒尝试转换，临时产物会清理。用 `--only` 指定一个或多个名称，任一失败时命令返回非零退出码。建议测试开头就有声音的片段。安装了多个模型也可以逐个测试，避免内存竞争。
 
-- 只需 PDF 时，当前 Python 环境执行 `python -m pip install -r tools/requirements-pdf.txt`，系统需有 Cairo 共享库（Debian/Ubuntu 的 `libcairo2`）。用 `"$piano" convert first/piano.mid -o printed --export pdf` 同时得到 MusicXML 与 PDF。
+- 已有 XML 时用 `"$piano" pdf score.musicxml -o printed.pdf`。默认使用 MuseScore Studio 4，首次可加 `--install`。已有 MIDI 时用 `"$piano" convert first/piano.mid -o printed --export pdf` 同时得到 MusicXML 与 PDF。详见[打印指南](engraving.md)。
 - 使用其他环境时，`"$piano" --python /绝对路径/bin/python convert ...` 指定默认解释器。可按模型单独设置 `PIANO_GAME_PYTHON`、`PIANO_ROSVOT_PYTHON`、`PIANO_VOCALPARSE_PYTHON`、`PIANO_TSUMUGI_VOCAL_PYTHON`、`PIANO_YOURMT3_PYTHON`、`PIANO_MR_MT3_PYTHON`、`PIANO_POP2PIANO_PYTHON`、`PIANO_TSUMUGI_PYTHON`、`PIANO_TSUMUGI_COVER_PYTHON`、`PIANO_PERF2SCORE_PYTHON` 或 `PIANO_ETUDE_PYTHON`。这里必须用绝对路径，因为上游程序会切换工作目录。
 - `tools/model_code.py` 按固定 Git 提交拉取源码。已有目录只校验提交和受跟踪文件，不覆盖本地修改。请**先装源码，再取权重**，尤其是 `tsumugi/checkpoints/` 位于源码目录中。若已有同名非 Git 目录，先选择一个新的 `PIANO_MODELS`，原文件无需删除。
 - `tools/model_fetch.py` 优先使用本项目的模型 Release，未镜像的文件从上游获取。可用 `--source release` 或 `--source upstream` 限定来源，始终按上游权重校验 SHA-256。中断后重新执行同一命令，已完成的文件会复核。两个工具都可加 `--verify-only` 离线检查。仅使用可信目录和来源，校验固定文件不包括额外缓存和未跟踪脚本。

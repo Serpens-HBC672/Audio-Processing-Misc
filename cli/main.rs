@@ -27,6 +27,12 @@ struct Cli {
 }
 #[derive(Subcommand)]
 enum Action {
+    /// Engrave existing MusicXML directly, without running any models.
+    #[command(disable_help_flag = true)]
+    Pdf {
+        #[arg(num_args = 0.., trailing_var_arg = true, allow_hyphen_values = true)]
+        args: Vec<std::ffi::OsString>,
+    },
     /// Choose and run a model combination by input, goal and device.
     #[command(disable_help_flag = true)]
     Choose {
@@ -79,6 +85,9 @@ struct Job {
     device: String,
     #[arg(long,default_value="kernel",value_parser=["kernel","perf2score"])]
     score: String,
+    /// Engraving engine for PDF output.
+    #[arg(long, value_parser = ["musescore", "verovio"])]
+    pdf_engine: Option<String>,
 }
 #[derive(Clone, Copy, Debug, ValueEnum, PartialEq)]
 enum Model {
@@ -147,6 +156,10 @@ fn main() -> Result<()> {
         "Run from the repository root"
     );
     match cli.command {
+        Action::Pdf { args } => {
+            let python = std::env::var_os("PIANO_PDF_PYTHON").unwrap_or_else(|| cli.python.into());
+            run(Command::new(python).arg("tools/score_pdf.py").args(args))
+        }
         Action::Choose { args } => run(Command::new(&cli.python)
             .arg("tools/choose.py")
             .args(args)
@@ -277,7 +290,18 @@ impl Job {
         }
         if self.has(Format::Pdf) {
             let pdf_python = std::env::var_os("PIANO_PDF_PYTHON").unwrap_or_else(|| python.into());
-            run(Command::new(pdf_python).arg("tools/score_pdf.py").arg(&xml))?;
+            let mut print = Command::new(pdf_python);
+            print.arg("tools/score_pdf.py").arg(&xml);
+            if let Some(engine) = &self.pdf_engine {
+                print.arg("--engine").arg(engine);
+            }
+            if !self.title.is_empty() {
+                print.arg(format!("--title={}", self.title));
+            }
+            if !self.artist.is_empty() {
+                print.arg(format!("--artist={}", self.artist));
+            }
+            run(&mut print)?;
         }
         let movie = self.has(Format::Mp4);
         if movie || self.has(Format::Wav) {

@@ -2,6 +2,14 @@
 
 从音频、视频或已有 MIDI 生成钢琴 MIDI、MusicXML、PDF、WAV 和落音 MP4。主入口是本地命令行，一次转换可输出多种格式。默认包含 Basic Pitch，导出视频无需安装桌面应用或启动网页。
 
+## 已有 MusicXML 时直接打印
+
+安装 MuseScore Studio 4 和 Python 3.11+ 后，在仓库根目录执行以下命令。Linux 首次使用可加 `--install` 下载并校验官方构建。无需启动网页、转写模型或编译 C++。[打印指南](docs/engraving.md)包含无桌面部署、备用引擎和逐页校对方法。
+
+~~~sh
+python tools/score_pdf.py score.musicxml -o score.pdf
+~~~
+
 ## 快速开始
 
 在仓库根目录安装 Node.js 22/24、Rust stable 和 FFmpeg 后运行。下面使用 Bash，输出目录必须是新目录。

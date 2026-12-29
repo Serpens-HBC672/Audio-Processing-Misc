@@ -1,15 +1,16 @@
 """Install only the components selected by a route. Nothing runs on import."""
 import os
 from pathlib import Path
+import shutil
 import subprocess
 import sys
 import venv
 
 if __package__:
-    from . import model_code, model_fetch, models
+    from . import model_code, model_fetch, models, musescore
     from .model_presets import collect, MANUAL, SOURCES, WEIGHTS
 else:
-    import model_code, model_fetch, models
+    import model_code, model_fetch, models, musescore
     from model_presets import collect, MANUAL, SOURCES, WEIGHTS
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -63,7 +64,7 @@ def environment_path(family):
         "Scripts/python.exe" if os.name == "nt" else "bin/python")
 
 
-def install_runtime(family):
+def install_runtime(family, *, browser=False):
     """Never pip-install into an existing user environment."""
     python = environment_path(family)
     folder = python.parent.parent
@@ -90,6 +91,10 @@ def install_runtime(family):
         pip(*deps)
     req = "inference" if family == "transkun" else family
     pip("-r", ROOT / "tools" / f"requirements-{req}.txt")
+    if family == "pdf" and browser:
+        pip("-r", ROOT / "tools/requirements-verovio.txt")
+        if not (os.environ.get("PIANO_CHROME") or shutil.which("google-chrome")):
+            subprocess.run([python, "-m", "playwright", "install", "chromium"], check=True)
     if family == "transkun":
         pip("--no-deps", "transkun==2.0.1")
     ready.touch()
@@ -114,7 +119,7 @@ def validate(names, device, install, pdf):
             raise ValueError("自动安装提供 CPU 环境。CUDA 请按 docs/headless.md 配好对应解释器，使用 --fetch")
 
 
-def runtimes(names, device, install=False, pdf=False):
+def runtimes(names, device, install=False, pdf=False, *, pdf_engine="musescore"):
     """Set stage-specific Python paths only for this child process."""
     env = dict(os.environ)
     primary = sys.executable
@@ -123,7 +128,10 @@ def runtimes(names, device, install=False, pdf=False):
         if not env.get(key(name)) and (device != "cuda" or name == "pdf"):
             managed = environment_path(family)
             if install and family not in done:
-                install_runtime(family)
+                if family == 'pdf' and pdf_engine == 'verovio':
+                    install_runtime(family, browser=True)
+                else:
+                    install_runtime(family)
                 done.add(family)
             if managed.is_file() and (managed.parent.parent / ".piano-ready").is_file():
                 env[key(name)] = str(managed)

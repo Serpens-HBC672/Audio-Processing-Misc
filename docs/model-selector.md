@@ -32,7 +32,7 @@ piano=./target/release/piano
 | `midi` | MIDI 或音符 JSON | 跳过转录，内置制谱或重放 |
 | `engrave` | 钢琴演奏 MIDI 或音符 JSON | 跳过转录，用 Perf2Score 制谱 |
 
-除 `solo`、`game`、`rosvot`、`vocal-check`、`vocalparse`、`midi`、`engrave` 外，默认应用双手简化，可加 `--raw` 保留原始复音。双手限制不保证指法可行。可用 `--score kernel` 或 `--score perf2score` 覆盖制谱选择，后者要求在 `--export` 中包括 xml 或 pdf。输出 PDF 仍需系统 Cairo。多轨转录与生成式改编会产生不同的音符，不能用伴奏音符数判断转写准确度。
+除 `solo`、`game`、`rosvot`、`vocal-check`、`vocalparse`、`midi`、`engrave` 外，默认应用双手简化，可加 `--raw` 保留原始复音。双手限制不保证指法可行。可用 `--score kernel` 或 `--score perf2score` 覆盖制谱选择，后者要求在 `--export` 中包括 xml 或 pdf。PDF 默认使用 [MuseScore Studio](engraving.md)，可加 `--pdf-engine verovio` 选择备用引擎。多轨转录与生成式改编会产生不同的音符，不能用伴奏音符数判断转写准确度。
 
 ## 单独检查人声
 
@@ -58,7 +58,7 @@ PIANO_GAME_LANGUAGE=ja "$piano" choose mix/vocals.wav --preset vocal-check --ins
 
 ## 从音视频到完整钢琴改编
 
-在仓库根目录运行。首次执行建议先转换 12 秒，输出目录必须尚不存在。视频合成依赖根目录的 Canvas 原生模块，PDF 导出需要系统 Cairo。
+在仓库根目录运行。首次执行建议先转换 12 秒，输出目录必须尚不存在。视频合成依赖根目录的 Canvas 原生模块，PDF 导出需要独立排版程序。
 
 ~~~sh
 npm ci --ignore-scripts
