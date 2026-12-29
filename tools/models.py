@@ -72,7 +72,7 @@ def check(name):
             raise RuntimeError("Missing or unverified research environment / htdemucs_6s")
 
 
-def execute(name, out, device):
+def execute(name, out, device, *, vocal_stem=None):
     check(name)
     wav, midi = out / "input.wav", out / "source.mid"
     env = os.environ.copy()
@@ -94,7 +94,8 @@ def execute(name, out, device):
 
     if name in ("game", "rosvot", "vocalparse"):
         env.update(HF_HUB_OFFLINE="1", TRANSFORMERS_OFFLINE="1", PYTHONUTF8="1")
-        run("-I", ROOT / "tools/vocal_worker.py", name, HOME, wav, midi, device)
+        extra = [out / "piano.json"] if vocal_stem is not None else []
+        run("-I", ROOT / "tools/vocal_worker.py", name, HOME, vocal_stem or wav, midi, device, *extra)
     elif name == "mr-mt3":
         run("-I", ROOT / "tools/mr_mt3.py", HOME / "MR-MT3", *weights(name), wav, midi, device)
     elif name == "yourmt3":

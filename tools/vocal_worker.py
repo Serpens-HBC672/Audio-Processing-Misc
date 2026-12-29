@@ -177,11 +177,12 @@ def vocalparse(home, pieces, sr, device):
         yield from notes
 
 
-def save(notes, path):
+def save(notes, path, evidence=None):
     import mido
     mid = mido.MidiFile(type=0, ticks_per_beat=500)
     track = mid.add_track()
     track.append(mido.MetaMessage("set_tempo", tempo=500000))
+    events = []
     prev = count = 0
     for start, end, key in sorted(notes):
         a, b = max(prev, round(start * 1000)), round(end * 1000)
@@ -189,22 +190,26 @@ def save(notes, path):
             continue
         track.append(mido.Message("note_on", note=key, velocity=80, time=a-prev))
         track.append(mido.Message("note_off", note=key, velocity=0, time=b-a))
+        if evidence:
+            events.append(dict(midi=key, start=a / 1000, dur=(b-a) / 1000))
         prev = b
         count += 1
-    if not count:
+    if not count and not evidence:
         raise RuntimeError("No voiced notes detected; try an isolated lead vocal")
     mid.save(path)
+    if evidence:
+        Path(evidence).write_text(json.dumps({"notes": events}), encoding="utf-8")
     print(f"Vocal transcription: {count} notes", flush=True)
 
 
-def main(name, home, wav, midi, device):
+def main(name, home, wav, midi, device, evidence=None):
     import numpy as np
     sr = {"game": 44100, "rosvot": 24000, "vocalparse": 16000}[name]
     pcm = subprocess.check_output(["ffmpeg", "-v", "error", "-i", wav, "-ac", "1",
                                    "-ar", str(sr), "-f", "f32le", "-"])
     audio = np.frombuffer(pcm, dtype="<f4")
     transcribe = {"game": game, "rosvot": rosvot, "vocalparse": vocalparse}[name]
-    save(transcribe(Path(home), chunks(audio, sr), sr, device), midi)
+    save(transcribe(Path(home), chunks(audio, sr), sr, device), midi, evidence)
 
 
 if __name__ == "__main__":

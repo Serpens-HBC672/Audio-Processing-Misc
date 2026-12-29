@@ -67,6 +67,12 @@ struct Job {
     /// Apply the two-hand reduction after transcription (or on MIDI/JSON import).
     #[arg(long)]
     playable: bool,
+    /// Run GAME and ROSVOT on the existing Tsumugi vocal stem before reduction.
+    #[arg(long, requires = "playable", conflicts_with = "vocal_guide")]
+    protect_vocals: bool,
+    /// Replay a lead-guide.json on the corresponding piano arrangement.
+    #[arg(long, requires = "playable")]
+    vocal_guide: Option<PathBuf>,
     #[arg(long, value_delimiter = ',', value_enum, default_value = "xml,wav,mp4")]
     export: Vec<Format>,
     /// First N seconds of audio/video. MIDI and JSON must already fit in 10 minutes.
@@ -217,6 +223,14 @@ impl Job {
             self.score == "kernel" || self.has(Format::Xml) || self.has(Format::Pdf),
             "Choose --export xml or pdf for --score"
         );
+        ensure!(
+            !self.protect_vocals || (!symbolic && self.model == Model::TsumugiVocal),
+            "--protect-vocals requires --model tsumugi-vocal"
+        );
+        ensure!(
+            self.vocal_guide.is_none() || symbolic,
+            "--vocal-guide requires the corresponding MIDI or note JSON"
+        );
         if self.device == "cuda" && !symbolic {
             ensure!(
                 !matches!(self.model, Model::BasicPitch | Model::Transkun),
@@ -287,7 +301,17 @@ impl Job {
             .arg(&self.title)
             .arg(&self.artist);
         if self.playable {
-            reduce::prepare(&mut prepare)?;
+            let guide = if self.protect_vocals {
+                run(Command::new(python)
+                    .arg("tools/lead.py")
+                    .arg(&out)
+                    .arg("--infer")
+                    .arg(&self.device))?;
+                Some(out.join("lead-guide.json"))
+            } else {
+                self.vocal_guide.clone()
+            };
+            reduce::prepare(&mut prepare, guide.as_deref(), &out)?;
         } else {
             run(&mut prepare)?;
         }

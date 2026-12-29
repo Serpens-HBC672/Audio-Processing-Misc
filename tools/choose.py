@@ -94,6 +94,8 @@ def command(a, route, score, python):
         args.append("--artist=" + a.artist)
     if route.model:
         args.extend(["--model", route.model])
+    if route.protect_vocals:
+        args.append("--protect-vocals")
     if route.playable and not a.raw:
         args.append("--playable")
     return args
@@ -112,6 +114,10 @@ def main(argv=None):
         return
     route = PRESETS[selected]
     score = a.score or route.score
+    if route.protect_vocals and a.raw:
+        raise ValueError("full-lead 需要双手简化。未简化的编曲会保存在 source.mid，或使用 full-vocal --raw")
+    if route.protect_vocals and a.source == "release" and (a.install or a.fetch):
+        raise ValueError("GAME 和 ROSVOT 权重来自上游，请使用 --source auto")
     names = stages(route, score)
     if "game" in names and os.getenv("PIANO_GAME_LANGUAGE", "auto") not in {"auto", "ja", "zh", "en", "yue"}:
         raise ValueError("PIANO_GAME_LANGUAGE 必须为 auto、ja、zh、en 或 yue")

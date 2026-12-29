@@ -1,5 +1,7 @@
 //! Two-hand reduction for the CLI. Keep source indices so the MIDI bridge
 //! can preserve articulation, track/channel metadata and arbitrary user fields.
+mod guide;
+use std::path::Path;
 use anyhow::{ensure, Context, Result};
 use serde::Deserialize;
 use std::io::{BufRead, BufReader, BufWriter, Read, Write};
@@ -21,7 +23,14 @@ impl Attack {
     }
 }
 
-fn reduce(notes: &mut [Attack]) -> Vec<(usize, usize, f64)> {
+type Selection = Vec<(usize, usize, f64)>;
+
+fn reduce(notes: &mut [Attack]) -> Selection {
+    select(notes, &[], false)
+}
+
+fn select(notes: &mut [Attack], lead: &[bool], lookahead: bool) -> Selection {
+    let mut next = 0;
     let mut active: [Vec<usize>; 2] = [Vec::new(), Vec::new()];
     let mut last = [48u8, 72];
     let mut kept = Vec::with_capacity(notes.len());
@@ -47,8 +56,12 @@ fn reduce(notes: &mut [Attack]) -> Vec<(usize, usize, f64)> {
         for hand in &mut active {
             hand.retain(|&j| notes[j].end() > t);
         }
-        let priority = |p| {
-            if p == hi {
+        let priority = |idx: usize| {
+            if lead.get(idx) == Some(&true) {
+                return 0;
+            }
+            let p = notes[idx].pitch;
+            1 + if p == hi {
                 0
             } else if p == lo {
                 1
@@ -58,10 +71,20 @@ fn reduce(notes: &mut [Attack]) -> Vec<(usize, usize, f64)> {
         };
         // The input is already sorted by (start, pitch); stable ties retain that order.
         order[i..end].sort_by(|&a, &b| {
-            priority(notes[a].pitch)
-                .cmp(&priority(notes[b].pitch))
+            priority(a)
+                .cmp(&priority(b))
                 .then_with(|| notes[b].velocity.total_cmp(&notes[a].velocity))
         });
+        // Only the lookahead candidate reserves space for a nearby confirmed lead.
+        let future = if lookahead {
+            next = next.max(end);
+            while next < notes.len() && !lead[next] {
+                next += 1;
+            }
+            notes.get(next).copied().filter(|n| n.start - t <= 0.20)
+        } else {
+            None
+        };
         for &idx in &order[i..end] {
             let n = notes[idx];
             if active
@@ -80,6 +103,16 @@ fn reduce(notes: &mut [Attack]) -> Vec<(usize, usize, f64)> {
             let mut best = None;
             let mut cost = u16::MAX;
             'hand: for hand in 0..2 {
+                if lead.get(idx) != Some(&true) {
+                    if let Some(target) = future {
+                        if n.overlaps(target)
+                            && ((hand == 1 && n.pitch.abs_diff(target.pitch) > 12)
+                                || (hand == 0 && n.pitch >= target.pitch))
+                        {
+                            continue;
+                        }
+                    }
+                }
                 if hand == 0 && n.pitch == hi && hi - lo > 12 && active[1].is_empty() {
                     continue;
                 }
@@ -137,7 +170,7 @@ fn reduce(notes: &mut [Attack]) -> Vec<(usize, usize, f64)> {
 
 // Exchange one bounded JSON line with the existing import/export process. No
 // temporary note files or extra subprocess. Drop stdin before waiting for exit.
-pub fn prepare(command: &mut Command) -> Result<()> {
+pub fn prepare(command: &mut Command, guide: Option<&Path>, out: &Path) -> Result<()> {
     let mut child = command
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
@@ -156,7 +189,10 @@ pub fn prepare(command: &mut Command) -> Result<()> {
                 && notes.iter().all(|n| (21..=108).contains(&n.pitch)),
             "Invalid note count or keyboard range"
         );
-        let result = reduce(&mut notes);
+        let result = match guide {
+            Some(path) => guide::apply(&notes, path, out)?,
+            None => reduce(&mut notes),
+        };
         eprintln!(
             "Two-hand reduction, dropped: {}",
             notes.len() - result.len()

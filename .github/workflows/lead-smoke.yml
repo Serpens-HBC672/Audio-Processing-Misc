@@ -1,0 +1,85 @@
+name: Vocal melody protection
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/lead-smoke.yml']
+
+permissions:
+  contents: read
+
+jobs:
+  cpu:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      OMP_NUM_THREADS: '3'
+      MKL_NUM_THREADS: '3'
+      OPENBLAS_NUM_THREADS: '1'
+      PIP_DISABLE_PIP_VERSION_CHECK: '1'
+      PIP_NO_CACHE_DIR: '1'
+      HF_HUB_DISABLE_XET: '1'
+      PYTHONUNBUFFERED: '1'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: "24"
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: "3.12"
+      - name: Build CLI and prepare the test recording
+        run: |
+          cargo test --locked
+          cargo build --locked
+          python -m unittest tests/test_lead.py tests/test_model_selector.py tests/test_vocal.py
+          python -m tests.test_lead target/debug/piano
+          if ! command -v ffmpeg || ! command -v ffprobe; then
+            sudo apt-get -o Acquire::Retries=3 update
+            sudo apt-get install -y ffmpeg libcairo2
+          fi
+          python tests/full_smoke.py input
+          python -c "from tests.vocal_smoke import vowel; vowel('tone.wav')"
+          ffmpeg -loglevel error -i probe.wav -stream_loop 2 -i tone.wav -filter_complex amix=inputs=2:duration=first mixed.wav
+          df -h .
+      - name: Prepare the full-lead environments
+        run: |
+          target/debug/piano choose --preset full-lead --install --device cpu --export midi,xml
+          df -h .
+      - name: Run the models on one synthetic mix and reuse the resulting arrangement
+        run: |
+          set -eu
+          target/debug/piano choose mixed.wav --preset full-lead --device cpu --export midi,xml --run -o result
+          target/debug/piano convert result/source.mid --playable --vocal-guide result/lead-guide.json --export midi -o replay
+          cmp result/piano.mid replay/piano.mid
+          cmp result/lead-report.json replay/lead-report.json
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          from xml.etree import ElementTree
+          root = Path("result")
+          for name in ["multitrack.mid", "source.mid", "piano.mid", "vocals.wav", "vocal-fusion.json",
+                       "game/source.mid", "rosvot/source.mid", "vocal-review.json", "lead-guide.json"]:
+              assert (root/name).stat().st_size, name
+          assert ElementTree.parse(root/"piano.musicxml").findall(".//pitch")
+          report = json.loads((root/"lead-report.json").read_text())
+          review = json.loads((root/"vocal-review.json").read_text())
+          assert report["eligible"] == review["eligible"]
+          assert report["final"]["lead"] >= report["baseline"]["lead"]
+          print({k:v for k,v in report.items() if k!="decisions"})
+          print("Vocal events", review["game_notes"], review["rosvot_notes"], review["counts"])
+          PY
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: synthetic-lead-review
+          path: |
+            result/lead-report.json
+            result/lead-guide.json
+            result/vocal-review.json
+            result/vocal-fusion.json
+          if-no-files-found: ignore
+          retention-days: 14

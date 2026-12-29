@@ -20,6 +20,7 @@ class Preset:
     score: str = "kernel"
     playable: bool = True
     review: str = ""
+    protect_vocals: bool = False
 
 
 PRESETS = {
@@ -43,6 +44,10 @@ PRESETS = {
                    "改编并生成乐谱，约 3.73 GB，建议 GPU，仅非商用，可能另取分轨模型", "perf2score"),
     "full-vocal": Preset("cover", "tsumugi-vocal", "Tsumugi + SheetSage2 人声融合 → Piano Cover V2",
                          "实验性混音改编，保留 vocals.wav 与融合报告，约 3.73 GB，另需分轨，仅非商用", "perf2score"),
+    "full-lead": Preset("cover", "tsumugi-vocal",
+                        "Tsumugi + SheetSage2 → Piano Cover V2 → GAME / ROSVOT 复核",
+                        "单主唱混音，复用分离人声，仅保护编曲中已有的共识音。仅非商用，使用 --source auto",
+                        "perf2score", protect_vocals=True),
     "etude": Preset("cover", "etude", "Etude + Demucs", "需手动配置分轨缓存和检查点，非商用"),
     "midi": Preset("score", "", "直接读取音符", "跳过音频转录，保留已有演奏", playable=False),
     "engrave": Preset("score", "", "直接读取音符", "跳过音频转录，神经网络制谱，约 442 MB，仅非商用", "perf2score", False),
@@ -70,7 +75,8 @@ SYMBOLIC = {".mid", ".midi", ".json"}
 
 
 def stages(preset, score):
-    return tuple(n for n in (preset.model, preset.review, score) if n and n != "kernel")
+    extra = ("game", "rosvot") if preset.protect_vocals else ()
+    return tuple(n for n in (preset.model, preset.review, *extra, score) if n and n != "kernel")
 
 
 def options(goal=None, symbolic=None, device="auto"):
@@ -87,6 +93,6 @@ def collect(table, names):
 def pipeline(preset, score, raw=False):
     steps = [preset.label]
     if preset.playable and not raw:
-        steps.append("双手简化")
+        steps.append("主旋律保护与双手简化" if preset.protect_vocals else "双手简化")
     steps.append("Perf2Score（仅非商用）" if score == "perf2score" else "内置制谱")
     return " → ".join(steps)
