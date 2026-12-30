@@ -28,12 +28,13 @@ piano=./target/release/piano
 | `cover` | 整首歌改编 | Tsumugi 多轨、SheetSage2 节拍与旋律、Piano Cover V2 |
 | `full` | 改编并用神经网络制谱 | 同 cover 再接 Perf2Score |
 | `full-vocal` | 从混音改编并保留人声 | 在 Full 的 Tsumugi 多轨阶段增加 SheetSage2 人声旋律融合 |
+| `full-fidelity` | 主唱、器乐动机与伴奏交错的混音 | Full-Lead 分析 + 保守 V2 参数 + Rust 双线复核与局部修复 |
 | `full-lead` | 单主唱混音，保护钢琴主旋律 | Full-Vocal + GAME / ROSVOT 共识复核与力度调整 |
 | `etude` | 另一种改编方案 | Etude 和 Demucs，需手动配置 |
 | `midi` | MIDI 或音符 JSON | 跳过转录，内置制谱或重放 |
 | `engrave` | 钢琴演奏 MIDI 或音符 JSON | 跳过转录，用 Perf2Score 制谱 |
 
-`cover`、`full`、`full-vocal`、`full-lead` 默认保留完整演奏，可用 `--playable` 单独打开双手简化。`solo`、`game`、`rosvot`、`vocal-check`、`vocalparse`、`midi`、`engrave` 也不默认删音。其余方案保留原默认行为，可加 `--raw`。双手限制不保证指法可行。可用 `--score kernel` 或 `--score perf2score` 覆盖制谱选择，后者要求在 `--export` 中包括 xml 或 pdf。PDF 默认使用 [MuseScore Studio](engraving.md)，可加 `--pdf-engine verovio` 选择备用引擎。多轨转录与生成式改编会产生不同的音符，不能用伴奏音符数判断转写准确度。
+`cover`、`full`、`full-vocal`、`full-lead`、`full-fidelity` 默认保留完整演奏，可用 `--playable` 单独打开双手简化。`solo`、`game`、`rosvot`、`vocal-check`、`vocalparse`、`midi`、`engrave` 也不默认删音。其余方案保留原默认行为，可加 `--raw`。双手限制不保证指法可行。可用 `--score kernel` 或 `--score perf2score` 覆盖制谱选择，后者要求在 `--export` 中包括 xml 或 pdf。PDF 默认使用 [MuseScore Studio](engraving.md)，可加 `--pdf-engine verovio` 选择备用引擎。多轨转录与生成式改编会产生不同的音符，不能用伴奏音符数判断转写准确度。
 
 ## 单独检查人声
 
@@ -73,31 +74,41 @@ cargo build --release --locked
 
 ## 编曲风格与演奏方式
 
-`--style` 控制 Piano Cover V2 的生成，`--playability` 在生成之后处理演奏。两者可独立选择。试听验收前保留 `legacy` 参数，默认关闭双手简化。想复现以前的处理方式可加 `--style legacy --playability playable`。
-
-| 风格 | dynamics | density | fill | above | span |
-|---|---:|---:|---:|---:|---:|
-| legacy | 1 | 1 | 0 | 0 | 0 |
-| studio | 2 | 1 | 1 | -0.5 | 1 |
-| expressive | 2 | 1.2 | 2 | 0 | 1.5 |
-
-前两项控制强弱和疏密曲线的起伏。后三项按标准差偏移旋律空隙中的填充、旋律上方叠音和全局音域。零偏移保留模型预测。使用节拍网格的 V2 不应用时间轴模型的 onset bias。可用 `--source-cfg 2 --temperature 1 --top-p 0.9 --seed 0` 和表中同名选项覆盖预设。负数建议写为 `--above=-0.5`。参数以运行目录中的 `run.json` 为准，检查 `inactive` 及各阶段耗时。
+主唱和器乐交替或同时出现时，先试 `full-fidelity`。这是实验方案，仅限非商用。需要 Python 3.12、Node、FFmpeg 和在仓库内编译的 CLI。首次在 CPU 上安装后可省略 `--install`。
 
 ~~~sh
 piano=./target/release/piano
-"$piano" choose song.mp3 --preset full-lead --device cpu --install --run --export midi,wav -o first
-"$piano" choose song.mp3 --preset full-lead --device cpu --reuse-analysis first \
-  --compare-styles legacy,studio,expressive --run --export midi,wav -o takes
-"$piano" convert takes/studio/source.mid --vocal-guide takes/lead-guide.json \
-  --export midi,wav,mp4 --height 1080 --fps 60 --title 'My song' --artist 'Artist' -o video
+"$piano" choose song.mp3 --preset full-fidelity --device cpu --install --run \
+  --export midi,wav,mp4 --height 1080 --fps 60 -o song-B
+"$piano" convert song-B/source.mid --fidelity-guide song-B/fidelity-guide.json \
+  --playable --export midi,wav -o song-A
+"$piano" convert song-B/source.mid --fidelity-guide song-B/fidelity-guide.json \
+  --melody-mode report --export midi -o review
 ~~~
 
-- `studio` 保留钢琴编曲的音符与踏板。Full-Lead 默认只增强明确匹配的旋律音。`--melody-mode report` 只复核，`off` 跳过 GAME 和 ROSVOT。无手别时视频按中央 C 分色，不代表实际指法。
-- `raw` 或 `--raw` 保留原力度和原复音。需要模型原始文件时直接使用 `source.mid`，导出的 `piano.mid` 会经过 MIDI 读写和琴键范围校验。
-- `playable` 或 `--playable` 对应旧双手简化。Full-Lead 通过选择可保留的音符保护主旋律。该模式下 `report` 只分析简化前的旋律，使用普通简化。
-- 使用 `--reuse-analysis` 指向同一录音的输出根目录，保持相同截取长度、设备、模型、复核开关和语言。仍解码并验证 PCM 及分析文件，只复制匹配的多轨、节拍、特征和报告。旧任务缺少 `analysis.json` 或校验不符会报错。缓存命中不会重新导出分离人声。多风格共用分析根目录，每个风格独立保存 `source.mid` 及 `piano.*`。
-- Studio 复核报告 schema 2 只统计双向唯一匹配，容许上下一个八度、80 毫秒起音差、至少 60 毫秒钢琴时值及较短音符一半的重叠。22 毫秒内若伴奏不弱于旋律，目标力度为伴奏加 6，单音最多增加 8，上限 127。MIDI 55 及以下不改动也不触发增强。多候选和缺音只标记。`unique_top_rate` 用所有合格共识音作分母。它和上游 50 毫秒内最高音同音名的 `melody_top` 定义不同。
-- 在 Actions 的 Studio shared analysis 中复用一次分析生成三版，Studio listening comparison 将同一份 legacy 原始编曲再分成 A（原双手保护）与 B（未经简化），C、D 对应 studio 和 expressive。先听盲听包，编号解答在 scores-and-data 包的 `comparison/key.json`。两个 original 文件对应增强前版本。重印或重做比较时直接指定原分析 run ID。
+- A 和 B 是听测标签。B 默认保留完整演奏，A 对同一份修复结果做双手简化。两者都从同一个 `source.mid` 出发，避免重复增益。第二、三条命令无需重新推理。指定同一次生成的证据文件，回放不会自动校正其他录音或裁剪。旧对照包仍按原有说明解释。
+- `--raw` 保留编曲音符、力度和踏板。`--melody-mode report` 只记录匹配，不补音或增强，若另加 `--playable` 仍做普通简化。Full-Fidelity 需要人声复核，不能使用 `--melody-mode off`。普通 Full-Lead 可用 off 跳过 GAME 和 ROSVOT。
+- `--playability complete` 是完整演奏。旧参数 `--playability studio` 仅作为该选项的别名。Studio 和 Expressive 已从编曲风格中移除。无手别时视频按中央 C 分色。
+- Full-Fidelity 用 `fidelity` 风格。Full、Full-Vocal、Full-Lead 保持 `legacy` 默认值。Full-Lead 开启复核时也可用 `--compare-styles legacy,fidelity`。两个子目录共用分析。参数和随机种子写入 `run.json`。
+
+| 风格 | source_cfg | temperature | top_p | dynamics | density | fill | above | span |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| legacy | 2 | 1 | 0.9 | 1 | 1 | 0 | 0 | 0 |
+| fidelity | 2.5 | 0.8 | 0.85 | 1 | 1 | -0.5 | 0 | 0 |
+
+参数是试听起点。fill 以模型预测的标准差为单位，负值减少填充倾向但不禁止填充。仅无节拍网格时 fidelity 设置 onset_bias 为 4。可用 `--source-cfg`、`--temperature`、`--top-p`、`--fill=-0.5` 等覆盖。生成模型仍可能改写旋律。
+
+### 双线复核
+
+1. 首次分析在 `stems/` 保留各分轨的 MIDI。人声取 GAME、ROSVOT、融合前的 Tsumugi 主唱和全曲 SheetSage2 演唱旋律。器乐取 SheetSage2 演奏旋律与 Tsumugi 乐器声部。低音单独统计。融合后的人声不会作为另一张独立选票。
+2. 需要更多器乐证据时，在首条命令上加 `--verify-with yourmt3,transkun`，也可仅选一个。YourMT3+ 分析混音，Transkun 使用分离的钢琴轨并要求 CPU。两者分别增加安装及推理成本，模型一致也可能来自同一个分轨错误。
+3. Rust 在两条旋律内分别选取至少两个来源支持的音，允许两条同时发声。要求同音高、起音相距最多 75 毫秒、重叠至少达到较短音的一半。匹配钢琴时允许相差一个八度、80 毫秒。歧义不改。伴奏或另一条旋律明显盖住当前声部时，人声最多提升 6 个力度单位，器乐最多 4 个，同键不叠加。
+4. 只补前后音都能同音高定位的孤立缺口。需要至少三个紧密匹配的来源，检查音区、间隔、邻近按键和密度。默认两路器乐证据能保护和增强已有音，器乐补音需要额外复核。补音总量最多为原音符数的 1% 向上取整，间隔至少两秒。不会移动已有起音、替换其音高或改踏板。双手简化仍可能删音或缩短同键重叠。
+5. 通过 `--reuse-analysis song-B` 在同一录音上重新生成，需保持截取范围、语言、设备、检查模型与版本一致。校验 PCM 和缓存文件后复用证据，不复制临时音轨。旧版缓存若没有证据需重新分析。
+
+`fidelity-guide.json` 保存以秒为单位的原始观察值。`fidelity-report.json` 按 vocal、instrument、bass 分别列出处理前后匹配、歧义、缺口、起音偏差、音程一致性与五秒窗口。最低值与第十百分位只计算至少三个参考音的窗口，无数据返回 null。低覆盖可能是转录或对齐不确定，不能当作真实准确率。decisions 记录简化前的逐音决定，最终结果以 after 为准。
+
+普通 Full-Lead 的 `lead-report.json` 仍用原先的单线复核规则。只有唯一匹配才参与力度调整，允许相差一个八度，单音增量不超过 8。旧版 `--vocal-guide` 文件和双线 `--fidelity-guide` 不可混用。
 
 ## 单主唱混音的旋律保护
 

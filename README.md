@@ -35,9 +35,16 @@ cargo build --release --locked
 ./target/release/piano choose input.mp4 --preset instrument --source release --install --run --seconds 15 -o take2
 ~~~
 
-[模型权重 Release](https://github.com/Serpens-HBC672/Audio-Processing-Misc/releases/tag/models-v1) 提供 MR-MT3、Tsumugi、Piano Cover V2、SheetSage2 和 Perf2Score 的固定权重与配置。Basic Pitch 随仓库提供。选择器按需取文件，可使用 [19 套方案、依赖和使用条件](docs/model-selector.md) 中的命令直接运行。完整改编还需独立的分轨等资源。
+[模型权重 Release](https://github.com/Serpens-HBC672/Audio-Processing-Misc/releases/tag/models-v1) 提供 MR-MT3、Tsumugi、Piano Cover V2、SheetSage2 和 Perf2Score 的固定权重与配置。Basic Pitch 随仓库提供。选择器按需取文件，可使用 [模型组合、依赖和使用条件](docs/model-selector.md) 中的命令直接运行。完整改编还需独立的分轨等资源。
 
-[人声转录与校对](docs/model-selector.md#单独检查人声)可使用 GAME Large、ROSVOT 和 VocalParse，首次按需从上游取权重。已有独唱文件可直接试下面的命令。只有混音时可用 `full-vocal` 导出人声轨，Full 系列默认保留原始复音。单主唱混音可用 [full-lead](docs/model-selector.md#单主唱混音的旋律保护) 复核同一条分离人声，在伴奏较强时轻微提升唯一匹配的旋律音。通过 [编曲风格与演奏方式](docs/model-selector.md#编曲风格与演奏方式) 选择 `--style studio`、复用特征或开启 `--playable` 双手简化。
+[人声转录与校对](docs/model-selector.md#单独检查人声)可使用 GAME Large、ROSVOT 和 VocalParse，首次按需从上游取权重。已有独唱文件可直接试下面的命令。只有混音时可用 `full-vocal` 导出人声轨，Full 系列默认保留原始复音。单主唱混音可用 [full-lead](docs/model-selector.md#单主唱混音的旋律保护) 复核同一条分离人声，在伴奏较强时轻微提升唯一匹配的旋律音。主唱和器乐都重要时，试用 [Full-Fidelity](docs/model-selector.md#编曲风格与演奏方式)。它分别检查人声和器乐旋律，默认保留完整演奏。首次安装需要下载模型，仅限非商用。
+
+~~~sh
+./target/release/piano choose song.mp3 --preset full-fidelity --device cpu --install --run --export midi,wav -o song-B
+./target/release/piano convert song-B/source.mid --fidelity-guide song-B/fidelity-guide.json --playable --export midi,wav -o song-A
+~~~
+
+第二条命令直接从同一份编曲生成双手版。结合两份 `fidelity-report.json` 查看人声、器乐分别保留了哪些音。
 
 ~~~sh
 ./target/release/piano choose vocals.wav --preset vocal-check --install --run --seconds 15 --export midi,xml
