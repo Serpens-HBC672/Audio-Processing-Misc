@@ -27,9 +27,9 @@ COVER_MODELS = ("tsumugi-cover", "tsumugi-vocal")
 
 def profiles(options):
     names = options.get("compare_styles") or [options.get("style") or "legacy"]
-    if (not names or any(n not in STYLES for n in names) or len(set(names)) != len(names)
+    if (not names or any(n not in STYLES for n in names) or (options.get("compare_styles") and len(names) != 2) or len(set(names)) != len(names)
             or options.get("compare_styles") and (options.get("style") or len(names) < 2)):
-        raise ValueError("Choose one style or compare two or three distinct styles")
+        raise ValueError("Choose one style or compare legacy,fidelity")
     overrides = {k: options[k] for k in KEYS if options.get(k) is not None}
     for k, v in overrides.items():
         if not math.isfinite(v) or abs(v) > (2**32-1 if k == "seed" else 10):

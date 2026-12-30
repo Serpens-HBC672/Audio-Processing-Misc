@@ -70,7 +70,11 @@ struct Job {
     playable: bool,
     #[arg(long, conflicts_with="playability")]
     raw: bool,
-    #[arg(long, value_parser=["studio","playable","raw"])]
+    #[arg(long, value_parser=clap::builder::PossibleValuesParser::new([
+        clap::builder::PossibleValue::new("complete").alias("studio"),
+        clap::builder::PossibleValue::new("playable"),
+        clap::builder::PossibleValue::new("raw"),
+    ]))]
     playability: Option<String>,
     #[arg(long, value_parser=["enhance","report","off"])]
     melody_mode: Option<String>,
@@ -218,7 +222,7 @@ impl Job {
     }
     fn performance(&self) -> &str {
         if self.playable { "playable" } else if self.raw { "raw" }
-        else { self.playability.as_deref().unwrap_or("studio") }
+        else { match self.playability.as_deref() { Some("playable") => "playable", Some("raw") => "raw", _ => "complete" } }
     }
     fn review(&self) -> bool {
         (self.protect_vocals || self.vocal_guide.is_some() || self.fidelity_guide.is_some()) && self.melody_mode.as_deref() != Some("off")

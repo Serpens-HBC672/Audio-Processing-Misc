@@ -91,6 +91,19 @@ jobs:
           for name in report["takes"]:
               assert (Path("takes")/name/"piano.mid").stat().st_size
           PY
+      - name: Verify additional instrument workers on the same synthetic recording
+        run: |
+          df -h .
+          target/debug/piano choose mixed.wav --preset full-fidelity --device cpu --export midi --verify-with yourmt3,transkun --install --run -o verified
+          python - <<'PY'
+          import json, pathlib
+          out = pathlib.Path("verified")
+          for name in ("yourmt3/source.mid","transkun/piano.json","piano-stem.wav","piano.mid","fidelity-report.json"):
+              assert (out/name).stat().st_size, name
+          lanes = json.loads((out/"fidelity-guide.json").read_text())
+          print("Verification inputs", {k:len(v) for k,v in lanes.items() if k!="schema"})
+          assert lanes["yourmt3"] and lanes["transkun"]
+          PY
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         if: always()
         with:
@@ -103,6 +116,8 @@ jobs:
             takes/fidelity-guide.json
             takes/fidelity/fidelity-report.json
             hands/fidelity-report.json
+            verified/fidelity-report.json
+            verified/fidelity-guide.json
             takes/*/*.mid
             result/lead-report.json
             result/lead-guide.json

@@ -31,7 +31,7 @@ class LeadTests(unittest.TestCase):
             with redirect_stdout(out):
                 choose.main(["song.wav", "--preset", "full-lead", "--export", "xml"])
             self.assertIn("--protect-vocals", out.getvalue())
-            self.assertIn("--playability studio", out.getvalue())
+            self.assertIn("--playability complete", out.getvalue())
             for bad in (["--raw","--melody-mode","enhance"], ["--source", "release"]):
                 with self.assertRaises(ValueError):
                     choose.main(["--preset", "full-lead", "--install", *bad])

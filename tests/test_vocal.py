@@ -33,7 +33,11 @@ class VocalTests(unittest.TestCase):
             with self.assertRaises(RuntimeError):
                 cover_worker.keep_fusion(dict(vocal_melody_source="tsumugi"), root)
             (root / "input_vocals.wav").write_bytes(b"stem")
-            cover_worker.keep_fusion(dict(stem_dir=tmp, vocal_melody_source="sheetsage2",
+            (root / "input_vocals.mid").write_bytes(b"before")
+            (root / "input_vocals_fused.mid").write_bytes(b"after")
+            cover_worker.keep_fusion(dict(stem_dir=tmp, stem_midi_dir=tmp, vocal_melody_source="sheetsage2",
                                           vocal_melody_fusion={"count": 4}), root)
             self.assertEqual((root / "vocals.wav").read_bytes(), b"stem")
+            self.assertEqual((root/"stems/input_vocals.mid").read_bytes(), b"before")
+            self.assertEqual((root/"stems/input_vocals_fused.mid").read_bytes(), b"after")
             self.assertIn("count", (root / "vocal-fusion.json").read_text())

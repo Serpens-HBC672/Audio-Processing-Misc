@@ -97,7 +97,7 @@ def collect(table, names):
 def pipeline(preset, score, raw=False, notation=True, mode=None, melody=None):
     steps = [preset.label]
     if mode is None:
-        mode = "studio" if preset.model in ("tsumugi-cover", "tsumugi-vocal") else "playable" if preset.playable else "raw"
+        mode = "complete" if preset.model in ("tsumugi-cover", "tsumugi-vocal") else "playable" if preset.playable else "raw"
     if raw:
         mode = "raw"
     if preset.protect_vocals and melody != "off":

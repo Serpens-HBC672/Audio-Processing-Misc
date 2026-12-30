@@ -48,10 +48,12 @@ def keep_fusion(result, out):
     if os.getenv("PIANO_KEEP_PIANO_STEM") == "1":
         piano, = Path(result["stem_dir"]).rglob("*_piano.wav")
         import soundfile as sf
-        rate = sf.info(piano).samplerate
-        if rate != 44100:
-            raise ValueError("Expected 44100 Hz piano stem")
-        sf.write(out / "piano-stem.wav", sf.read(piano, dtype="float32")[0], rate, subtype="PCM_16")
+        with sf.SoundFile(piano) as src:
+            if src.samplerate != 44100 or src.channels not in (1, 2):
+                raise ValueError("Expected mono or stereo 44100 Hz piano stem")
+            with sf.SoundFile(out / "piano-stem.wav", "w", 44100, 2, subtype="PCM_16") as dst:
+                for chunk in src.blocks(blocksize=65536, dtype="float32", always_2d=True):
+                    dst.write(chunk if src.channels == 2 else chunk.repeat(2, axis=1))
     (out / "vocal-fusion.json").write_text(
         json.dumps(result["vocal_melody_fusion"], default=str, indent=2), encoding="utf-8")
 

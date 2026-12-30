@@ -32,7 +32,7 @@ def parse(argv):
     hands = p.add_mutually_exclusive_group()
     hands.add_argument("--raw", action="store_true", help="无简化、无力度调整")
     hands.add_argument("--playable", action="store_true", help="应用双手简化")
-    hands.add_argument("--playability", choices=("studio", "playable", "raw"))
+    hands.add_argument("--playability", type=lambda v: "complete" if v=="studio" else v, choices=("complete", "playable", "raw"))
     p.add_argument("--melody-mode", choices=("off", "report", "enhance"), help="Full-Lead 复核方式")
     style = p.add_mutually_exclusive_group()
     style.add_argument("--style", choices=profiles.STYLES)
@@ -104,7 +104,7 @@ def performance(a, route):
     if a.playability:
         return a.playability
     if route.model in profiles.COVER_MODELS:
-        return "studio"
+        return "complete"
     return "playable" if route.playable else "raw"
 
 
