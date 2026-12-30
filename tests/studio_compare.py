@@ -125,9 +125,14 @@ def main():
         take = out/name
         source = root/style/"source.mid"
         run(args.binary,"convert",source,"-o",take,*flags,"--export","midi,wav")
-        run(args.binary,"convert",take/"piano.json","-o",take/"video","--export","mp4",
-            "--height","1080","--fps","60",*credits)
-        shutil.move(take/"video/piano.mp4",take/"piano.mp4")
+        prior = Path("previous")/name
+        if (prior/"piano.mp4").is_file() and (prior/"piano.wav").is_file() and digest(prior/"piano.wav")==digest(take/"piano.wav"):
+            print("Reusing video with identical WAV", name)
+            shutil.copyfile(prior/"piano.mp4",take/"piano.mp4")
+        else:
+            run(args.binary,"convert",take/"piano.json","-o",take/"video","--export","mp4",
+                "--height","1080","--fps","60",*credits)
+            shutil.move(take/"video/piano.mp4",take/"piano.mp4")
         files[name]=take/"piano.wav"
         if name in ("C","D"):
             original = out/(name+"-original")
@@ -139,7 +144,13 @@ def main():
                 assert 0 <= m.pop("vel")-n.pop("vel") <= 8/127+1e-8 and n==m
         summary[name]=stats(take, read(guide)["notes"])
         print("RESULT",name,summary[name],report["takes"][style]["metrics"])
-    blind(files)
+    # Continue through engraving if the optional listening package fails.
+    blind_error = None
+    try:
+        blind(files)
+    except (ValueError, AssertionError, subprocess.CalledProcessError) as exc:
+        blind_error = exc
+        print("Listening error:",repr(exc))
     for name,style,_ in cfg:
         take=out/name
         (take/"cover").mkdir()
@@ -150,6 +161,8 @@ def main():
         summary[name]["pages"]=inspect(take,args.title,args.artist)
         (out/"summary.json").write_text(json.dumps(summary,indent=2))
         print("VERIFIED",name,summary[name])
+    if blind_error is not None:
+        raise blind_error
 
 
 if __name__=="__main__":

@@ -22,7 +22,18 @@ if (/\.midi?$/i.test(file)) {
 }
 if (!Array.isArray(notes)||!notes.length||notes.length>30000)
   throw Error('Expected 1–30000 piano notes. Check the input, duration or model.');
-if (meta.ppq>32767 || meta.tempos.some(t=>t.bpm<3.58 || t.bpm>1500) ||
+// SheetSage can encode the few milliseconds before the first downbeat
+// as a one-beat pickup. Preserve its exact duration through MIDI/JSON replay.
+// Keep the regular tempo limits for every sustained or subsequent event.
+function validTempo({tick,bpm}, index) {
+  if (bpm>=3.58 && bpm<=1500) return true;
+  const next=meta.tempos[1];
+  if (index!==0 || tick!==0 || !(bpm>1500) || !next ||
+      next.tick<=0 || next.tick>meta.ppq || !(next.bpm>=3.58 && next.bpm<=1500)) return false;
+  const seconds=next.tick/meta.ppq*60/bpm;
+  return seconds>=0.001 && seconds<=0.040;
+}
+if (meta.ppq>32767 || !meta.tempos.every(validTempo) ||
     [...meta.tempos,...meta.meters,...meta.keys].some(t=>t.tick>0xfffffff))
   throw Error('MIDI timebase, tempo or offset outside supported range');
 let seconds=0;

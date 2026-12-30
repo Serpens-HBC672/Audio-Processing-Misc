@@ -1,5 +1,8 @@
 name: Studio listening comparison
 on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/studio-compare.yml', 'tests/studio_compare.py']
   workflow_run:
     workflows: ['Studio shared analysis']
     types: [completed]
@@ -15,7 +18,7 @@ permissions:
   contents: read
 jobs:
   export:
-    if: github.event_name == 'workflow_dispatch' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_repository.full_name == github.repository)
+    if: github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && contains(github.event.head_commit.message, 'Studio-Analysis-Run:')) || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_repository.full_name == github.repository)
     runs-on: ubuntu-latest
     timeout-minutes: 90
     strategy:
@@ -57,10 +60,20 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           RUN_ID: ${{ inputs.analysis_run || github.event.workflow_run.id }}
         run: |
+          if [ "$GITHUB_EVENT_NAME" = push ]; then
+            RUN_ID="$(git log -1 --format='%(trailers:key=Studio-Analysis-Run,valueonly)' HEAD)"
+            PREVIOUS="$(git log -1 --format='%(trailers:key=Resume-Exports,valueonly)' HEAD)"
+          fi
           [[ "$RUN_ID" =~ ^[0-9]+$ ]]
           test "$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN_ID" --jq '.path + ":" + .head_branch + ":" + .conclusion + ":" + .head_repository.full_name')" = ".github/workflows/studio-analysis.yml:main:success:$GITHUB_REPOSITORY"
           gh run download "$RUN_ID" -n "takes-${{ matrix.song }}" -D takes
           test -s takes/run.json
+          if [[ "${PREVIOUS:-}" =~ ^[0-9]+$ ]]; then
+            test "$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$PREVIOUS" --jq '.path + ":" + .head_branch + ":" + .head_repository.full_name')" = ".github/workflows/studio-compare.yml:main:$GITHUB_REPOSITORY"
+            if gh api "repos/$GITHUB_REPOSITORY/actions/runs/$PREVIOUS/artifacts" --jq '.artifacts[].name' | grep -qx "performances-${{ matrix.song }}"; then
+              gh run download "$PREVIOUS" -n "performances-${{ matrix.song }}" -D previous
+            fi
+          fi
       - name: Set up engraving, samples and renderer
         run: |
           sudo apt-get -o Acquire::Retries=3 update -qq
