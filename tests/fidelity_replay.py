@@ -56,6 +56,15 @@ def test(binary):
         evidence.update(game=[],rosvot=[],voice=[],sung=[])
         a,r=run("instrumental")
         assert r["after"]["instrument"]["anchors"]==3 and not r["after"]["vocal"]["anchors"]
+        evidence.update(played=[[72,.03,.20],[74,.4,.25],[64,.8,.25]],
+                        band=[[72,0,.04],[74,.4,.045],[76,.8,.04]])
+        a,r=run("short")
+        assert r["before"]["instrument"]["anchors"]==3
+        assert r["after"]["instrument"]["unique"]==3
+        assert r["restored_before_reduction"]==0
+        assert any("played_octave" in row["support"] for row in r["decisions"])
+        evidence["band"]=[[72,.12,.04]]
+        assert run("late")[1]["before"]["instrument"]["anchors"]==0
         print("Dual lead replay passed")
 
 

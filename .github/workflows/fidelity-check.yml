@@ -56,6 +56,8 @@ jobs:
           from collections import Counter
           from pathlib import Path
           import json
+          evidence=json.loads(Path("complete/fidelity-guide.json").read_text())
+          print("Short band attacks", sum(n[2]<.055 for n in evidence["band"]))
           for folder in ("complete","hands"):
               report=json.loads((Path(folder)/"fidelity-report.json").read_text())
               print(folder, "counts",report["before"]["notes"],report["after"]["notes"])

@@ -13,7 +13,9 @@ def evidence(out, annotation, score, checks):
     lanes = {k: [] for k in ("game", "rosvot", "voice", "sung", "played", "band", "bass",
                               "yourmt3", "transkun")}
     def add(lane, pitch, start, duration):
-        if 21 <= pitch <= 108 and 0 <= start < 600 and duration >= .055:
+        # Staccato keyboard/guitar evidence often lasts only 40–50 ms.
+        floor = .055 if lane in {"game","rosvot","voice","sung"} else .020
+        if 21 <= pitch <= 108 and 0 <= start < 600 and duration >= floor:
             lanes[lane].append([int(pitch), float(start), float(min(duration, 601-start))])
 
     def read(name):

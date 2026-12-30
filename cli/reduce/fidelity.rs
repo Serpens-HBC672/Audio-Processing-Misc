@@ -32,7 +32,7 @@ impl Evidence {
         for track in [&mut self.game, &mut self.rosvot, &mut self.voice, &mut self.sung,
                       &mut self.played, &mut self.band, &mut self.bass, &mut self.yourmt3, &mut self.transkun] {
             ensure!(track.len() <= 60000 && track.iter().all(|&Event(p,t,d)|
-                (21..=108).contains(&p) && t >= 0. && d >= 0.05 && t+d <= 601.00001),
+                (21..=108).contains(&p) && t >= 0. && d >= 0.02 && t+d <= 601.00001),
                 "Invalid fidelity observations");
             track.sort_by(|a,b| a.1.total_cmp(&b.1));
             for (i,n) in track.iter().enumerate().skip(256) {
@@ -43,11 +43,19 @@ impl Evidence {
     }
 }
 
+// Very short attacks may finish before a second detector's onset. Require
+// tighter onset agreement for these; keep the overlap test on sustained notes.
+fn agrees(t: f64, d: f64, u: f64, length: f64) -> bool {
+    let short = d.min(length);
+    ((t+d).min(u+length)-t.max(u) >= 0.5*short)
+        || (short < 0.060 && (t-u).abs() <= 0.035)
+}
+
 fn near(track: &[Event], event: Event) -> Option<Event> {
     let Event(p,t,d) = event;
     let first = track.partition_point(|e| e.1 < t-0.075);
     track[first..].iter().take_while(|e| e.1 <= t+0.075)
-        .filter(|e| e.0==p && (t+d).min(e.1+e.2)-t.max(e.1) >= 0.5*d.min(e.2))
+        .filter(|e| e.0==p && agrees(t,d,e.1,e.2))
         .min_by(|a,b| (a.1-t).abs().total_cmp(&(b.1-t).abs())).copied()
 }
 
@@ -65,18 +73,26 @@ fn path(tracks: &[(&'static str, &[Event])], vocal: bool) -> Vec<Anchor> {
     for &(source, track) in tracks {
         if !vocal && source != "played" && source != "band" { continue; }
         for &event in track {
-            if !vocal && event.0 < 48 { continue; }
+            if vocal && event.2 < 0.055 || !vocal && event.0 < 48 { continue; }
             let mut votes = vec![];
             let mut tight = vec![];
             for &(name, other) in tracks {
                 if let Some(hit) = near(other, event) {
                     votes.push(name);
-                    if (hit.1-event.1).abs() <= 0.04 { tight.push(name); }
+                    if (hit.1-event.1).abs() <= 0.04 && hit.2 >= 0.06 { tight.push(name); }
+                } else if !vocal && source=="band" && name=="played" {
+                    // A clean octave displacement can confirm the role of an existing
+                    // instrumental attack, but cannot justify inserting a new key.
+                    let Event(p,t,d) = event;
+                    let first = other.partition_point(|e| e.1 < t-0.035);
+                    let octaves = other[first..].iter().take_while(|e|e.1<=t+0.035)
+                        .filter(|e|e.0.abs_diff(p)==12 && agrees(t,d,e.1,e.2)).count();
+                    if octaves==1 { votes.push("played_octave"); }
                 }
             }
             if votes.len() < 2 { continue; }
             // Accompaniment agreement alone is not evidence of a foreground line.
-            if !vocal && !votes.contains(&"played") && !votes.contains(&"transkun") { continue; }
+            if !vocal && !votes.contains(&"played") && !votes.contains(&"played_octave") && !votes.contains(&"transkun") { continue; }
             let strong = tight.len() >= 3 && if vocal {
                 tight.contains(&"game") && tight.contains(&"rosvot")
             } else {
@@ -128,7 +144,7 @@ fn align(notes: &[Attack], anchors: &[Anchor]) -> Vec<Match> {
         let mut hit = Match::Missing;
         for j in nearby(notes,t,0.08) {
             let n = notes[j];
-            if matches!(p.abs_diff(n.pitch), 0|12) && n.end().min(t+d)-n.start.max(t) >= 0.5*d.min(n.duration) {
+            if matches!(p.abs_diff(n.pitch), 0|12) && agrees(t,d,n.start,n.duration) {
                 count[j] += 1;
                 hit = if hit==Match::Missing { Match::Unique(j) } else { Match::Ambiguous };
             }
