@@ -6,6 +6,7 @@ from pathlib import Path
 import sys
 import tempfile
 import unittest
+import wave
 from unittest.mock import patch
 
 from tools import model_fetch, models
@@ -38,12 +39,16 @@ class LocalModelTests(unittest.TestCase):
 
     def test_all_cover_components_and_score_verified_offline(self):
         for name, expected in (("tsumugi-cover", ["tsumugi", "cover", "sheet"]),
+                               ("tsumugi-vocal", ["tsumugi", "cover", "sheet"]),
                                ("perf2score", ["perf2score"])):
-            with self.subTest(name=name), patch.object(models, "check"), \
+            with self.subTest(name=name), tempfile.TemporaryDirectory() as tmp, patch.object(models, "check"), \
                     patch.object(models, "fetch") as fetch, \
                     patch.object(models.subprocess, "run", side_effect=OSError("stop")):
+                with wave.open(str(Path(tmp) / "input.wav"), "wb") as pcm:
+                    pcm.setparams((2, 2, 44100, 0, "NONE", "not compressed"))
+                    pcm.writeframes(bytes(441 * 4))
                 with self.assertRaisesRegex(OSError, "stop"):
-                    models.execute(name, Path("unused"), "cpu")
+                    models.execute(name, Path(tmp), "cpu")
                 self.assertEqual([c.args[0] for c in fetch.call_args_list], expected)
                 self.assertTrue(all(c.kwargs.get("offline") for c in fetch.call_args_list))
 
