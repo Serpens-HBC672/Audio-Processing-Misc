@@ -1,5 +1,6 @@
 //! Explicit opt-in Black MIDI renderer. No model, reduction or standard roll stages.
 mod audio;
+mod header;
 mod midi;
 
 use anyhow::{ensure, Context, Result};
@@ -18,6 +19,44 @@ pub struct Options {
     /// Comma-separated RRGGBB overrides, in active track/channel order.
     #[arg(long, value_delimiter = ',', value_parser = parse_rgb)]
     palette: Vec<u32>,
+    /// Travel time to the keyboard, in milliseconds. Does not change tempo.
+    #[arg(long, default_value_t = 750, value_parser = clap::value_parser!(u64).range(100..=10000))]
+    fall_ms: u64,
+    #[arg(long)]
+    title: Option<String>,
+    #[arg(long)]
+    artist: Option<String>,
+    /// Hide the title, progress and live counters.
+    #[arg(long)]
+    no_header: bool,
+    #[arg(long, value_enum, default_value = "h264")]
+    codec: Codec,
+    #[arg(long, value_parser = clap::value_parser!(u8).range(0..=51))]
+    crf: Option<u8>,
+    /// Optional video rate ceiling in megabits per second.
+    #[arg(long, value_parser = clap::value_parser!(u32).range(1..=500))]
+    max_mbps: Option<u32>,
+    /// Export a preview starting this many seconds into the output timeline.
+    #[arg(long, default_value_t = 0, value_parser = clap::value_parser!(u64).range(0..=910))]
+    start: u64,
+    #[arg(long, value_parser = clap::value_parser!(u64).range(1..=911))]
+    seconds: Option<u64>,
+}
+
+#[derive(Clone, Copy, clap::ValueEnum)]
+enum Codec { H264, Hevc }
+
+impl Options {
+    fn title(&self) -> String {
+        self.title.clone().unwrap_or_else(|| self.input.file_stem().unwrap_or_default().to_string_lossy().into_owned())
+    }
+}
+
+fn schedule(notes: &mut [midi::Note], lead: u64) {
+    for n in notes {
+        n.start += lead;
+        n.end += lead;
+    }
 }
 
 fn parse_rgb(s: &str) -> Result<u32,String> {
@@ -50,7 +89,6 @@ fn rgb(i:usize) -> u32 {
 const W:usize=1920;
 const H:usize=1080;
 const RAIL:usize=910;
-const LEAD:u64=2_000_000;
 const SECOND:u64=1_000_000;
 type Frame = [[u8;4]];
 fn rect(buf:&mut Frame,x:usize,y:usize,w:usize,h:usize,c:u32) {
@@ -100,10 +138,17 @@ pub fn render(opts:Options)->Result<()> {
     let first=opts.first.unwrap_or(match opts.keys { 88=>21, n=>(60u8.saturating_sub(n/2)).min(128-n) }) as usize;
     let end=first+opts.keys as usize;
     ensure!(end<=128,"Keyboard outside 0..127");
-    let (notes,us)=midi::read(&fs::read(&opts.input)?)?;
+    let (mut notes,us)=midi::read(&fs::read(&opts.input)?)?;
     ensure!(us<=900*SECOND,"Black MIDI mode supports up to 15 minutes");
-    let duration=us+LEAD+SECOND;
-    let count=(duration*60).div_ceil(SECOND);
+    let lead = opts.fall_ms * 1000;
+    schedule(&mut notes,lead);
+    let duration=us+lead+SECOND;
+    let begin=opts.start*SECOND;
+    ensure!(begin<duration,"Preview starts after the end");
+    let length=(duration-begin).min(opts.seconds.unwrap_or(911)*SECOND);
+    let count=(length*60).div_ceil(SECOND);
+    let top=if opts.no_header {0} else {header::HEIGHT};
+    let travel=(RAIL-top) as u64;
     let keys=layout(first,end);
     let mut base=vec![[0u8;4];W*H];
     for y in 0..RAIL {
@@ -120,25 +165,44 @@ pub fn render(opts:Options)->Result<()> {
     }).collect();
     let tmp=tempfile::tempdir()?;
     let wav=tmp.path().join("stereo.wav");
+    let header = if opts.no_header { None } else { Some(header::Header::new(&opts,tmp.path(),notes.len())?) };
+    println!("first strike {} us, travel {} ms",notes[0].start,opts.fall_ms);
     audio::mix(&notes,duration,&wav)?;
-    let mut child=Command::new("ffmpeg").args(["-v","error","-n","-f","rawvideo","-pix_fmt",
+    let mut encoder=Command::new("ffmpeg");
+    let (codec,crf)=match opts.codec {
+        Codec::H264=>("libx264",21),
+        Codec::Hevc=>("libx265",24),
+    };
+    encoder.args(["-v","error","-n","-f","rawvideo","-pix_fmt",
         "bgr0","-s","1920x1080","-r","60",
-        "-i","pipe:0","-i"]).arg(wav).args(["-c:v","libx264","-preset","veryfast","-crf","17",
-        "-pix_fmt","yuv420p","-c:a","aac","-b:a","256k","-movflags","+faststart","-f","mp4"])
+        "-i","pipe:0","-ss"]).arg(opts.start.to_string()).arg("-i").arg(wav)
+        .arg("-t").arg(format!("{:.6}",length as f64/SECOND as f64))
+        .args(["-c:v",codec,"-preset",if matches!(opts.codec,Codec::H264) {"slow"} else {"medium"},"-crf"])
+        .arg(opts.crf.unwrap_or(crf).to_string()).args(["-metadata",&format!("title={}",opts.title())]);
+    if let Some(a)=&opts.artist { encoder.arg("-metadata").arg(format!("artist={a}")); }
+    if matches!(opts.codec,Codec::Hevc) { encoder.args(["-tag:v","hvc1"]); }
+    if let Some(rate)=opts.max_mbps {
+        encoder.arg("-maxrate").arg(format!("{rate}M")).arg("-bufsize").arg(format!("{}M",rate*2));
+    }
+    let mut child=encoder.args(["-pix_fmt","yuv420p","-c:a","aac","-b:a","224k","-movflags","+faststart","-f","mp4"])
         .arg(&opts.output).stdin(Stdio::piped()).spawn().context("Start FFmpeg")?;
     let mut frame=base.clone();
     let mut visible:Vec<&midi::Note>=Vec::new();
     let mut drawn=0;
     let mut next=0;
+    let (mut played,mut earlier)=(0,0);
     let result=(|| -> Result<()> {
         let mut pipe=child.stdin.take().unwrap();
         for f in 0..count {
-            let now=f*SECOND/60;
+            let now=begin+f*SECOND/60;
+            let horizon=now+lead;
+            while played<notes.len() && notes[played].start<=now { played+=1; }
+            while earlier<played && notes[earlier].start+SECOND<=now { earlier+=1; }
             frame.copy_from_slice(&base);
-            visible.retain(|n|n.end+LEAD+50_000>now);
-            while next<notes.len() && notes[next].start<=now {
+            visible.retain(|n|n.end+50_000>now);
+            while next<notes.len() && notes[next].start<=horizon {
                 let n=&notes[next];
-                if keys[n.pitch as usize].w>0 { visible.push(n); drawn+=1; }
+                if n.end+50_000>now && keys[n.pitch as usize].w>0 { visible.push(n); drawn+=1; }
                 next+=1;
             }
             let mut lit=[None;128];
@@ -147,13 +211,13 @@ pub fn render(opts:Options)->Result<()> {
                 let p=n.pitch as usize;
                 let k=keys[p];
                 let [c,light,edge]=colors[n.group];
-                if n.start+LEAD<=now && n.vel>=strength[p] {
+                if n.start<=now && n.vel>=strength[p] {
                     lit[p]=Some(c);
                     strength[p]=n.vel;
                 }
-                if n.end+LEAD<=now {continue;}
-                let bottom=(((now-n.start)*RAIL as u64/LEAD) as usize+1).min(RAIL);
-                let y=((now.saturating_sub(n.end)*RAIL as u64/LEAD) as usize).min(bottom.saturating_sub(2));
+                if n.end<=now {continue;}
+                let bottom=(top+((horizon-n.start)*travel/lead) as usize+1).min(RAIL);
+                let y=(top+(horizon.saturating_sub(n.end)*travel/lead) as usize).min(bottom.saturating_sub(2));
                 let h=bottom-y;
                 rect(&mut frame,k.x+1,y,k.w-2,h,edge);
                 rect(&mut frame,k.x+2,y,k.w-4,h,c);
@@ -163,6 +227,10 @@ pub fn render(opts:Options)->Result<()> {
                 }
             }
             draw_keyboard(&mut frame,&keys,&lit);
+            if let Some(h)=&header {
+                let progress=now.saturating_sub(lead).min(us)*W as u64/us.max(1);
+                h.draw(&mut frame,played,played-earlier,progress as usize);
+            }
             pipe.write_all(frame.as_flattened())?;
         }
         Ok(())
@@ -177,6 +245,13 @@ pub fn render(opts:Options)->Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn schedule_preserves_spacing_and_lengths() {
+        let mut notes=[midi::Note{start:0,end:2717,..Default::default()},midi::Note{start:129123456,end:129124000,..Default::default()}];
+        schedule(&mut notes,750000);
+        assert_eq!((notes[0].start,notes[0].end,notes[1].start),(750000,752717,129873456));
+        assert_eq!(header::grouped(3141592),"3,141,592");
+    }
     #[test]
     fn keyboard_bounds() {
         for first in 0..128 {

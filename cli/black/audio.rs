@@ -16,14 +16,20 @@ pub(super) fn mix(notes: &[Note], duration: u64, path: &Path) -> Result<()> {
         if events.is_empty() { continue; }
         let root = (((pitch+1)/3)*3).clamp(21,108);
         let sample = Sample::load(root as u8)?;
+        // Remove only the near-silent prefix; leave the piano attack intact.
+        let peak = sample.pcm.iter().fold(0f32,|a,x| a.max(x.abs()));
+        let skip = sample.pcm.chunks_exact(2).take(sample.rate as usize/10)
+            .position(|pair| pair[0].abs().max(pair[1].abs()) > peak*0.005)
+            .unwrap_or(0).saturating_sub(sample.rate as usize/2000);
+        let source = &sample.pcm[2*skip..];
         let step = 2f64.powf((pitch as f64-root as f64)/12.) * sample.rate as f64 / RATE as f64;
         let max_hold = events.iter().map(|n| frame(n.end)-frame(n.start)).max().unwrap();
-        let len = (((sample.pcm.len()/2-1) as f64 / step) as usize).min(max_hold+RATE);
+        let len = (((source.len()/2-1) as f64 / step) as usize).min(max_hold+RATE);
         let pcm: Vec<[f32;2]> = (0..len).map(|i| {
             let pos = i as f64 * step;
             let k = pos as usize * 2;
             let frac = pos.fract() as f32;
-            std::array::from_fn(|c| sample.pcm[k+c]*(1.-frac)+sample.pcm[k+c+2]*frac)
+            std::array::from_fn(|c| source[k+c]*(1.-frac)+source[k+c+2]*frac)
         }).collect();
         for n in events {
             let start = frame(n.start);
