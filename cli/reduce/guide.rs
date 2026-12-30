@@ -239,16 +239,16 @@ mod tests {
     #[test]
     fn studio_only_adjusts_unambiguous_non_bass_velocity() {
         let notes = [note(40,0.), note(62,0.), note(77,0.)];
-        let (v, report) = studio(&notes, &[cue(65,0.)], true).unwrap();
+        let (v, report) = studio(&notes, &[cue(0.)], true).unwrap();
         assert_eq!(report["boosted"], 1);
         assert_eq!(&v[..2], &[0.8, 0.8]);
         assert!((v[2]-0.8-6./127.).abs()<1e-8);
-        for cues in [vec![], vec![cue(40,0.)], vec![cue(70,0.)]] {
+        for cues in [vec![], vec![Cue { midi: 40, ..cue(0.) }], vec![Cue { midi: 70, ..cue(0.) }]] {
             assert_eq!(studio(&notes,&cues,true).unwrap().0, vec![0.8;3]);
         }
-        assert_eq!(studio(&notes,&[cue(65,0.)],false).unwrap().0, vec![0.8;3]);
+        assert_eq!(studio(&notes,&[cue(0.)],false).unwrap().0, vec![0.8;3]);
         let doubled = [note(65,0.), note(77,0.), note(80,0.)];
-        assert_eq!(studio(&doubled,&[cue(65,0.)],true).unwrap().1["decisions"][0]["action"],"ambiguous");
+        assert_eq!(studio(&doubled,&[cue(0.)],true).unwrap().1["decisions"][0]["action"],"ambiguous");
     }
 
     #[test]
