@@ -1,0 +1,85 @@
+name: Studio shared analysis
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/studio-analysis.yml']
+permissions:
+  contents: read
+jobs:
+  analyze:
+    runs-on: ubuntu-latest
+    timeout-minutes: 345
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - song: Counting
+            lang: en
+            file: Counting Stars - OneRepublic.mp3
+            hash: 9dbdc8a588b793cd923e5ded6d520afdab2f725e
+          - song: ChoQMay
+            lang: ja
+            file: 貴方の恋人になりたい(想成为你的恋人) - チョーキューメイ.mp3
+            hash: ff4231ce737b9106b988a874294e0d42e1c91c11
+          - song: Wake
+            lang: en
+            file: Wake(Live) - Hillsong Young & Free.mp3
+            hash: e3326a0d1c7e4500d19b55d5dedcebe744039813
+    env:
+      INPUT: tests/assets/MP3/${{ matrix.file }}
+      PIANO_GAME_LANGUAGE: ${{ matrix.lang }}
+      OMP_NUM_THREADS: '3'
+      MKL_NUM_THREADS: '3'
+      OPENBLAS_NUM_THREADS: '1'
+      PIP_DISABLE_PIP_VERSION_CHECK: '1'
+      PIP_NO_CACHE_DIR: '1'
+      HF_HUB_DISABLE_XET: '1'
+      PYTHONUNBUFFERED: '1'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: "24"
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: "3.12"
+      - name: Verify fixture and prepare Full-Lead
+        run: |
+          test "$(git hash-object "$INPUT")" = "${{ matrix.hash }}"
+          if ! command -v ffmpeg; then
+            sudo apt-get update -qq
+            sudo apt-get install -y ffmpeg
+          fi
+          mkdir result
+          ffmpeg -nostdin -v error -i "$INPUT" -t 600 -map 0:a:0 -vn -ac 2 -ar 44100 -c:a pcm_s16le result/input.wav
+          python tools/choose.py --preset full-lead --device cpu --install --export midi,wav
+      - name: Analyze once and generate three takes
+        run: |
+          python - <<'PY'
+          from tools import models, model_setup
+          import os
+          from pathlib import Path
+          _, env = model_setup.runtimes(("tsumugi-vocal","game","rosvot"), "cpu")
+          os.environ.update(env)
+          models.execute("tsumugi-vocal", Path("result").resolve(), "cpu",
+                         options={"review":True, "compare_styles":["legacy","studio","expressive"]})
+          PY
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: takes-${{ matrix.song }}
+          if-no-files-found: error
+          path: |
+            result/*.json
+            result/*.mid
+            result/*/source.mid
+            result/cover/input.sheetsage.json
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always() && hashFiles('result/cover/input.frames.npy') != ''
+        with:
+          name: features-${{ matrix.song }}
+          retention-days: 14
+          path: result/cover/input.frames.npy

@@ -72,7 +72,7 @@ def check(name):
             raise RuntimeError("Missing or unverified research environment / htdemucs_6s")
 
 
-def execute(name, out, device, *, vocal_stem=None):
+def execute(name, out, device, *, vocal_stem=None, options=None):
     check(name)
     wav, midi = out / "input.wav", out / "source.mid"
     env = os.environ.copy()
@@ -128,18 +128,13 @@ def execute(name, out, device, *, vocal_stem=None):
             "--output_name", "cover", cwd=ETUDE)
         shutil.copyfile(out / "etude/cover.mid", midi)
     elif name in ("tsumugi-cover", "tsumugi-vocal"):
-        # Requires the upstream stem, refinement, velocity and beat/chord pipeline.
-        source = out / "multitrack.mid"
-        run(ROOT / "tools/cover_worker.py", COVER / "cover_studio/tsumugi_worker.py",
-            "--tsumugi-dir", TS, "--audio",
-            wav, "--out", source, "--device", device,
-            *(["--vocal-melody-source", "sheetsage2"] if name == "tsumugi-vocal" else []),
-            engine="tsumugi")
-        run("-m", "piano_cover.generate", "--checkpoint", V2, "--source", source,
-            "--audio", wav, "--sheetsage-model", HOME / "sheet-model", "--out-dir", out / "cover", "--onset-bias", "4",
-            "--dynamics", "1", "--fill", "0", "--span", "0", "--seed", "0", cwd=COVER)
-        generated, = (out / "cover").glob("multitrack_*.mid")
-        shutil.copyfile(generated, midi)
+        if __package__:
+            from .cover_profiles import generate
+        else:
+            from cover_profiles import generate
+        generate(name, out, device, options or {}, run, HOME, COVER)
+        if options and options.get("compare_styles"):
+            return
     else:
         raise ValueError(f"Unknown external engine {name}")
     if not midi.is_file() or midi.stat().st_size < 14:
@@ -193,4 +188,5 @@ if __name__ == "__main__":
     if sys.argv[1] == "list":
         inspect_models(sys.argv[2] if len(sys.argv) > 2 else None)
     else:
-        execute(sys.argv[1], Path(sys.argv[2]).resolve(), sys.argv[3])
+        execute(sys.argv[1], Path(sys.argv[2]).resolve(), sys.argv[3],
+                options=json.loads(sys.argv[4]) if len(sys.argv) > 4 else None)
