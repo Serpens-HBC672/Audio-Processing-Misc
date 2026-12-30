@@ -1,0 +1,39 @@
+name: Inspect saved studio timelines
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/studio-timelines.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  timelines:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            src
+            tools
+            tests
+      - name: Inspect the archived beat grid, timing and track ranges
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh run download 52661385181 -n takes-Wake -D takes
+          node <<'JS'
+          const fs=require('node:fs'),score=require('./src/score-kernel.js'),Midi=require('./src/mini-midi.cjs');
+          for(const name of ['legacy','studio','expressive']){
+            const file=fs.readFileSync('takes/'+name+'/source.mid'), meta=score.readMidiMeta(file);
+            const events=meta.tempos.filter(t=>t.bpm<3.58||t.bpm>1500);
+            const notes=new Midi(file).tracks.flatMap(t=>t.notes);
+            console.log('TIMELINE',name,meta.ppq,meta.tempos.length,events.length,JSON.stringify(events.slice(0,6)),Math.max(...[...meta.tempos,...meta.keys,...meta.meters].map(e=>e.tick)),Math.max(...notes.map(n=>n.time+n.duration)));
+          }
+          const beats=JSON.parse(fs.readFileSync('takes/cover/input.sheetsage.json')).beats;
+          console.log('BEATS',beats.length,beats.slice(0,5),beats.slice(-5));
+          JS
+          sudo apt-get update -qq
+          sudo apt-get install -y ffmpeg
+          ffmpeg -v error -f lavfi -i sine=frequency=220:duration=5 probe.wav
+          python -c "from tests.studio_compare import measure;print(measure('probe.wav'))"

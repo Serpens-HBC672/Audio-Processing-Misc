@@ -24,7 +24,8 @@ def measure(path):
     proc = subprocess.run(["ffmpeg", "-nostdin", "-i", path, "-af",
                            "loudnorm=I=-18:TP=-1:LRA=11:print_format=json", "-f", "null", "-"],
                           check=True, capture_output=True, text=True)
-    data = json.loads(proc.stderr[proc.stderr.rindex("{"):])
+    # Some FFmpeg versions append muxer statistics after the loudnorm object.
+    data, _ = json.JSONDecoder().raw_decode(proc.stderr[proc.stderr.rindex("{"):])
     loudness, peak = float(data["input_i"]), float(data["input_tp"])
     assert math.isfinite(loudness) and math.isfinite(peak)
     return loudness, peak
