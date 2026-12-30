@@ -1,0 +1,167 @@
+name: Kami no Manimani Full-Fidelity
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/kami-fidelity.yml']
+permissions:
+  contents: read
+  actions: read
+env:
+  TITLE: 神のまにまに
+  ARTIST: '初音ミク·鏡音リン & GUMI'
+  INPUT: 'tests/assets/MP3/神のまにまに - 初音ミク·鏡音リン & GUMI.mp3'
+  PIANO_GAME_LANGUAGE: ja
+  PIANO_TITLE_FONT: /tmp/title.otf
+  OMP_NUM_THREADS: '3'
+  MKL_NUM_THREADS: '3'
+  OPENBLAS_NUM_THREADS: '1'
+  PIP_DISABLE_PIP_VERSION_CHECK: '1'
+  PIP_NO_CACHE_DIR: '1'
+  HF_HUB_DISABLE_XET: '1'
+  PYTHONUNBUFFERED: '1'
+jobs:
+  analysis:
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: "24"
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: "3.12"
+      - name: Prepare Full-Fidelity with both instrument reviewers
+        run: |
+          test "$(git hash-object "$INPUT")" = dc4c82f6d30a68bf1e8c37a7dd044323932fbc3e
+          if ! command -v ffmpeg; then
+            sudo apt-get -o Acquire::Retries=3 update -qq
+            sudo apt-get install -y ffmpeg
+          fi
+          ffprobe -v error -show_entries format=duration:format_tags=title,artist "$INPUT"
+          cargo build --release --locked
+          target/release/piano choose --preset full-fidelity --verify-with yourmt3,transkun --device cpu --install --export midi
+      - name: Analyze entire song once
+        run: |
+          target/release/piano choose "$INPUT" --preset full-fidelity --verify-with yourmt3,transkun --device cpu --run --export midi -o takes
+          echo "$GITHUB_SHA" > takes/revision.txt
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: kami-analysis
+          if-no-files-found: error
+          path: |
+            takes/revision.txt
+            takes/*.json
+            takes/*.mid
+            takes/stems/*.mid
+            takes/cover/input.sheetsage.json
+            takes/yourmt3/*.mid
+            takes/transkun/*.json
+            takes/game/*.json
+            takes/rosvot/*.json
+  export:
+    needs: analysis
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: "24"
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: "3.12"
+      - name: Restore verified arrangement
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh run download "$GITHUB_RUN_ID" -n kami-analysis -D takes
+      - name: Set up engraving, samples and renderer
+        run: |
+          sudo apt-get -o Acquire::Retries=3 update -qq
+          sudo apt-get install -y fonts-noto-cjk poppler-utils libopengl0 libegl1 libgles2 libgl1 libxcomposite1 libxrandr2 libxtst6 libasound2t64 libpulse0 libnss3 libxkbcommon0 libxrender1 libxext6 libxi6 libxss1 libxcursor1 libxdamage1 libxfixes3 libx11-xcb1 libxcb-shape0 libxcb-xkb1 libxkbfile1 libxcb-randr0 libxcb-render0 libxinerama1 libsndfile1 libjack-jackd2-0 libpipewire-0.3-0t64 libportaudio2 libdbus-1-3 libxcb-cursor0 libxcb-icccm4 libxcb-image0 libxcb-keysyms1 libxcb-render-util0 libxcb-xinerama0 libxkbcommon-x11-0 xvfb xauth ffmpeg
+          pip install fonttools PyMuPDF
+          pyftsubset /usr/share/fonts/opentype/noto/NotoSerifCJK-Regular.ttc --font-number=0 --text="$TITLE $ARTIST" --output-file="$PIANO_TITLE_FONT"
+          npm ci --ignore-scripts --no-audit --no-fund
+          cargo build --release --locked
+          target/release/piano choose --preset engrave --install --device cpu --export xml
+      - name: Compare note data, level-match blind trials and inspect scores
+        env:
+          PIANO_PERF2SCORE_PYTHON: ${{ github.workspace }}/models/runtimes/inference-cpu/bin/python
+        run: python -m tests.studio_compare "$TITLE" "$ARTIST"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: blind-Kami
+          path: listening/*.flac
+          compression-level: 0
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: scores-and-data-Kami
+          path: |
+            comparison/*.json
+            comparison/*/*.json
+            comparison/*/*.mid
+            comparison/*/*.musicxml
+            comparison/*/*.pdf
+            takes/
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: performances-Kami
+          compression-level: 0
+          path: |
+            comparison/*/*.mp4
+            comparison/*/*.wav
+
+  archive:
+    needs: export
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: main
+          sparse-checkout: |
+            tests/assets/MIDI
+            tests/assets/MP4
+      - name: Publish only verified MIDI and MP4 assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh run download "$GITHUB_RUN_ID" -n scores-and-data-Kami -D data
+          gh run download "$GITHUB_RUN_ID" -n performances-Kami -D movies
+          cat data/comparison/summary.json
+          put() {
+            test -s "$1"
+            test "$(stat -c%s "$1")" -lt 104857600
+            if test -e "$2"; then cmp "$1" "$2"; else cp "$1" "$2"; fi
+            sha256sum "$2"
+            git add -f -- "$2"
+          }
+          m=tests/assets/MIDI/Kami-no-Manimani-Full-Fidelity
+          put data/takes/source.mid "$m-source.mid"
+          put data/takes/multitrack.mid "$m-multitrack.mid"
+          for mode in A B; do
+            label='A Playable'
+            if [ "$mode" = B ]; then label='B Complete'; fi
+            put "data/comparison/$mode/piano.mid" "$m-$mode.mid"
+            put "movies/$mode/piano.mp4" "tests/assets/MP4/$TITLE - $ARTIST - Full-Fidelity $label.mp4"
+          done
+          git diff --cached --quiet && exit 0
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -m "Archive Kami no Manimani Full-Fidelity MIDI and 1080p60 A/B videos"
+          for attempt in 1 2 3; do
+            git push origin HEAD:main && exit 0
+            git fetch origin main
+            git rebase FETCH_HEAD
+          done
+          exit 1
