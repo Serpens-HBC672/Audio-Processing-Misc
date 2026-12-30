@@ -36,7 +36,9 @@ def parse(argv):
     p.add_argument("--melody-mode", choices=("off", "report", "enhance"), help="Full-Lead 复核方式")
     style = p.add_mutually_exclusive_group()
     style.add_argument("--style", choices=profiles.STYLES)
-    style.add_argument("--compare-styles", type=lambda s:s.split(","), metavar="legacy,studio,expressive")
+    style.add_argument("--compare-styles", type=lambda s:s.split(","), metavar="legacy,fidelity")
+    p.add_argument("--verify-with", type=lambda s:s.split(","), metavar="yourmt3,transkun",
+                   help="可选的器乐交叉验证，仅用于 full-fidelity")
     p.add_argument("--reuse-analysis", type=Path, help="从上次输出目录复用相同录音的分析")
     for key in profiles.KEYS:
         p.add_argument("--" + key.replace("_", "-"), type=int if key == "seed" else float)
@@ -122,6 +124,8 @@ def command(a, route, score, python):
         args.append("--protect-vocals")
         if a.melody_mode:
             args.extend(["--melody-mode", a.melody_mode])
+    if a.verify_with:
+        args.extend(["--verify-with", ",".join(a.verify_with)])
     mode = performance(a, route)
     if mode == "playable":
         args.append("--playable")
@@ -150,11 +154,23 @@ def main(argv=None):
     route = PRESETS[selected]
     score = a.score or route.score
     mode = performance(a, route)
+    if selected == "full-fidelity":
+        if a.melody_mode == "off" or a.compare_styles or a.style not in (None, "fidelity"):
+            raise ValueError("full-fidelity 需要两路复核，仅使用 fidelity 风格。只检查可用 --melody-mode report")
+        a.style = "fidelity"
+    if "fidelity" in (a.compare_styles or [a.style]) and (not route.protect_vocals or a.melody_mode == "off"):
+        raise ValueError("fidelity 需要 full-fidelity 或启用人声复核的 full-lead")
+    extra = tuple(a.verify_with or ())
+    if extra and (selected != "full-fidelity" or len(set(extra)) != len(extra)
+                  or set(extra) - {"yourmt3", "transkun"} or ("transkun" in extra and a.device == "cuda")):
+        raise ValueError("仅 full-fidelity 支持 --verify-with yourmt3,transkun，Transkun 需要 CPU")
+    if extra:
+        print("器乐复核", ", ".join(extra))
     cover = route.model in profiles.COVER_MODELS
     if not cover and any(getattr(a,k) is not None for k in (*profiles.KEYS,"style","compare_styles","reuse_analysis")):
         raise ValueError("编曲参数仅适用于 Piano Cover V2")
     if a.melody_mode and not route.protect_vocals:
-        raise ValueError("--melody-mode 需要 full-lead")
+        raise ValueError("--melody-mode 需要 full-lead 或 full-fidelity")
     if mode == "raw" and a.melody_mode == "enhance":
         raise ValueError("raw 不允许力度增强")
     if cover:
@@ -164,7 +180,7 @@ def main(argv=None):
         route = replace(route, protect_vocals=False, label=PRESETS["full-vocal"].label, note="已禁用人声复核")
     if route.protect_vocals and a.source == "release" and (a.install or a.fetch):
         raise ValueError("GAME 和 ROSVOT 权重来自上游，请使用 --source auto")
-    names = stages(route, score)
+    names = stages(route, score) + extra
     if "game" in names and os.getenv("PIANO_GAME_LANGUAGE", "auto") not in {"auto", "ja", "zh", "en", "yue"}:
         raise ValueError("PIANO_GAME_LANGUAGE 必须为 auto、ja、zh、en 或 yue")
     if a.input and not a.input.name:
@@ -182,7 +198,7 @@ def main(argv=None):
     notation = bool(formats & {"xml", "pdf"})
     if cover and not notation and a.score is None:
         score = "kernel"
-        names = stages(route, score)
+        names = stages(route, score) + extra
     if score == "perf2score" and not notation:
         raise ValueError("Perf2Score 需要导出 xml 或 pdf，请调整 --export 或改用 --score kernel")
     print(f"[{selected}] {pipeline(route, score, a.raw, notation, mode, a.melody_mode)}")

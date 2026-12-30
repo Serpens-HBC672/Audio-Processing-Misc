@@ -1,0 +1,56 @@
+"""End-to-end checks with constructed isolated events, no inference downloads."""
+import json
+from pathlib import Path
+import subprocess
+import sys
+from tempfile import TemporaryDirectory
+
+
+def test(binary):
+    with TemporaryDirectory() as tmp:
+        root = Path(tmp)
+        source = root/"input.json"
+        guide = root/"guide.json"
+        vocal = [[64,0,.25],[66,.4,.25],[67,.8,.25]]
+        instrument = [[72,0,.25],[74,.4,.25],[76,.8,.25]]
+        evidence = dict(schema=3, game=vocal, rosvot=vocal, voice=[], sung=vocal,
+                        played=instrument, band=instrument, bass=[])
+        def note(p,t,d):
+            return dict(midi=p,start=t,dur=d,vel=.55 if p!=58 else .85)
+        original = dict(notes=sorted([note(*v) for v in [vocal[0],vocal[2],*instrument,[58,0,.25]]],
+                                    key=lambda n:(n["start"],n["midi"])), sustain=[dict(start=.82,end=.94)])
+        def run(name,*args):
+            source.write_text(json.dumps(original))
+            guide.write_text(json.dumps(evidence))
+            out = root/name
+            subprocess.run([binary,"convert",source,"--fidelity-guide",guide,"--export","midi,xml","-o",out,*args],check=True)
+            return [json.loads((out/f).read_text()) for f in ("piano.json","fidelity-report.json")]
+        for option in ("--raw","--melody-mode"):
+            a,r=run(option,option,*(["report"] if option=="--melody-mode" else []))
+            assert a["notes"]==original["notes"] and r["report_only"]
+        a,r=run("both")
+        assert r["before"]["vocal"]["missing"]==1 and r["after"]["vocal"]["unique"]==3
+        assert r["after"]["instrument"]["unique"]==3 and r["restored_before_reduction"]==1
+        assert a["sustain"]==original["sustain"]
+        assert [n["midi"] for n in a["notes"]]==[58,64,72,66,74,67,76]
+        assert a["notes"][1]["vel"]>.55 and a["notes"][2]["vel"]>.55
+        b,s=run("hands","--playable")
+        assert all(n["hand"] in ("left","right") for n in b["notes"])
+        assert s["after"]["vocal"]["unique"]==3
+        evidence["sung"]=[]
+        assert run("weak")[1]["restored_before_reduction"]==0
+        evidence.update(played=vocal,band=vocal,sung=vocal)
+        a,r=run("unison")
+        assert len(a["notes"])==7 and a["notes"][1]["vel"]<=.55+6/127+1e-8
+        original["notes"].insert(3,note(78,.4,.25))
+        assert run("octave")[1]["restored_before_reduction"]==0
+        original["notes"].insert(3,note(66,.4,.25))
+        assert run("ambiguous")[1]["before"]["vocal"]["ambiguous"]==1
+        evidence.update(game=[],rosvot=[],voice=[],sung=[])
+        a,r=run("instrumental")
+        assert r["after"]["instrument"]["anchors"]==3 and not r["after"]["vocal"]["anchors"]
+        print("Dual lead replay passed")
+
+
+if __name__ == "__main__":
+    test(sys.argv[1])

@@ -17,8 +17,8 @@ else:
 
 STYLES = {
     "legacy": dict(dynamics=1., density=1., fill=0., above=0., span=0.),
-    "studio": dict(dynamics=2., density=1., fill=1., above=-.5, span=1.),
-    "expressive": dict(dynamics=2., density=1.2, fill=2., above=0., span=1.5),
+    "fidelity": dict(dynamics=1., density=1., fill=-.5, above=0., span=0.,
+                     source_cfg=2.5, temperature=.8, top_p=.85),
 }
 DEFAULTS = dict(source_cfg=2., temperature=1., top_p=.9, seed=0)
 KEYS = (*DEFAULTS, *STYLES["legacy"])
@@ -94,6 +94,20 @@ def generate(model, out, device, opts, run, home, repo):
     review = bool(opts.get("review"))
     key = identity(out / "input.wav", model, device, review)
     paths = artifacts(model, review)
+    checks = opts.get("verify_with") or []
+    if "fidelity" in settings and (model != "tsumugi-vocal" or not review):
+        raise ValueError("Fidelity requires both voice and instrument observations")
+    if checks and ("fidelity" not in settings or len(set(checks)) != len(checks)
+                   or set(checks) - {"yourmt3","transkun"} or ("transkun" in checks and device == "cuda")):
+        raise ValueError("Invalid instrument verification settings")
+    if review:
+        key["checks"] = sorted(checks)
+        key["adapters"]["fidelity.py"] = digest(Path(__file__).with_name("fidelity.py"))
+        if "yourmt3" in checks:
+            key["weights"]["yourmt3"] = SOURCES["yourmt3"][2]
+        if "transkun" in checks:
+            key["adapters"]["transkun_piano.py"] = digest(Path(__file__).with_name("transkun_piano.py"))
+        paths.append("fidelity-guide.json")
     cache = opts.get("reuse_analysis")
     start = time.monotonic()
     if cache:
@@ -109,7 +123,9 @@ def generate(model, out, device, opts, run, home, repo):
         import sys
         start = time.monotonic()
         subprocess.run([sys.executable, Path(__file__).with_name("lead.py"), out, "--infer", device], check=True)
+        if checks:
+            subprocess.run([sys.executable, Path(__file__).with_name("fidelity.py"), out, device, *checks], check=True)
         timings["review"] = time.monotonic()-start
-    request = dict(styles=settings, timings=timings, cached=bool(cache), key=key, paths=paths)
+    request = dict(styles=settings, review=review, checks=checks, timings=timings, cached=bool(cache), key=key, paths=paths)
     write_json(out / "cover-request.json", request)
     run(Path(__file__).with_name("cover_generate.py").resolve(), home, out, cwd=repo)

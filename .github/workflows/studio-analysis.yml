@@ -1,9 +1,6 @@
 name: Studio shared analysis
 on:
   workflow_dispatch:
-  push:
-    branches: [main]
-    paths: ['.github/workflows/studio-analysis.yml']
 permissions:
   contents: read
 jobs:
@@ -56,7 +53,7 @@ jobs:
           mkdir result
           ffmpeg -nostdin -v error -i "$INPUT" -t 600 -map 0:a:0 -vn -ac 2 -ar 44100 -c:a pcm_s16le result/input.wav
           python tools/choose.py --preset full-lead --device cpu --install --export midi,wav
-      - name: Analyze once and generate three takes
+      - name: Analyze once and generate one shared fidelity arrangement
         run: |
           python - <<'PY'
           from tools import models, model_setup
@@ -65,7 +62,7 @@ jobs:
           _, env = model_setup.runtimes(("tsumugi-vocal","game","rosvot"), "cpu")
           os.environ.update(env)
           models.execute("tsumugi-vocal", Path("result").resolve(), "cpu",
-                         options={"review":True, "compare_styles":["legacy","studio","expressive"]})
+                         options={"review":True, "style":"fidelity"})
           PY
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         if: always()
@@ -75,7 +72,7 @@ jobs:
           path: |
             result/*.json
             result/*.mid
-            result/*/source.mid
+            result/stems/*.mid
             result/cover/input.sheetsage.json
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         if: always() && hashFiles('result/cover/input.frames.npy') != ''

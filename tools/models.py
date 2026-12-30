@@ -85,6 +85,7 @@ def execute(name, out, device, *, vocal_stem=None, options=None):
 
     # Verify even locally cached checkpoints before any upstream code loads them.
     if name in ("tsumugi-cover", "tsumugi-vocal"):
+        env["PIANO_KEEP_PIANO_STEM"] = "1" if "transkun" in ((options or {}).get("verify_with") or []) else "0"
         for component in ("tsumugi", "cover", "sheet"):
             fetch(component, offline=True)
         if device == "cuda":

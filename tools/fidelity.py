@@ -1,0 +1,72 @@
+"""Transport independent observations in recording seconds. Rust owns alignment and edits."""
+import json
+from pathlib import Path
+import shutil
+import subprocess
+import sys
+
+
+def evidence(out, annotation, score, checks):
+    from symusic import Score
+    from piano_cover.source import INSTRUMENTS, track_instrument
+
+    lanes = {k: [] for k in ("game", "rosvot", "voice", "sung", "played", "band", "bass",
+                              "yourmt3", "transkun")}
+    def add(lane, pitch, start, duration):
+        if 21 <= pitch <= 108 and 0 <= start < 600 and duration >= .055:
+            lanes[lane].append([int(pitch), float(start), float(min(duration, 601-start))])
+
+    def read(name):
+        for n in json.loads((out/name/"piano.json").read_text(encoding="utf8"))["notes"]:
+            add(name, n["midi"], n["start"], n["dur"])
+
+    for name in ("game", "rosvot"):
+        read(name)
+    for n in annotation["melody"]:
+        add("sung" if n["track"] == 0 else "played", n["pitch"], n["start"], n["end"]-n["start"])
+
+    def tracks(midi, source):
+        for t in midi.tracks:
+            kind = INSTRUMENTS[track_instrument(t.name)]
+            if t.is_drum or kind in {"drums", "choir", "vocal_harmony", "timpani", "sound_fx", "percussive_fx"}:
+                continue
+            if source == "voice" and kind != "melody":
+                continue
+            if source != "voice" and (kind == "melody" or "vocal" in t.name.lower()):
+                continue
+            lane = "bass" if source == "band" and kind.endswith("_bass") else source
+            for n in t.notes:
+                add(lane, n.pitch, n.time, n.duration)
+
+    tracks(score, "band")
+    # Never count the fused track as a second vote for SheetSage.
+    for path in sorted((out/"stems").glob("*_vocals.mid")):
+        tracks(Score(str(path)).to("second"), "voice")
+    if "yourmt3" in checks:
+        tracks(Score(str(out/"yourmt3/source.mid")).to("second"), "yourmt3")
+    if "transkun" in checks:
+        read("transkun")
+    print("Independent observations", {k: len(v) for k,v in lanes.items()}, flush=True)
+    return dict(schema=3, **lanes)
+
+
+def verify(out, device, checks):
+    import models
+    for name in checks:
+        folder = out/name
+        folder.mkdir()
+        if name == "yourmt3":
+            shutil.copyfile(out/"input.wav", folder/"input.wav")
+            try:
+                models.execute(name, folder, device)
+            finally:
+                (folder/"input.wav").unlink()
+        elif name == "transkun":
+            subprocess.run([models.interpreter(name), Path(__file__).with_name("transkun_piano.py"),
+                            out/"piano-stem.wav", folder/"piano.json"], check=True)
+        else:
+            raise ValueError("Unknown verifier")
+
+
+if __name__ == "__main__":
+    verify(Path(sys.argv[1]), sys.argv[2], sys.argv[3:])

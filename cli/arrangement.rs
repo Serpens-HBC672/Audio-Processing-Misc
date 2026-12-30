@@ -3,11 +3,14 @@ use std::path::PathBuf;
 
 #[derive(clap::Args, serde::Serialize, Default, PartialEq)]
 pub struct Cover {
-    /// V2 generation profile. Default: legacy until listening tests are complete.
-    #[arg(long, value_parser=["legacy","studio","expressive"], conflicts_with="compare_styles")]
-    style: Option<String>,
+    /// V2 generation profile. Default: legacy. Fidelity requires vocal review.
+    #[arg(long, value_parser=["legacy","fidelity"], conflicts_with="compare_styles")]
+    pub style: Option<String>,
+    /// Additional instrument checks on a fidelity run.
+    #[arg(long, value_delimiter=',', value_parser=["yourmt3","transkun"])]
+    pub verify_with: Vec<String>,
     /// Share analysis across multiple V2 takes in separate subdirectories.
-    #[arg(long, value_delimiter=',', value_parser=["legacy","studio","expressive"])]
+    #[arg(long, value_delimiter=',', value_parser=["legacy","fidelity"])]
     pub compare_styles: Vec<String>,
     #[arg(long)]
     reuse_analysis: Option<PathBuf>,

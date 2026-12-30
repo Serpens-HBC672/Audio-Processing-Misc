@@ -1,4 +1,4 @@
-"""Offline A/B/C/D comparison from one verified Full-Lead analysis."""
+"""Offline A/B comparison using the same verified Full-Fidelity arrangement."""
 import argparse
 import base64
 import json
@@ -116,20 +116,19 @@ def main():
     for name, expected in report["analysis"]["files"].items():
         if not name.endswith(".npy"):
             assert digest(root/name)==expected, name
-    for style,info in report["takes"].items():
-        assert digest(root/style/"source.mid")==info["sha256"]
+    source = root/"source.mid"
+    assert digest(source)==report["takes"]["fidelity"]["sha256"]
+    dual = root/"fidelity-guide.json"
+    assert dual.name in report["analysis"]["files"]
     out = Path("comparison")
     out.mkdir()
-    cfg = [("A","legacy",["--playable","--vocal-guide",guide]),
-           ("B","legacy",["--raw"]),
-           ("C","studio",["--vocal-guide",guide]),
-           ("D","expressive",["--vocal-guide",guide])]
+    cfg = [("A","fidelity",["--playable","--fidelity-guide",dual]),
+           ("B","fidelity",["--fidelity-guide",dual])]
     credits = ["--title",args.title,"--artist",args.artist]
     files = {}
     summary = {}
     for name,style,flags in cfg:
         take = out/name
-        source = root/style/"source.mid"
         run(args.binary,"convert",source,"-o",take,*flags,"--export","midi,wav")
         prior = Path("previous")/name
         if (prior/"piano.mp4").is_file() and (prior/"piano.wav").is_file() and digest(prior/"piano.wav")==digest(take/"piano.wav"):
@@ -140,14 +139,6 @@ def main():
                 "--height","1080","--fps","60",*credits)
             shutil.move(take/"video/piano.mp4",take/"piano.mp4")
         files[name]=take/"piano.wav"
-        if name in ("C","D"):
-            original = out/(name+"-original")
-            run(args.binary,"convert",source,"-o",original,"--raw","--export","midi,wav")
-            files[original.name]=original/"piano.wav"
-            before, after = (read(p/"piano.json") for p in (original,take))
-            assert before["sustain"]==after["sustain"]
-            for n,m in zip(before["notes"],after["notes"],strict=True):
-                assert 0 <= m.pop("vel")-n.pop("vel") <= 8/127+1e-8 and n==m
         summary[name]=stats(take, read(guide)["notes"])
         print("RESULT",name,summary[name],report["takes"][style]["metrics"])
     # Continue through engraving if the optional listening package fails.

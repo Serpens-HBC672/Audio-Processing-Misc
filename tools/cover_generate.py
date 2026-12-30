@@ -38,6 +38,9 @@ def main(home, out):
     annotation = json.loads(sheet.read_text(encoding="utf-8"))
     score = Score(str(midi)).to("second")
     timings["prepare"] = time.monotonic()-start
+    if job.get("review") and not job["cached"]:
+        from fidelity import evidence
+        write_json(out / "fidelity-guide.json", evidence(out, annotation, score, job["checks"]))
     analysis = dict(key=job["key"], files={p:digest(out / p) for p in job["paths"]})
     write_json(out / "analysis.json", analysis)
     report = dict(schema=1, analysis=analysis, cache_hit=job["cached"], seconds=timings,
@@ -50,6 +53,8 @@ def main(home, out):
         seed = values.pop("seed")
         torch.manual_seed(seed)
         params = CoverParams(**values)
+        if style == "fidelity" and source.grid is None:
+            params.onset_bias = 4.
         start = time.monotonic()
         print("Generating", style, values, flush=True)
         take, = generate_covers(model, source, params)

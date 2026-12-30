@@ -82,6 +82,9 @@ struct Job {
     /// Replay a lead-guide.json on the corresponding piano arrangement.
     #[arg(long)]
     vocal_guide: Option<PathBuf>,
+    /// Replay independent voice and instrument evidence on the same source MIDI.
+    #[arg(long, conflicts_with_all=["protect_vocals","vocal_guide"])]
+    fidelity_guide: Option<PathBuf>,
     #[arg(long, value_delimiter = ',', value_enum, default_value = "xml,wav,mp4")]
     export: Vec<Format>,
     /// First N seconds of audio/video. MIDI and JSON must already fit in 10 minutes.
@@ -218,16 +221,22 @@ impl Job {
         else { self.playability.as_deref().unwrap_or("studio") }
     }
     fn review(&self) -> bool {
-        (self.protect_vocals || self.vocal_guide.is_some()) && self.melody_mode.as_deref() != Some("off")
+        (self.protect_vocals || self.vocal_guide.is_some() || self.fidelity_guide.is_some()) && self.melody_mode.as_deref() != Some("off")
     }
     fn convert(&self, python: &str) -> Result<()> {
         let start = Instant::now();
         let cover = matches!(self.model, Model::TsumugiCover | Model::TsumugiVocal);
         ensure!(cover || self.cover == arrangement::Cover::default(), "Cover options need a Cover V2 model");
-        ensure!(self.melody_mode.is_none() || self.protect_vocals || self.vocal_guide.is_some(),
+        ensure!(self.melody_mode.is_none() || self.protect_vocals || self.vocal_guide.is_some() || self.fidelity_guide.is_some(),
                 "Melody mode requires --protect-vocals or --vocal-guide");
         ensure!(self.performance() != "raw" || self.melody_mode.as_deref() != Some("enhance"),
                 "Raw mode cannot enhance velocities");
+        let dual = self.cover.style.as_deref() == Some("fidelity");
+        let uses_dual = dual || self.cover.compare_styles.iter().any(|s| s == "fidelity");
+        ensure!(!uses_dual || (self.protect_vocals && self.review()), "Fidelity requires --protect-vocals");
+        ensure!(self.cover.verify_with.is_empty() || uses_dual, "--verify-with requires fidelity");
+        ensure!(self.device != "cuda" || !self.cover.verify_with.iter().any(|s| s == "transkun"),
+                "Transkun requires a CPU environment");
         let input = self.input.canonicalize().context("Input file missing")?;
         ensure!(input.is_file(), "Expected a local file");
         let suffix = input
@@ -257,8 +266,8 @@ impl Job {
             "--protect-vocals requires --model tsumugi-vocal"
         );
         ensure!(
-            self.vocal_guide.is_none() || symbolic,
-            "--vocal-guide requires the corresponding MIDI or note JSON"
+            (self.vocal_guide.is_none() && self.fidelity_guide.is_none()) || symbolic,
+            "Guide replay requires the corresponding MIDI or note JSON"
         );
         if self.device == "cuda" && !symbolic {
             ensure!(
@@ -328,11 +337,13 @@ impl Job {
         } else if self.protect_vocals {
             Some(out.join("lead-guide.json"))
         } else {
-            self.vocal_guide.clone()
+            self.vocal_guide.clone().or_else(|| self.fidelity_guide.clone())
         };
         let render = Instant::now();
         if self.cover.compare_styles.is_empty() {
-            self.finish(python, &source, &out, guide.as_deref())?;
+            let evidence = out.join("fidelity-guide.json");
+            self.finish(python, &source, &out, if dual { Some(&evidence) } else { guide.as_deref() },
+                        dual || self.fidelity_guide.is_some())?;
         } else {
             for style in &self.cover.compare_styles {
                 let take = out.join(style);
@@ -342,7 +353,10 @@ impl Job {
                         fs::copy(out.join(name), take.join(name))?;
                     }
                 }
-                self.finish(python, &take.join("source.mid"), &take, guide.as_deref())?;
+                let evidence = out.join("fidelity-guide.json");
+                self.finish(python, &take.join("source.mid"), &take,
+                            if style == "fidelity" { Some(&evidence) } else { guide.as_deref() },
+                            style == "fidelity")?;
             }
         }
         if cover {
@@ -358,7 +372,7 @@ impl Job {
         Ok(())
     }
 
-    fn finish(&self, python: &str, source: &Path, out: &Path, guide: Option<&Path>) -> Result<()> {
+    fn finish(&self, python: &str, source: &Path, out: &Path, guide: Option<&Path>, dual: bool) -> Result<()> {
         let xml = out.join("piano.musicxml");
         let playable = self.performance() == "playable";
         let guided = guide.is_some();
@@ -374,7 +388,7 @@ impl Job {
             .arg(&self.artist);
         if playable || guided {
             let report_only = self.performance() == "raw" || self.melody_mode.as_deref() == Some("report");
-            reduce::prepare(&mut prepare, guide, out, playable, report_only)?;
+            reduce::prepare(&mut prepare, guide, out, playable, report_only, dual)?;
         } else {
             run(&mut prepare)?;
         }

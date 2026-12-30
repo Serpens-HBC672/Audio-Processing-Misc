@@ -72,16 +72,22 @@ jobs:
           print({k:v for k,v in report.items() if k!="decisions"})
           print("Vocal events", review["game_notes"], review["rosvot_notes"], review["counts"])
           PY
-      - name: Reuse the exact analysis across three styles
+      - name: Reuse the exact analysis for fidelity and verify both hands and complete performance
         run: |
-          target/debug/piano choose mixed.wav --preset full-lead --device cpu --export midi --run --reuse-analysis result --compare-styles legacy,studio,expressive -o takes
+          target/debug/piano choose mixed.wav --preset full-lead --device cpu --export midi --run --reuse-analysis result --compare-styles legacy,fidelity -o takes
           cmp result/source.mid takes/legacy/source.mid
+          target/debug/piano convert takes/fidelity/source.mid --fidelity-guide takes/fidelity-guide.json --export midi -o dual
+          cmp dual/piano.mid takes/fidelity/piano.mid
+          cmp dual/fidelity-report.json takes/fidelity/fidelity-report.json
+          target/debug/piano choose mixed.wav --preset full-fidelity --device cpu --reuse-analysis result --export midi --run --playable -o hands
+          cmp takes/fidelity/source.mid hands/source.mid
+          test -s hands/fidelity-report.json
           test ! -e takes/vocals.wav
           python - <<'PY'
           import json
           from pathlib import Path
           report=json.loads(Path("takes/run.json").read_text())
-          assert report["cache_hit"] and len(report["takes"])==3
+          assert report["cache_hit"] and len(report["takes"])==2
           for name in report["takes"]:
               assert (Path("takes")/name/"piano.mid").stat().st_size
           PY
@@ -94,6 +100,9 @@ jobs:
             result/analysis.json
             result/run.json
             takes/run.json
+            takes/fidelity-guide.json
+            takes/fidelity/fidelity-report.json
+            hands/fidelity-report.json
             takes/*/*.mid
             result/lead-report.json
             result/lead-guide.json

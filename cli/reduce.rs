@@ -1,6 +1,7 @@
 //! Two-hand reduction for the CLI. Keep source indices so the MIDI bridge
 //! can preserve articulation, track/channel metadata and arbitrary user fields.
 mod guide;
+mod fidelity;
 use anyhow::{ensure, Context, Result};
 use serde::Deserialize;
 use std::io::{BufRead, BufReader, BufWriter, Read, Write};
@@ -177,7 +178,7 @@ fn select(notes: &mut [Attack], lead: &[bool], lookahead: bool) -> Selection {
 
 // Exchange one bounded JSON line with the existing import/export process. No
 // temporary note files or extra subprocess. Drop stdin before waiting for exit.
-pub fn prepare(command: &mut Command, guide: Option<&Path>, out: &Path, playable: bool, report_only: bool) -> Result<()> {
+pub fn prepare(command: &mut Command, guide: Option<&Path>, out: &Path, playable: bool, report_only: bool, dual: bool) -> Result<()> {
     let mut child = command
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
@@ -196,6 +197,13 @@ pub fn prepare(command: &mut Command, guide: Option<&Path>, out: &Path, playable
                 && notes.iter().all(|n| (21..=108).contains(&n.pitch)),
             "Invalid note count or keyboard range"
         );
+        if let Some(path) = guide.filter(|_| dual) {
+            let result = fidelity::process(&notes, path, out, playable, report_only)?;
+            let mut writer = BufWriter::new(child.stdin.take().unwrap());
+            serde_json::to_writer(&mut writer, &result)?;
+            writer.flush()?;
+            return Ok(());
+        }
         let mut velocities: Vec<_> = notes.iter().map(|n| n.velocity).collect();
         if let Some(path) = guide {
             if !playable || report_only {

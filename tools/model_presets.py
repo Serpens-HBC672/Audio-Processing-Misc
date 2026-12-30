@@ -48,6 +48,10 @@ PRESETS = {
                         "Tsumugi + SheetSage2 → Piano Cover V2 → GAME / ROSVOT 复核",
                         "单主唱混音，复用分离人声，共识旋律复核与力度增强。仅非商用，使用 --source auto",
                         "perf2score", protect_vocals=True),
+    "full-fidelity": Preset("cover", "tsumugi-vocal",
+                            "Tsumugi + SheetSage2 + GAME / ROSVOT → Cover V2 → 人声与器乐双线复核",
+                            "保留两条旋律并检查局部漏音，默认不简化。仅非商用，使用 --source auto",
+                            "perf2score", protect_vocals=True),
     "etude": Preset("cover", "etude", "Etude + Demucs", "需手动配置分轨缓存和检查点，非商用"),
     "midi": Preset("score", "", "直接读取音符", "跳过音频转录，保留已有演奏", playable=False),
     "engrave": Preset("score", "", "直接读取音符", "跳过音频转录，神经网络制谱，约 442 MB，仅非商用", "perf2score", False),
@@ -100,7 +104,7 @@ def pipeline(preset, score, raw=False, notation=True, mode=None, melody=None):
         if mode == "raw" or melody == "report":
             steps.append("旋律报告")
         else:
-            steps.append("主旋律保护" if mode == "playable" else "主旋律力度增强")
+            steps.append("双线保护与局部修复" if preset is PRESETS["full-fidelity"] else "主旋律保护" if mode == "playable" else "主旋律力度增强")
     if mode == "playable":
         steps.append("双手简化")
     elif preset.model in ("tsumugi-cover", "tsumugi-vocal"):

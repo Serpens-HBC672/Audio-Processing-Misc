@@ -39,6 +39,19 @@ def keep_fusion(result, out):
     if len(vocals) != 1:
         raise RuntimeError(f"Expected one separated vocal stem, found {len(vocals)}")
     shutil.copyfile(vocals[0], out / "vocals.wav")
+    # The worker may remove its scratch tree after returning. Keep the independent
+    # pre-fusion tracks as well as the selected vocal track for reproducible review.
+    stems = out / "stems"
+    stems.mkdir()
+    for path in Path(result["stem_midi_dir"]).glob("*.mid"):
+        shutil.copyfile(path, stems / path.name)
+    if os.getenv("PIANO_KEEP_PIANO_STEM") == "1":
+        piano, = Path(result["stem_dir"]).rglob("*_piano.wav")
+        import soundfile as sf
+        rate = sf.info(piano).samplerate
+        if rate != 44100:
+            raise ValueError("Expected 44100 Hz piano stem")
+        sf.write(out / "piano-stem.wav", sf.read(piano, dtype="float32")[0], rate, subtype="PCM_16")
     (out / "vocal-fusion.json").write_text(
         json.dumps(result["vocal_melody_fusion"], default=str, indent=2), encoding="utf-8")
 

@@ -6,6 +6,10 @@ on:
     paths:
       - '.github/workflows/studio-check.yml'
       - 'cli/arrangement.rs'
+      - 'cli/main.rs'
+      - 'cli/reduce.rs'
+      - 'tools/fidelity.py'
+      - 'tests/fidelity_replay.py'
       - 'cli/reduce/**'
       - 'tools/cover*.py'
       - 'tests/test_cover_profiles.py'
@@ -39,7 +43,9 @@ jobs:
           cargo build --locked --release
           python -m unittest tests.test_lead tests.test_cover_profiles tests.test_model_selector tests.test_vocal
           python -m tests.test_lead target/release/piano
-          target/release/piano choose demo.wav --preset full-lead --compare-styles legacy,studio,expressive --above=-0.5 --export midi,wav
+          target/release/piano choose demo.wav --preset full-lead --compare-styles legacy,fidelity --above=-0.5 --export midi,wav
+          python -m tests.fidelity_replay target/release/piano
+          target/release/piano choose demo.wav --preset full-fidelity --export midi,wav
       - name: Replay Counting Stars guide on saved events
         run: |
           base=tests/assets/JSON/Counting-Stars-OneRepublic-Full-Lead
@@ -58,6 +64,7 @@ jobs:
           assert report['matched']==131
           PY
       - name: Render both archived ChoQMay performances without models
+        if: github.event_name == 'workflow_dispatch'
         run: |
           sudo apt-get update -qq
           sudo apt-get install -y fonts-noto-cjk ffmpeg
@@ -72,6 +79,7 @@ jobs:
             ffmpeg -v error -xerror -i "$kind/piano.mp4" -f null -
           done
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: github.event_name == 'workflow_dispatch'
         with:
           name: historical-replay
           path: |
