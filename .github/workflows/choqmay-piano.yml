@@ -2,9 +2,6 @@ name: ChoQMay piano video
 
 on:
   workflow_dispatch:
-  push:
-    branches: [main]
-    paths: ['.github/workflows/choqmay-piano.yml']
 
 permissions:
   contents: read
@@ -60,7 +57,7 @@ jobs:
       - name: Separate the six stems and arrange for two hands
         run: |
           set -eo pipefail
-          target/release/piano choose "$INPUT" --preset full --device cpu --run --export midi,xml -o full 2>&1 | grep -v '^@@notes '
+          target/release/piano choose "$INPUT" --preset full --playable --device cpu --run --export midi,xml -o full 2>&1 | grep -v '^@@notes '
       - name: Compare the direct transcription with Full
         run: |
           target/release/piano convert "$INPUT" --model basic-pitch --export midi -o direct
@@ -108,11 +105,27 @@ jobs:
           ffmpeg -v error -xerror -i piano.mp4 -an -f null -
           sha256sum piano.mp4
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: ChoQMay-video-inputs
+          path: |
+            full/*.mid
+            full/*.json
+            full/*.musicxml
+            full/cover/input.sheetsage.json
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: ChoQMay-1080p60
           path: piano.mp4
           if-no-files-found: error
           retention-days: 14
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always() && hashFiles('full/cover/input.frames.npy') != ''
+        with:
+          name: ChoQMay-features
+          path: full/cover/input.frames.npy
+          retention-days: 14
+
   save:
     needs: render
     if: github.ref == 'refs/heads/main' && github.repository == 'Serpens-HBC672/Audio-Processing-Misc'

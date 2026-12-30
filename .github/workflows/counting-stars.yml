@@ -7,9 +7,6 @@ on:
         description: 'Optional previous comparison run ID to re-engrave without inference'
         type: string
         required: false
-  push:
-    branches: [main]
-    paths: ['.github/workflows/counting-stars.yml']
 
 permissions:
   contents: read
@@ -58,9 +55,6 @@ jobs:
           RUN_ID: ${{ inputs.reuse_run }}
           GH_TOKEN: ${{ github.token }}
         run: |
-          if [ "$GITHUB_EVENT_NAME" = push ]; then
-            RUN_ID="$(git log -1 --format='%(trailers:key=Reuse-Run,valueonly)' HEAD)"
-          fi
           if [ -n "$RUN_ID" ]; then
             [[ "$RUN_ID" =~ ^[0-9]+$ ]]
             test "$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN_ID" --jq '.path + ":" + .head_branch + ":" + .conclusion')" = '.github/workflows/counting-stars.yml:main:success'
@@ -143,7 +137,21 @@ jobs:
           if-no-files-found: error
           path: |
             result/piano.*
+            result/source.mid
+            result/multitrack.mid
+            result/game/source.mid
+            result/rosvot/source.mid
+            result/vocal-fusion.json
+            result/analysis.json
+            result/run.json
+            result/cover/input.sheetsage.json
             result/lead-report.json
             result/lead-guide.json
             result/vocal-review.json
             video/piano.mp4
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always() && hashFiles('result/cover/input.frames.npy') != ''
+        with:
+          name: Counting-Stars-features-${{ matrix.preset }}
+          retention-days: 14
+          path: result/cover/input.frames.npy

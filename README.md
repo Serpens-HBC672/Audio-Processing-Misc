@@ -37,7 +37,7 @@ cargo build --release --locked
 
 [模型权重 Release](https://github.com/Serpens-HBC672/Audio-Processing-Misc/releases/tag/models-v1) 提供 MR-MT3、Tsumugi、Piano Cover V2、SheetSage2 和 Perf2Score 的固定权重与配置。Basic Pitch 随仓库提供。选择器按需取文件，可使用 [19 套方案、依赖和使用条件](docs/model-selector.md) 中的命令直接运行。完整改编还需独立的分轨等资源。
 
-[人声转录与校对](docs/model-selector.md#单独检查人声)可使用 GAME Large、ROSVOT 和 VocalParse，首次按需从上游取权重。已有独唱文件可直接试下面的命令。只有混音时可用 `full-vocal` 导出人声轨，原有 `full` 保持不变。单主唱混音可用 [full-lead](docs/model-selector.md#单主唱混音的旋律保护) 复核同一条分离人声，在双手简化时优先保留钢琴编曲中已匹配的主旋律。
+[人声转录与校对](docs/model-selector.md#单独检查人声)可使用 GAME Large、ROSVOT 和 VocalParse，首次按需从上游取权重。已有独唱文件可直接试下面的命令。只有混音时可用 `full-vocal` 导出人声轨，Full 系列默认保留原始复音。单主唱混音可用 [full-lead](docs/model-selector.md#单主唱混音的旋律保护) 复核同一条分离人声，在伴奏较强时轻微提升唯一匹配的旋律音。通过 [编曲风格与演奏方式](docs/model-selector.md#编曲风格与演奏方式) 选择 `--style studio`、复用特征或开启 `--playable` 双手简化。
 
 ~~~sh
 ./target/release/piano choose vocals.wav --preset vocal-check --install --run --seconds 15 --export midi,xml

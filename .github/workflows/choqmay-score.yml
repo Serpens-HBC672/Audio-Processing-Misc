@@ -2,9 +2,6 @@ name: ChoQMay piano score
 
 on:
   workflow_dispatch:
-  push:
-    branches: [main]
-    paths: ['.github/workflows/choqmay-score.yml']
 
 permissions:
   contents: read
@@ -48,7 +45,7 @@ jobs:
       - name: Run the original Full model chain through MusicXML (no video)
         run: |
           set -eo pipefail
-          target/release/piano --python "$(command -v python)" choose "$INPUT" --preset full --device cpu --run --export midi,xml -o full 2>&1 | grep -v '^@@notes '
+          target/release/piano --python "$(command -v python)" choose "$INPUT" --preset full --playable --device cpu --run --export midi,xml -o full 2>&1 | grep -v '^@@notes '
       - name: Verify score, set title and performer metadata, and retain MIDI
         run: |
           python - <<'PY'
@@ -104,6 +101,8 @@ jobs:
             full/piano.json
             full/multitrack.mid
             full/source.mid
+            full/analysis.json
+            full/run.json
             full/cover/input.sheetsage.json
           if-no-files-found: error
           retention-days: 14
@@ -126,6 +125,13 @@ jobs:
           path: full/piano.pdf
           if-no-files-found: error
           retention-days: 14
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always() && hashFiles('full/cover/input.frames.npy') != ''
+        with:
+          name: ChoQMay-features
+          path: full/cover/input.frames.npy
+          retention-days: 14
+
   save:
     needs: score
     if: github.ref == 'refs/heads/main' && github.repository == 'Serpens-HBC672/Audio-Processing-Misc'

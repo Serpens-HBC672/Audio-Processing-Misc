@@ -1,0 +1,101 @@
+name: Studio listening comparison
+on:
+  workflow_run:
+    workflows: ['Studio shared analysis']
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      analysis_run:
+        description: 'Successful Studio shared analysis run ID on main'
+        required: true
+        type: string
+permissions:
+  actions: read
+  contents: read
+jobs:
+  export:
+    if: github.event_name == 'workflow_dispatch' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_repository.full_name == github.repository)
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - song: Counting
+            title: Counting Stars
+            artist: OneRepublic
+          - song: ChoQMay
+            title: 貴方の恋人になりたい
+            artist: チョーキューメイ
+          - song: Wake
+            title: Wake (Live)
+            artist: Hillsong Young & Free
+    env:
+      PIANO_TITLE_FONT: /tmp/title.otf
+      TITLE: ${{ matrix.title }}
+      ARTIST: ${{ matrix.artist }}
+      OMP_NUM_THREADS: '3'
+      MKL_NUM_THREADS: '3'
+      OPENBLAS_NUM_THREADS: '1'
+      PIP_DISABLE_PIP_VERSION_CHECK: '1'
+      PIP_NO_CACHE_DIR: '1'
+      HF_HUB_DISABLE_XET: '1'
+      PYTHONUNBUFFERED: '1'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: "24"
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: "3.12"
+      - name: Retrieve existing arrangements
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_ID: ${{ inputs.analysis_run || github.event.workflow_run.id }}
+        run: |
+          [[ "$RUN_ID" =~ ^[0-9]+$ ]]
+          test "$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN_ID" --jq '.path + ":" + .head_branch + ":" + .conclusion + ":" + .head_repository.full_name')" = ".github/workflows/studio-analysis.yml:main:success:$GITHUB_REPOSITORY"
+          gh run download "$RUN_ID" -n "takes-${{ matrix.song }}" -D takes
+          test -s takes/run.json
+      - name: Set up engraving, samples and renderer
+        run: |
+          sudo apt-get -o Acquire::Retries=3 update -qq
+          sudo apt-get install -y fonts-noto-cjk poppler-utils libopengl0 libegl1 libgles2 libgl1 libxcomposite1 libxrandr2 libxtst6 libasound2t64 libpulse0 libnss3 libxkbcommon0 libxrender1 libxext6 libxi6 libxss1 libxcursor1 libxdamage1 libxfixes3 libx11-xcb1 libxcb-shape0 libxcb-xkb1 libxkbfile1 libxcb-randr0 libxcb-render0 libxinerama1 libsndfile1 libjack-jackd2-0 libpipewire-0.3-0t64 libportaudio2 libdbus-1-3 libxcb-cursor0 libxcb-icccm4 libxcb-image0 libxcb-keysyms1 libxcb-render-util0 libxcb-xinerama0 libxkbcommon-x11-0 xvfb xauth ffmpeg
+          pip install fonttools PyMuPDF
+          pyftsubset /usr/share/fonts/opentype/noto/NotoSerifCJK-Regular.ttc --font-number=0 --text="$TITLE $ARTIST" --output-file="$PIANO_TITLE_FONT"
+          npm ci --ignore-scripts --no-audit --no-fund
+          cargo build --release --locked
+          target/release/piano choose --preset engrave --install --device cpu --export xml
+      - name: Compare note data, level-match blind trials and inspect scores
+        env:
+          PIANO_PERF2SCORE_PYTHON: ${{ github.workspace }}/models/runtimes/inference-cpu/bin/python
+        run: python -m tests.studio_compare "$TITLE" "$ARTIST"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: blind-${{ matrix.song }}
+          path: listening/*.flac
+          compression-level: 0
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: scores-and-data-${{ matrix.song }}
+          path: |
+            comparison/*.json
+            comparison/*/*.json
+            comparison/*/*.mid
+            comparison/*/*.musicxml
+            comparison/*/*.pdf
+            takes/
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: performances-${{ matrix.song }}
+          compression-level: 0
+          path: |
+            comparison/*/*.mp4
+            comparison/*/*.wav
