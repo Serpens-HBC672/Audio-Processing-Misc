@@ -53,7 +53,7 @@ jobs:
         run: |
           set -eu
           target/debug/piano choose mixed.wav --preset full-lead --device cpu --export midi,xml --run -o result
-          target/debug/piano convert result/source.mid --playable --vocal-guide result/lead-guide.json --export midi -o replay
+          target/debug/piano convert result/source.mid --vocal-guide result/lead-guide.json --export midi -o replay
           cmp result/piano.mid replay/piano.mid
           cmp result/lead-report.json replay/lead-report.json
           python - <<'PY'
@@ -68,15 +68,33 @@ jobs:
           report = json.loads((root/"lead-report.json").read_text())
           review = json.loads((root/"vocal-review.json").read_text())
           assert report["eligible"] == review["eligible"]
-          assert report["final"]["lead"] >= report["baseline"]["lead"]
+          assert report["source_notes"] == len(json.loads((root/"piano.json").read_text())["notes"])
           print({k:v for k,v in report.items() if k!="decisions"})
           print("Vocal events", review["game_notes"], review["rosvot_notes"], review["counts"])
+          PY
+      - name: Reuse the exact analysis across three styles
+        run: |
+          target/debug/piano choose mixed.wav --preset full-lead --device cpu --export midi --run --reuse-analysis result --compare-styles legacy,studio,expressive -o takes
+          cmp result/source.mid takes/legacy/source.mid
+          test ! -e takes/vocals.wav
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          report=json.loads(Path("takes/run.json").read_text())
+          assert report["cache_hit"] and len(report["takes"])==3
+          for name in report["takes"]:
+              assert (Path("takes")/name/"piano.mid").stat().st_size
           PY
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         if: always()
         with:
           name: synthetic-lead-review
           path: |
+            result/*.mid
+            result/analysis.json
+            result/run.json
+            takes/run.json
+            takes/*/*.mid
             result/lead-report.json
             result/lead-guide.json
             result/vocal-review.json

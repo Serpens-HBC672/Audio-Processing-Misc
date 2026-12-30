@@ -177,7 +177,7 @@ fn select(notes: &mut [Attack], lead: &[bool], lookahead: bool) -> Selection {
 
 // Exchange one bounded JSON line with the existing import/export process. No
 // temporary note files or extra subprocess. Drop stdin before waiting for exit.
-pub fn prepare(command: &mut Command, guide: Option<&Path>, out: &Path) -> Result<()> {
+pub fn prepare(command: &mut Command, guide: Option<&Path>, out: &Path, playable: bool, report_only: bool) -> Result<()> {
     let mut child = command
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
@@ -196,14 +196,22 @@ pub fn prepare(command: &mut Command, guide: Option<&Path>, out: &Path) -> Resul
                 && notes.iter().all(|n| (21..=108).contains(&n.pitch)),
             "Invalid note count or keyboard range"
         );
-        let result = match guide {
-            Some(path) => guide::apply(&notes, path, out)?,
-            None => reduce(&mut notes),
+        let mut velocities: Vec<_> = notes.iter().map(|n| n.velocity).collect();
+        if let Some(path) = guide {
+            if !playable || report_only {
+                velocities = guide::velocities(&notes, path, out, !report_only)?;
+            }
+        }
+        let result: Vec<_> = if playable {
+            let selected = match guide {
+                Some(path) if !report_only => guide::apply(&notes, path, out)?,
+                _ => reduce(&mut notes),
+            };
+            eprintln!("Two-hand reduction, dropped: {}", notes.len() - selected.len());
+            selected.into_iter().map(|(i,hand,dur)| (i,Some(hand),dur,velocities[i])).collect()
+        } else {
+            notes.iter().enumerate().map(|(i,n)| (i,None,n.duration,velocities[i])).collect()
         };
-        eprintln!(
-            "Two-hand reduction, dropped: {}",
-            notes.len() - result.len()
-        );
         let mut writer = BufWriter::new(child.stdin.take().unwrap());
         serde_json::to_writer(&mut writer, &result)?;
         writer.flush()?;

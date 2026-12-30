@@ -70,7 +70,7 @@ class SelectorTests(unittest.TestCase):
         with patch.object(setup, "acquire") as acquire:
             for args in (["x.mid", "--preset", "band"], ["x.mp4", "--preset", "engrave"],
                          ["--preset", "quick", "--device", "cuda"],
-                         ["--preset", "full", "--export", "wav"], ["--preset", "voice"]):
+                         ["--preset", "full", "--export", "wav", "--score", "perf2score"], ["--preset", "voice"]):
                 with self.assertRaises(ValueError):
                     choose.main([*args, "--install"])
             acquire.assert_not_called()

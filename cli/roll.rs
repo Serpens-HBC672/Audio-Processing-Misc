@@ -143,10 +143,9 @@ impl Roll {
             {
                 let (index, note) = notes.next().unwrap();
                 let pitch = usize::from(note.midi - 21);
-                let side = match note.hand.as_deref() {
-                    None => 0,
-                    Some("left") => 1,
-                    Some("right") => 2,
+                let side = match note.display_hand() {
+                    "left" => 1,
+                    "right" => 2,
                     _ => 3,
                 };
                 visible.push(Event {

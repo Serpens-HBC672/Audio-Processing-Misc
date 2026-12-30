@@ -6,7 +6,7 @@ GOALS = {
     "solo": "钢琴独奏或混音里的钢琴",
     "melody": "人声或清晰乐器旋律",
     "band": "多乐器混音，保留原始多轨 MIDI",
-    "cover": "将整首歌改编成双手钢琴",
+    "cover": "钢琴编曲（双手简化可选）",
     "score": "已有 MIDI / 音符 JSON，直接制谱或重放",
 }
 
@@ -46,7 +46,7 @@ PRESETS = {
                          "实验性混音改编，保留 vocals.wav 与融合报告，约 3.73 GB，另需分轨，仅非商用", "perf2score"),
     "full-lead": Preset("cover", "tsumugi-vocal",
                         "Tsumugi + SheetSage2 → Piano Cover V2 → GAME / ROSVOT 复核",
-                        "单主唱混音，复用分离人声，仅保护编曲中已有的共识音。仅非商用，使用 --source auto",
+                        "单主唱混音，复用分离人声，共识旋律复核与力度增强。仅非商用，使用 --source auto",
                         "perf2score", protect_vocals=True),
     "etude": Preset("cover", "etude", "Etude + Demucs", "需手动配置分轨缓存和检查点，非商用"),
     "midi": Preset("score", "", "直接读取音符", "跳过音频转录，保留已有演奏", playable=False),
@@ -90,10 +90,21 @@ def collect(table, names):
     return tuple(dict.fromkeys(item for name in names for item in table.get(name, ())))
 
 
-def pipeline(preset, score, raw=False, notation=True):
+def pipeline(preset, score, raw=False, notation=True, mode=None, melody=None):
     steps = [preset.label]
-    if preset.playable and not raw:
-        steps.append("主旋律保护与双手简化" if preset.protect_vocals else "双手简化")
+    if mode is None:
+        mode = "studio" if preset.model in ("tsumugi-cover", "tsumugi-vocal") else "playable" if preset.playable else "raw"
+    if raw:
+        mode = "raw"
+    if preset.protect_vocals and melody != "off":
+        if mode == "raw" or melody == "report":
+            steps.append("旋律报告")
+        else:
+            steps.append("主旋律保护" if mode == "playable" else "主旋律力度增强")
+    if mode == "playable":
+        steps.append("双手简化")
+    elif preset.model in ("tsumugi-cover", "tsumugi-vocal"):
+        steps.append("原始编曲" if mode == "raw" else "完整编曲")
     if notation:
         steps.append("Perf2Score（仅非商用）" if score == "perf2score" else "内置制谱")
     return " → ".join(steps)

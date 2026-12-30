@@ -50,8 +50,8 @@ if (playable==='native') {
   let response='';
   process.stdin.setEncoding('utf8');
   for await (const chunk of process.stdin) response+=chunk;
-  notes=JSON.parse(response).map(([i,hand,dur])=>({
-    ...notes[i], hand:hand===0?'left':'right', dur
+  notes=JSON.parse(response).map(([i,hand,dur,vel])=>({
+    ...notes[i], hand:hand==null?notes[i].hand:(hand===0?'left':'right'), dur, vel
   }));
 } else if(playable==='true') {
   const analysis=(await import('../src/analysis.cjs')).default;

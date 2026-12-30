@@ -1,4 +1,5 @@
 //! Repository-local command. Engines run as separate processes and exchange files.
+mod arrangement;
 mod download;
 mod engines;
 mod engraving;
@@ -65,13 +66,21 @@ struct Job {
     #[arg(long, value_enum, default_value = "basic-pitch")]
     model: Model,
     /// Apply the two-hand reduction after transcription (or on MIDI/JSON import).
-    #[arg(long)]
+    #[arg(long, conflicts_with_all=["raw","playability"])]
     playable: bool,
+    #[arg(long, conflicts_with="playability")]
+    raw: bool,
+    #[arg(long, value_parser=["studio","playable","raw"])]
+    playability: Option<String>,
+    #[arg(long, value_parser=["enhance","report","off"])]
+    melody_mode: Option<String>,
+    #[command(flatten)]
+    cover: arrangement::Cover,
     /// Run GAME and ROSVOT on the existing Tsumugi vocal stem before reduction.
-    #[arg(long, requires = "playable", conflicts_with = "vocal_guide")]
+    #[arg(long, conflicts_with = "vocal_guide")]
     protect_vocals: bool,
     /// Replay a lead-guide.json on the corresponding piano arrangement.
-    #[arg(long, requires = "playable")]
+    #[arg(long)]
     vocal_guide: Option<PathBuf>,
     #[arg(long, value_delimiter = ',', value_enum, default_value = "xml,wav,mp4")]
     export: Vec<Format>,
@@ -136,6 +145,12 @@ struct Note {
     vel: f32,
     hand: Option<String>,
 }
+impl Note {
+    // Colour the two registers when a single MIDI track has no hand information.
+    fn display_hand(&self) -> &str {
+        self.hand.as_deref().unwrap_or(if self.midi < 60 { "left" } else { "right" })
+    }
+}
 #[derive(Deserialize)]
 struct Pedal {
     start: f64,
@@ -198,7 +213,21 @@ impl Job {
     fn has(&self, f: Format) -> bool {
         self.export.contains(&f)
     }
+    fn performance(&self) -> &str {
+        if self.playable { "playable" } else if self.raw { "raw" }
+        else { self.playability.as_deref().unwrap_or("studio") }
+    }
+    fn review(&self) -> bool {
+        (self.protect_vocals || self.vocal_guide.is_some()) && self.melody_mode.as_deref() != Some("off")
+    }
     fn convert(&self, python: &str) -> Result<()> {
+        let start = Instant::now();
+        let cover = matches!(self.model, Model::TsumugiCover | Model::TsumugiVocal);
+        ensure!(cover || self.cover == arrangement::Cover::default(), "Cover options need a Cover V2 model");
+        ensure!(self.melody_mode.is_none() || self.protect_vocals || self.vocal_guide.is_some(),
+                "Melody mode requires --protect-vocals or --vocal-guide");
+        ensure!(self.performance() != "raw" || self.melody_mode.as_deref() != Some("enhance"),
+                "Raw mode cannot enhance velocities");
         let input = self.input.canonicalize().context("Input file missing")?;
         ensure!(input.is_file(), "Expected a local file");
         let suffix = input
@@ -245,7 +274,7 @@ impl Job {
         fs::create_dir(&self.out).context("Choose a NEW directory under an existing parent")?;
         let out = self.out.canonicalize()?;
         let prefix = out.join("source");
-        let xml = out.join("piano.musicxml");
+        let mut decode_seconds = 0.;
         let source = if symbolic {
             input
         } else {
@@ -282,36 +311,70 @@ impl Job {
                     ]))?;
                 prefix.with_extension("json")
             } else {
+                let timer = Instant::now();
                 media::decode(&input, &out.join("input.wav"), self.seconds)?;
-                run(Command::new(python)
-                    .args(["tools/models.py", name])
-                    .arg(&out)
-                    .arg(&self.device))?;
+                decode_seconds = timer.elapsed().as_secs_f64();
+                let mut worker = Command::new(python);
+                worker.args(["tools/models.py", name]).arg(&out).arg(&self.device);
+                if cover {
+                    worker.arg(self.cover.request(self.review())?);
+                }
+                run(&mut worker)?;
                 prefix.with_extension("mid")
             }
         };
+        let guide = if !self.review() {
+            None
+        } else if self.protect_vocals {
+            Some(out.join("lead-guide.json"))
+        } else {
+            self.vocal_guide.clone()
+        };
+        let render = Instant::now();
+        if self.cover.compare_styles.is_empty() {
+            self.finish(python, &source, &out, guide.as_deref())?;
+        } else {
+            for style in &self.cover.compare_styles {
+                let take = out.join(style);
+                if self.score == "perf2score" {
+                    fs::create_dir(take.join("cover"))?;
+                    for name in ["cover/input.sheetsage.json", "multitrack.mid"] {
+                        fs::copy(out.join(name), take.join(name))?;
+                    }
+                }
+                self.finish(python, &take.join("source.mid"), &take, guide.as_deref())?;
+            }
+        }
+        if cover {
+            let path = out.join("run.json");
+            let mut report: serde_json::Value = serde_json::from_slice(&fs::read(&path)?)?;
+            report["seconds"]["decode"] = decode_seconds.into();
+            report["seconds"]["export"] = render.elapsed().as_secs_f64().into();
+            report["seconds"]["total"] = start.elapsed().as_secs_f64().into();
+            report["playability"] = self.performance().into();
+            report["review"] = self.review().into();
+            fs::write(path, serde_json::to_vec_pretty(&report)?)?;
+        }
+        Ok(())
+    }
+
+    fn finish(&self, python: &str, source: &Path, out: &Path, guide: Option<&Path>) -> Result<()> {
+        let xml = out.join("piano.musicxml");
+        let playable = self.performance() == "playable";
+        let guided = guide.is_some();
         let kernel = self.score == "kernel" && (self.has(Format::Xml) || self.has(Format::Pdf));
         let mut prepare = Command::new("node");
         prepare
             .arg("tools/prepare.mjs")
             .arg(source)
             .arg(&out)
-            .arg(if self.playable { "native" } else { "false" })
+            .arg(if playable || guided { "native" } else { "false" })
             .arg(kernel.to_string())
             .arg(&self.title)
             .arg(&self.artist);
-        if self.playable {
-            let guide = if self.protect_vocals {
-                run(Command::new(python)
-                    .arg("tools/lead.py")
-                    .arg(&out)
-                    .arg("--infer")
-                    .arg(&self.device))?;
-                Some(out.join("lead-guide.json"))
-            } else {
-                self.vocal_guide.clone()
-            };
-            reduce::prepare(&mut prepare, guide.as_deref(), &out)?;
+        if playable || guided {
+            let report_only = self.performance() == "raw" || self.melody_mode.as_deref() == Some("report");
+            reduce::prepare(&mut prepare, guide, out, playable, report_only)?;
         } else {
             run(&mut prepare)?;
         }
@@ -352,7 +415,7 @@ impl Job {
             samples::mix(&song, shift, frames as usize * 44100 / fps as usize, &wav)?;
             eprintln!("Sample mix {:.2}s", start.elapsed().as_secs_f64());
             if movie {
-                self.movie(&out, &song, shift, frames, fps)?;
+                self.movie(out, &song, shift, frames, fps)?;
                 if !self.has(Format::Wav) {
                     fs::remove_file(wav)?;
                 }
@@ -431,7 +494,7 @@ impl Job {
                         n.start + shift + n.dur,
                         n.midi,
                         n.vel,
-                        n.hand.as_deref().unwrap_or(""),
+                        n.display_hand(),
                     )
                 })
                 .collect();

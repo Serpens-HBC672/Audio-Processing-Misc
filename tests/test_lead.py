@@ -31,8 +31,8 @@ class LeadTests(unittest.TestCase):
             with redirect_stdout(out):
                 choose.main(["song.wav", "--preset", "full-lead", "--export", "xml"])
             self.assertIn("--protect-vocals", out.getvalue())
-            self.assertIn("--playable", out.getvalue())
-            for bad in (["--raw"], ["--source", "release"]):
+            self.assertIn("--playability studio", out.getvalue())
+            for bad in (["--raw","--melody-mode","enhance"], ["--source", "release"]):
                 with self.assertRaises(ValueError):
                     choose.main(["--preset", "full-lead", "--install", *bad])
             fetch.assert_not_called()
@@ -95,6 +95,14 @@ def replay(binary):
             subprocess.run([binary, "convert", source, "--export", "midi,xml", "-o", target, *args], check=True)
             return [n["midi"] for n in json.loads((target / "piano.json").read_text())["notes"]]
 
+        assert convert("studio", src, "--vocal-guide", guide_file) == [40, 65, 88]
+        assert convert("raw", src, "--raw", "--vocal-guide", guide_file) == [40, 65, 88]
+        original = json.loads(src.read_text())["notes"]
+        assert json.loads((root/"raw/piano.json").read_text())["notes"] == original
+        enhanced = json.loads((root/"studio/piano.json").read_text())["notes"]
+        assert enhanced[1]["vel"] > original[1]["vel"]
+        enhanced[1]["vel"] = original[1]["vel"]
+        assert enhanced == original
         assert convert("base", src, "--playable") == [40, 88]
         assert convert("guided", src, "--playable", "--vocal-guide", guide_file) == [40, 65]
         report = json.loads((root / "guided/lead-report.json").read_text())

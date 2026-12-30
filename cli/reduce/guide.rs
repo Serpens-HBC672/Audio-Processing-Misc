@@ -55,7 +55,8 @@ fn stats(notes: &[Attack], kept: &Selection, marks: &[bool]) -> Stats {
 
 // Compare both directions. A repeated note near a boundary is not an invitation
 // to guess which attack belongs to the singer.
-fn align(notes: &[Attack], cues: &[Cue]) -> Result<(Vec<bool>, Vec<Option<usize>>)> {
+fn align(notes: &[Attack], cues: &[Cue], octave: bool) -> Result<(Vec<bool>, Vec<Option<usize>>, Vec<usize>)> {
+    let mut multiplicity = Vec::new();
     let mut counts = vec![0; notes.len()];
     let mut links = Vec::new();
     let mut previous_end = 0.0;
@@ -77,12 +78,13 @@ fn align(notes: &[Attack], cues: &[Cue]) -> Result<(Vec<bool>, Vec<Option<usize>
                 break;
             }
             let overlap = n.end().min(previous_end) - n.start.max(cue.start);
-            if n.pitch == cue.midi && n.duration >= 0.06 && overlap >= 0.5 * n.duration.min(cue.dur) {
+            if (n.pitch == cue.midi || octave && n.pitch.abs_diff(cue.midi) == 12) && n.duration >= 0.06 && overlap >= 0.5 * n.duration.min(cue.dur) {
                 counts[i] += 1;
                 candidates += 1;
                 only = Some(i);
             }
         }
+        multiplicity.push(candidates);
         links.push(if candidates == 1 { only } else { None });
     }
     let mut marks = vec![false; notes.len()];
@@ -95,7 +97,7 @@ fn align(notes: &[Attack], cues: &[Cue]) -> Result<(Vec<bool>, Vec<Option<usize>
             }
         }
     }
-    Ok((marks, links))
+    Ok((marks, links, multiplicity))
 }
 
 fn present(kept: &Selection, len: usize) -> Vec<bool> {
@@ -107,7 +109,7 @@ fn present(kept: &Selection, len: usize) -> Vec<bool> {
 }
 
 fn evaluate(notes: &[Attack], cues: &[Cue]) -> Result<(Selection, serde_json::Value)> {
-    let (marks, links) = align(notes, cues)?;
+    let (marks, links, _) = align(notes, cues, false)?;
     let baseline = reduce(&mut notes.to_vec());
     let original = present(&baseline, notes.len());
     let before = stats(notes, &baseline, &marks);
@@ -155,11 +157,16 @@ fn evaluate(notes: &[Attack], cues: &[Cue]) -> Result<(Selection, serde_json::Va
     Ok((best, report))
 }
 
-pub(super) fn apply(notes: &[Attack], path: &Path, out: &Path) -> Result<Selection> {
+fn read(path: &Path) -> Result<Guide> {
     let meta = fs::metadata(path)?;
     ensure!(meta.is_file() && meta.len() <= 4 * 1024 * 1024, "Invalid guide file");
     let data: Guide = serde_json::from_slice(&fs::read(path)?)?;
     ensure!(data.schema == 1 && data.notes.len() <= 30000, "Unsupported guide");
+    Ok(data)
+}
+
+pub(super) fn apply(notes: &[Attack], path: &Path, out: &Path) -> Result<Selection> {
+    let data = read(path)?;
     let (kept, report) = evaluate(notes, &data.notes)?;
     eprintln!(
         "Vocal guide: {} eligible, {} matched, retained {} -> {} ({})",
@@ -168,6 +175,56 @@ pub(super) fn apply(notes: &[Attack], path: &Path, out: &Path) -> Result<Selecti
     );
     serde_json::to_writer_pretty(fs::File::create_new(out.join("lead-report.json"))?, &report)?;
     Ok(kept)
+}
+
+// Calculate every gain from the unmodified input. Ambiguous matches are
+// useful diagnostics but may be a bass doubling or accompaniment.
+fn studio(notes: &[Attack], cues: &[Cue], enhance: bool) -> Result<(Vec<f64>, serde_json::Value)> {
+    let (lead, links, counts) = align(notes, cues, true)?;
+    let mut velocities: Vec<f64> = notes.iter().map(|n| n.velocity).collect();
+    let mut decisions = Vec::with_capacity(cues.len());
+    let (mut exact, mut top, mut matched, mut changed) = (0, 0, 0, 0);
+    for ((cue, link), count) in cues.iter().zip(links).zip(counts) {
+        let Some(i) = link else {
+            let action = if count == 0 { "missing" } else { "ambiguous" };
+            decisions.push(json!({"time":cue.start, "midi":cue.midi, "action":action, "candidates":count}));
+            continue;
+        };
+        let note = notes[i];
+        let mut highest = note.pitch;
+        let mut loudest = 0.;
+        let first = notes.partition_point(|n| n.start < note.start - 0.022);
+        for (j, other) in notes.iter().enumerate().skip(first) {
+            if other.start > note.start + 0.022 { break; }
+            highest = highest.max(other.pitch);
+            if !lead[j] && other.pitch > 55 && other.velocity > loudest {
+                loudest = other.velocity;
+            }
+        }
+        matched += 1;
+        exact += usize::from(note.pitch == cue.midi);
+        top += usize::from(highest == note.pitch);
+        if enhance && note.pitch > 55 && loudest >= note.velocity {
+            velocities[i] = (loudest + 6./127.).min(note.velocity + 8./127.).min(1.);
+        }
+        let boosted = velocities[i] > note.velocity;
+        changed += usize::from(boosted);
+        decisions.push(json!({"time":cue.start, "midi":cue.midi, "source_index":i,
+            "shift": i16::from(note.pitch)-i16::from(cue.midi), "top":highest==note.pitch,
+            "action":if boosted {"boosted"} else {"unchanged"},
+            "before":note.velocity, "after":velocities[i]}));
+    }
+    let ratio = |n:usize| if cues.is_empty() {None} else {Some(n as f64 / cues.len() as f64)};
+    Ok((velocities,json!({"schema":2,"strategy":if enhance {"enhance"} else {"report"},
+        "eligible":cues.len(),"source_notes":notes.len(),"matched":matched,"boosted":changed,
+        "unique_exact_rate":ratio(exact),"unique_octave_rate":ratio(matched),
+        "unique_top_rate":ratio(top),"decisions":decisions})))
+}
+
+pub(super) fn velocities(notes: &[Attack], path: &Path, out: &Path, enhance: bool) -> Result<Vec<f64>> {
+    let (values, report) = studio(notes, &read(path)?.notes, enhance)?;
+    serde_json::to_writer_pretty(fs::File::create_new(out.join("lead-report.json"))?, &report)?;
+    Ok(values)
 }
 
 #[cfg(test)]
@@ -179,6 +236,21 @@ mod tests {
     fn cue(start: f64) -> Cue {
         Cue { midi: 65, start, dur: 0.45 }
     }
+    #[test]
+    fn studio_only_adjusts_unambiguous_non_bass_velocity() {
+        let notes = [note(40,0.), note(62,0.), note(77,0.)];
+        let (v, report) = studio(&notes, &[cue(65,0.)], true).unwrap();
+        assert_eq!(report["boosted"], 1);
+        assert_eq!(&v[..2], &[0.8, 0.8]);
+        assert!((v[2]-0.8-6./127.).abs()<1e-8);
+        for cues in [vec![], vec![cue(40,0.)], vec![cue(70,0.)]] {
+            assert_eq!(studio(&notes,&cues,true).unwrap().0, vec![0.8;3]);
+        }
+        assert_eq!(studio(&notes,&[cue(65,0.)],false).unwrap().0, vec![0.8;3]);
+        let doubled = [note(65,0.), note(77,0.), note(80,0.)];
+        assert_eq!(studio(&doubled,&[cue(65,0.)],true).unwrap().1["decisions"][0]["action"],"ambiguous");
+    }
+
     #[test]
     fn melody_beats_high_decoration_without_losing_bass() {
         let chord = [note(40, 0.), note(65, 0.), note(88, 0.)];

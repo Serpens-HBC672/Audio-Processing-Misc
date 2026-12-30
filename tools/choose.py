@@ -7,10 +7,10 @@ import subprocess
 import sys
 
 if __package__:
-    from . import model_setup as setup
+    from . import model_setup as setup, cover_profiles as profiles
     from .model_presets import GOALS, PRESETS, MANUAL, SYMBOLIC, options, pipeline, stages
 else:
-    import model_setup as setup
+    import model_setup as setup, cover_profiles as profiles
     from model_presets import GOALS, PRESETS, MANUAL, SYMBOLIC, options, pipeline, stages
 
 
@@ -29,7 +29,19 @@ def parse(argv):
                    default=os.getenv("PIANO_PDF_ENGINE", "musescore"))
     p.add_argument("--title", default="")
     p.add_argument("--artist", default="")
-    p.add_argument("--raw", action="store_true", help="关闭双手简化")
+    hands = p.add_mutually_exclusive_group()
+    hands.add_argument("--raw", action="store_true", help="无简化、无力度调整")
+    hands.add_argument("--playable", action="store_true", help="应用双手简化")
+    hands.add_argument("--playability", choices=("studio", "playable", "raw"))
+    p.add_argument("--melody-mode", choices=("off", "report", "enhance"), help="Full-Lead 复核方式")
+    style = p.add_mutually_exclusive_group()
+    style.add_argument("--style", choices=profiles.STYLES)
+    style.add_argument("--compare-styles", type=lambda s:s.split(","), metavar="legacy,studio,expressive")
+    p.add_argument("--reuse-analysis", type=Path, help="从上次输出目录复用相同录音的分析")
+    for key in profiles.KEYS:
+        p.add_argument("--" + key.replace("_", "-"), type=int if key == "seed" else float)
+    p.add_argument("--height", choices=("540","720","1080"))
+    p.add_argument("--fps", choices=("24","30","60"))
     p.add_argument("--source", choices=("auto", "release", "upstream"), default="auto",
                    help="选择模型权重来源，不影响代码和 Python 包来源")
     mode = p.add_mutually_exclusive_group()
@@ -82,6 +94,18 @@ def select(a, interactive):
     return prompt(menu, "选择处理方案") if len(menu) > 1 else next(iter(menu))
 
 
+def performance(a, route):
+    if a.raw:
+        return "raw"
+    if a.playable:
+        return "playable"
+    if a.playability:
+        return a.playability
+    if route.model in profiles.COVER_MODELS:
+        return "studio"
+    return "playable" if route.playable else "raw"
+
+
 def command(a, route, score, python):
     binary = os.environ.get("PIANO_CLI", "target/release/piano" + (".exe" if os.name == "nt" else ""))
     args = [binary, "--python", python, "convert", str(a.input.resolve()), "-o", str(a.out),
@@ -94,10 +118,21 @@ def command(a, route, score, python):
         args.append("--artist=" + a.artist)
     if route.model:
         args.extend(["--model", route.model])
-    if route.protect_vocals:
+    if route.protect_vocals and a.melody_mode != "off":
         args.append("--protect-vocals")
-    if route.playable and not a.raw:
+        if a.melody_mode:
+            args.extend(["--melody-mode", a.melody_mode])
+    mode = performance(a, route)
+    if mode == "playable":
         args.append("--playable")
+    elif route.model in profiles.COVER_MODELS:
+        args.extend(["--playability", mode])
+    for key in (*profiles.KEYS, "style", "reuse_analysis", "height", "fps"):
+        value = getattr(a, key)
+        if value is not None:
+            args.append("--" + key.replace("_", "-") + "=" + str(value))
+    if a.compare_styles:
+        args.extend(["--compare-styles", ",".join(a.compare_styles)])
     return args
 
 
@@ -114,8 +149,19 @@ def main(argv=None):
         return
     route = PRESETS[selected]
     score = a.score or route.score
-    if route.protect_vocals and a.raw:
-        raise ValueError("full-lead 需要双手简化。未简化的编曲会保存在 source.mid，或使用 full-vocal --raw")
+    mode = performance(a, route)
+    cover = route.model in profiles.COVER_MODELS
+    if not cover and any(getattr(a,k) is not None for k in (*profiles.KEYS,"style","compare_styles","reuse_analysis")):
+        raise ValueError("编曲参数仅适用于 Piano Cover V2")
+    if a.melody_mode and not route.protect_vocals:
+        raise ValueError("--melody-mode 需要 full-lead")
+    if mode == "raw" and a.melody_mode == "enhance":
+        raise ValueError("raw 不允许力度增强")
+    if cover:
+        print("编曲参数", profiles.profiles(vars(a)), "· 演奏", mode)
+    if a.melody_mode == "off":
+        from dataclasses import replace
+        route = replace(route, protect_vocals=False, label=PRESETS["full-vocal"].label, note="已禁用人声复核")
     if route.protect_vocals and a.source == "release" and (a.install or a.fetch):
         raise ValueError("GAME 和 ROSVOT 权重来自上游，请使用 --source auto")
     names = stages(route, score)
@@ -134,12 +180,12 @@ def main(argv=None):
     if not formats <= {"midi", "xml", "pdf", "wav", "mp4"}:
         raise ValueError("--export 中含有未知格式")
     notation = bool(formats & {"xml", "pdf"})
-    if route.protect_vocals and not notation and a.score is None:
+    if cover and not notation and a.score is None:
         score = "kernel"
         names = stages(route, score)
     if score == "perf2score" and not notation:
         raise ValueError("Perf2Score 需要导出 xml 或 pdf，请调整 --export 或改用 --score kernel")
-    print(f"[{selected}] {pipeline(route, score, a.raw, notation)}")
+    print(f"[{selected}] {pipeline(route, score, a.raw, notation, mode, a.melody_mode)}")
     print(route.note, "·", setup.weight_state(names))
     print("设备", a.device, "· 导出", a.export, "· 目录", a.out or "未指定")
     if interactive:
