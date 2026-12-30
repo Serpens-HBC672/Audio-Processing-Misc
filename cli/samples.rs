@@ -6,12 +6,12 @@ use symphonia::core::{audio::SampleBuffer, errors::Error, io::MediaSourceStream,
 
 const RATE: usize = 44100;
 const BLOCK: usize = 4096;
-struct Sample {
-    rate: u32,
-    pcm: Vec<f32>,
+pub(crate) struct Sample {
+    pub(crate) rate: u32,
+    pub(crate) pcm: Vec<f32>,
 }
 impl Sample {
-    fn load(key: u8) -> Result<Self> {
+    pub(crate) fn load(key: u8) -> Result<Self> {
         let name = match key % 12 {
             0 => "C",
             3 => "Ds",

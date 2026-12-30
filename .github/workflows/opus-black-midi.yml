@@ -1,0 +1,63 @@
+name: Opus Black MIDI
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/opus-black-midi.yml']
+permissions:
+  contents: read
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    env:
+      INPUT: 'tests/assets/MIDI/Opus - Pi - 3.14 Million Notes - Black MIDI - TSMB2.midi'
+      OUT: Opus-Pi-TSMB2-128keys-1080p60.mp4
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            cli
+            samples
+            tests/assets/MIDI
+            tools
+            src
+            docs
+      - name: Verify input and build
+        run: |
+          test "$(git hash-object "$INPUT")" = a78838b7cd3f6d466022bc54eb6b5fba745c6124
+          if ! command -v ffmpeg; then
+            sudo apt-get -o Acquire::Retries=3 update -qq
+            sudo apt-get install -y ffmpeg
+          fi
+          cargo test --locked --bin piano
+          cargo build --release --locked
+      - name: Render all pitches with isolated Black MIDI settings
+        run: |
+          /usr/bin/time -v target/release/piano black-midi "$INPUT" --keys 128 -o "$OUT" | tee stats
+          grep -F 'notes=3141592 groups=28' stats
+          grep -F 'drawn=3141592' stats
+      - name: Decode the full movie and inspect levels and frames
+        run: |
+          ffmpeg -nostdin -v error -xerror -i "$OUT" -f null -
+          ffmpeg -nostdin -i "$OUT" -vn -af volumedetect -f null - 2>&1 | tail -12
+          python - <<'PY'
+          import base64,json,os,subprocess
+          out=os.environ['OUT']
+          streams=json.loads(subprocess.check_output(['ffprobe','-v','error','-show_streams','-of','json',out]))['streams']
+          v,a=streams
+          print(os.stat(out).st_size,v['duration'],v['nb_frames'],a['duration'])
+          assert (v['width'],v['height'],v['r_frame_rate'],v['codec_name'],a['codec_name'])==(1920,1080,'60/1','h264','aac')
+          assert 197<float(v['duration'])<198 and abs(float(v['duration'])-float(a['duration']))<.1
+          for t in [8,38,80,115,151,174,190]:
+              data=subprocess.check_output(['ffmpeg','-v','error','-ss',str(t),'-i',out,'-frames:v','1','-vf','scale=640:-2','-f','image2pipe','-c:v','mjpeg','-'])
+              b=base64.b64encode(data).decode()
+              for i in range(0,len(b),6000): print('AUDIT',t,b[i:i+6000])
+          PY
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: Opus-Pi-1080p60
+          compression-level: 0
+          if-no-files-found: error
+          path: ${{ env.OUT }}

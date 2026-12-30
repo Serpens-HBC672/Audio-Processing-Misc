@@ -1,5 +1,6 @@
 //! Repository-local command. Engines run as separate processes and exchange files.
 mod arrangement;
+mod black;
 mod download;
 mod engines;
 mod engraving;
@@ -32,6 +33,8 @@ struct Cli {
 }
 #[derive(Subcommand)]
 enum Action {
+    /// Render a dense piano MIDI directly, with track colors and no particles.
+    BlackMidi(black::Options),
     /// Manage the portable MuseScore Studio cache.
     Engines {
         #[command(subcommand)]
@@ -196,6 +199,7 @@ fn main() -> Result<()> {
         );
     }
     match cli.command {
+        Action::BlackMidi(options) => black::render(options),
         Action::Engines { command } => engines::manage(command),
         Action::Doctor => engines::doctor(),
         Action::Pdf(print) => print.export(&cli.python),
