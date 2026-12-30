@@ -37,6 +37,13 @@ def test(binary):
         b,s=run("hands","--playable")
         assert all(n["hand"] in ("left","right") for n in b["notes"])
         assert s["after"]["vocal"]["unique"]==3
+        # No backing notes: a loud instrumental response must not bury the singer.
+        original["notes"][0]["vel"]=.20
+        original["notes"][2]["vel"]=.90
+        duet,r=run("duet")
+        assert duet["notes"][1]["vel"]>.55 and duet["notes"][2]["vel"]==.90
+        original["notes"][0]["vel"]=.85
+        original["notes"][2]["vel"]=.55
         evidence["sung"]=[]
         assert run("weak")[1]["restored_before_reduction"]==0
         evidence.update(played=vocal,band=vocal,sung=vocal)

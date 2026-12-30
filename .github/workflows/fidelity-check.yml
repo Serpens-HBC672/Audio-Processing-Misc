@@ -1,0 +1,68 @@
+name: Full-Fidelity mixed excerpt
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/fidelity-check.yml']
+
+permissions:
+  contents: read
+
+jobs:
+  cpu:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      PIANO_GAME_LANGUAGE: ja
+      INPUT: 'tests/assets/MP3/貴方の恋人になりたい(想成为你的恋人) - チョーキューメイ.mp3'
+      OMP_NUM_THREADS: '3'
+      MKL_NUM_THREADS: '3'
+      OPENBLAS_NUM_THREADS: '1'
+      PIP_DISABLE_PIP_VERSION_CHECK: '1'
+      PIP_NO_CACHE_DIR: '1'
+      HF_HUB_DISABLE_XET: '1'
+      PYTHONUNBUFFERED: '1'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            cli
+            tools
+            src
+            docs/releases
+            tests/assets/MP3
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: "24"
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: "3.12"
+      - name: Verify the recording and prepare CPU workers
+        run: |
+          test "$(git hash-object "$INPUT")" = 'ff4231ce737b9106b988a874294e0d42e1c91c11'
+          if ! command -v ffmpeg; then
+            sudo apt-get -o Acquire::Retries=3 update -qq
+            sudo apt-get install -y ffmpeg
+          fi
+          cargo build --locked
+          target/debug/piano choose --preset full-fidelity --device cpu --install --export midi
+      - name: Check both roles on the first 40 seconds without publishing the recording
+        run: |
+          target/debug/piano choose "$INPUT" --preset full-fidelity --device cpu --seconds 40 --run --export midi -o complete
+          target/debug/piano convert complete/source.mid --fidelity-guide complete/fidelity-guide.json --playable --export midi -o hands
+          python - <<'PY'
+          from collections import Counter
+          from pathlib import Path
+          import json
+          for folder in ("complete","hands"):
+              report=json.loads((Path(folder)/"fidelity-report.json").read_text())
+              print(folder, "counts",report["before"]["notes"],report["after"]["notes"])
+              for role in ("vocal","instrument","bass"):
+                  data=report["after"][role]
+                  print(folder,role,{k:v for k,v in data.items() if k!="windows"})
+                  print("actions",dict(Counter(d["action"] for d in report["decisions"] if d["role"]==role)))
+              assert report["after"]["vocal"]["unique"]>0
+              assert report["after"]["instrument"]["unique"]>0
+          PY

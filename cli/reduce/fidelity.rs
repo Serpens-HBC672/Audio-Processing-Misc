@@ -67,20 +67,20 @@ fn path(tracks: &[(&'static str, &[Event])], vocal: bool) -> Vec<Anchor> {
         for &event in track {
             if !vocal && event.0 < 48 { continue; }
             let mut votes = vec![];
-            let mut tight = 0;
+            let mut tight = vec![];
             for &(name, other) in tracks {
                 if let Some(hit) = near(other, event) {
                     votes.push(name);
-                    if (hit.1-event.1).abs() <= 0.04 { tight += 1; }
+                    if (hit.1-event.1).abs() <= 0.04 { tight.push(name); }
                 }
             }
             if votes.len() < 2 { continue; }
             // Accompaniment agreement alone is not evidence of a foreground line.
             if !vocal && !votes.contains(&"played") && !votes.contains(&"transkun") { continue; }
-            let strong = tight >= 3 && if vocal {
-                votes.contains(&"game") && votes.contains(&"rosvot")
+            let strong = tight.len() >= 3 && if vocal {
+                tight.contains(&"game") && tight.contains(&"rosvot")
             } else {
-                votes.contains(&"played") && votes.contains(&"band")
+                tight.contains(&"played") && tight.contains(&"band")
             };
             candidates.push(Anchor { event, votes, tight: strong });
         }
@@ -228,10 +228,15 @@ pub(super) fn process(notes: &[Attack], file: &Path, out: &Path, playable: bool,
                     let n = notes[j];
                     row["source_index"] = json!(j);
                     row["before"] = json!(n.velocity);
-                    // Respond only to local masking by non-lead notes. A unison
-                    // shared by both roles gets the larger gain, never their sum.
-                    let mask = nearby(notes,n.start,0.030).filter(|&q| !protected[q] && notes[q].pitch>48)
-                        .map(|q|notes[q].velocity).fold(0.,f64::max);
+                    // Relative balance, never a fixed target volume. Allow the other
+                    // line to remain louder, but protect a masked line even in duets.
+                    // A shared key receives the larger change rather than their sum.
+                    let mask = nearby(notes,n.start,0.030)
+                        .filter(|&q| q!=j && notes[q].pitch>48)
+                        .map(|q| {
+                            let margin = if !protected[q] {0.} else if k==0 {9.} else {15.};
+                            notes[q].velocity - margin/127.
+                        }).fold(0.,f64::max);
                     if !report_only && mask >= n.velocity && n.pitch>=48 {
                         let cap = if k==0 {6.} else {4.};
                         let target = (mask+3./127.).min(n.velocity+cap/127.).min(1.);
