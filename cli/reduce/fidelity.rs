@@ -134,9 +134,48 @@ fn nearby(notes: &[Attack], t: f64, tolerance: f64) -> impl Iterator<Item=usize>
 }
 
 #[derive(Clone, Copy, PartialEq)]
-enum Match { Unique(usize), Ambiguous, Missing }
+enum Match { Unique(usize), Context(usize), Ambiguous, Missing }
 
-fn align(notes: &[Attack], anchors: &[Anchor]) -> Vec<Match> {
+// Only a bracketed, consistent register can resolve a doubled vocal attack.
+// Do not propagate guesses, shift existing keys, or use these links for repairs.
+fn vocal_context(notes: &[Attack], anchors: &[Anchor], links: &mut [Match], counts: &[usize]) {
+    let strict = links.to_vec();
+    for (i,a) in anchors.iter().enumerate() {
+        if strict[i] != Match::Ambiguous { continue; }
+        let Event(p,t,d) = a.event;
+        let mut shifts = vec![];
+        let mut sides = 0;
+        for direction in [-1isize,1] {
+            let mut k = i;
+            while let Some(j) = k.checked_add_signed(direction) {
+                if j>=anchors.len() { break; }
+                let Event(q,u,_) = anchors[j].event;
+                if (u-t).abs()>4. || (anchors[k].event.1-u).abs()>1.25 { break; }
+                if let Match::Unique(n) = strict[j] {
+                    shifts.push(i16::from(notes[n].pitch)-i16::from(q));
+                    sides |= if j<i {1} else {2};
+                }
+                k = j;
+            }
+        }
+        if sides!=3 || shifts.len()<3 || !shifts.iter().all(|s| *s==shifts[0]) { continue; }
+        let choices: Vec<_> = nearby(notes,t,0.08).filter(|&j| {
+            let n = notes[j];
+            matches!(p.abs_diff(n.pitch),0|12) && agrees(t,d,n.start,n.duration)
+        }).collect();
+        if choices.len()!=2 { continue; }
+        let (x,y) = (choices[0],choices[1]);
+        if counts[x]!=1 || counts[y]!=1 || notes[x].pitch.abs_diff(notes[y].pitch)!=12
+            || (notes[x].start-notes[y].start).abs()>0.03 { continue; }
+        for j in choices {
+            if i16::from(notes[j].pitch)-i16::from(p)==shifts[0] && (notes[j].start-t).abs()<=0.05 {
+                links[i] = Match::Context(j);
+            }
+        }
+    }
+}
+
+fn align(notes: &[Attack], anchors: &[Anchor], vocal: bool) -> Vec<Match> {
     let mut count = vec![0; notes.len()];
     let mut links = vec![];
     for a in anchors {
@@ -156,11 +195,13 @@ fn align(notes: &[Attack], anchors: &[Anchor]) -> Vec<Match> {
             if count[j] > 1 { *link = Match::Ambiguous; }
         }
     }
+    if vocal { vocal_context(notes,anchors,&mut links,&count); }
     links
 }
 
-fn coverage(notes: &[Attack], anchors: &[Anchor]) -> Value {
-    let matches = align(notes,anchors);
+fn coverage(notes: &[Attack], anchors: &[Anchor], vocal: bool) -> Value {
+    let matches = align(notes,anchors,vocal);
+    let contextual = matches.iter().filter(|m| matches!(m,Match::Context(_))).count();
     let (mut exact,mut matched,mut ambiguous) = (0,0,0);
     let mut offsets = vec![];
     let mut bins = std::collections::BTreeMap::<usize,[usize;2]>::new();
@@ -171,7 +212,7 @@ fn coverage(notes: &[Attack], anchors: &[Anchor]) -> Value {
         let Event(p,t,_) = a.event;
         let bin = bins.entry((t/5.) as usize).or_default();
         bin[0] += 1;
-        if let Match::Unique(j) = m {
+        if let Match::Unique(j) | Match::Context(j) = m {
             bin[1] += 1;
             matched += 1;
             exact += usize::from(notes[j].pitch==p);
@@ -194,7 +235,7 @@ fn coverage(notes: &[Attack], anchors: &[Anchor]) -> Value {
         json!({"start":k*5,"anchors":n,"matched":m})).collect();
     let mut rates: Vec<_> = bins.values().filter(|v| v[0]>=3).map(|v|v[1] as f64/v[0] as f64).collect();
     rates.sort_by(f64::total_cmp);
-    json!({"anchors":anchors.len(),"unique":matched,"exact":exact,"ambiguous":ambiguous,
+    json!({"anchors":anchors.len(),"unique":matched-contextual,"contextual":contextual,"exact":exact,"ambiguous":ambiguous,
            "missing":anchors.len()-matched-ambiguous,"p95_onset_ms":offsets.get(offsets.len()*95/100),
            "adjacent_pairs":transitions,"interval_preserved":consistent,
            "worst_5s":rates.first(),"p10_5s":rates.get(rates.len()/10),"windows":windows})
@@ -226,10 +267,10 @@ pub(super) fn process(notes: &[Attack], file: &Path, out: &Path, playable: bool,
     let instruments = path(&[("played",&g.played),("band",&g.band),("yourmt3",&g.yourmt3),("transkun",&g.transkun)],false);
     let bass: Vec<_> = g.bass.iter().map(|&event|Anchor{event,votes:vec!["bass"],tight:false}).collect();
     let lanes = [("vocal",&vocals),("instrument",&instruments)];
-    let matches = [align(notes,&vocals),align(notes,&instruments)];
+    let matches = [align(notes,&vocals,true),align(notes,&instruments,false)];
     let mut protected = vec![false; notes.len()];
     for m in matches.iter().flatten() {
-        if let Match::Unique(j) = *m { protected[j] = true; }
+        if let Match::Unique(j) | Match::Context(j) = *m { protected[j] = true; }
     }
     let mut modified = notes.to_vec();
     let mut added: Vec<Attack> = vec![];
@@ -240,7 +281,9 @@ pub(super) fn process(notes: &[Attack], file: &Path, out: &Path, playable: bool,
             let mut row = json!({"role":role,"time":t,"midi":p,"support":a.votes});
             let action = match matches[k][i] {
                 Match::Ambiguous => "ambiguous",
-                Match::Unique(j) => {
+                Match::Unique(j) | Match::Context(j) => {
+                    let inferred = matches!(matches[k][i], Match::Context(_));
+                    row["contextual"] = json!(inferred);
                     let n = notes[j];
                     row["source_index"] = json!(j);
                     row["before"] = json!(n.velocity);
@@ -254,7 +297,7 @@ pub(super) fn process(notes: &[Attack], file: &Path, out: &Path, playable: bool,
                             notes[q].velocity - margin/127.
                         }).fold(0.,f64::max);
                     if !report_only && mask >= n.velocity && n.pitch>=48 {
-                        let cap = if k==0 {6.} else {4.};
+                        let cap = if inferred {3.} else if k==0 {6.} else {4.};
                         let target = (mask+3./127.).min(n.velocity+cap/127.).min(1.);
                         modified[j].velocity = modified[j].velocity.max(target);
                     }
@@ -296,8 +339,8 @@ pub(super) fn process(notes: &[Attack], file: &Path, out: &Path, playable: bool,
         let extra = original.is_none().then(||json!({"midi":n.pitch,"start":n.start,"origin":"consensus"}));
         result.push(json!([original,hand,dur,n.velocity,extra]));
     }
-    let audit = |ns: &[Attack]| json!({"vocal":coverage(ns,&vocals),"instrument":coverage(ns,&instruments),
-                                      "bass":coverage(ns,&bass),"notes":ns.len()});
+    let audit = |ns: &[Attack]| json!({"vocal":coverage(ns,&vocals,true),"instrument":coverage(ns,&instruments,false),
+                                      "bass":coverage(ns,&bass,false),"notes":ns.len()});
     let report = json!({"schema":3,"report_only":report_only,"playable":playable,
         "before":audit(notes),"after":audit(&final_notes),"restored_before_reduction":added.len(),
         "dropped":records.len()-final_notes.len(),"decisions":decisions});

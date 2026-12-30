@@ -65,6 +65,20 @@ def test(binary):
         assert any("played_octave" in row["support"] for row in r["decisions"])
         evidence["band"]=[[72,.12,.04]]
         assert run("late")[1]["before"]["instrument"]["anchors"]==0
+        # A repeated key across two registers is only resolved when strict
+        # matches on both sides agree; no cascading from inferred matches.
+        repeated=[[60,i*.25,.19] for i in range(5)]
+        evidence.update(game=repeated,rosvot=repeated,played=[],band=[])
+        original["notes"]=[note(72,t,d) for _,t,d in repeated]
+        original["notes"].insert(2,note(60,.5,.19))
+        original["notes"][2]["vel"]=.85
+        a,r=run("register")
+        assert r["before"]["vocal"]["contextual"]==1
+        assert r["before"]["vocal"]["unique"]==4
+        assert a["notes"][2]["vel"]==.85 and .55<a["notes"][3]["vel"]<=.55+3/127+1e-8
+        original["notes"][-1]["midi"]=60
+        a,r=run("register-conflict")
+        assert r["before"]["vocal"]["contextual"]==0 and a["notes"]==original["notes"]
         print("Dual lead replay passed")
 
 

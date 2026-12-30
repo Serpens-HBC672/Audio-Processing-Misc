@@ -61,6 +61,10 @@ jobs:
           for folder in ("complete","hands"):
               report=json.loads((Path(folder)/"fidelity-report.json").read_text())
               print(folder, "counts",report["before"]["notes"],report["after"]["notes"])
+              print("Contextual vocal matches",report["before"]["vocal"]["contextual"])
+              for row in report["decisions"]:
+                  if row.get("contextual"):
+                      assert row["role"]=="vocal" and 0<=row["after"]-row["before"]<=3/127+1e-8
               for role in ("vocal","instrument","bass"):
                   data=report["after"][role]
                   print(folder,role,{k:v for k,v in data.items() if k!="windows"})
