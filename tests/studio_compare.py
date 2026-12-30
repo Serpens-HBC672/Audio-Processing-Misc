@@ -7,6 +7,7 @@ from pathlib import Path
 import random
 import shutil
 import subprocess
+import unicodedata
 
 from tools import models
 from tools.cover_profiles import digest
@@ -73,6 +74,11 @@ def stats(path, guide):
                 guide=len(guide),exact=exact,octave=folded,top=top)
 
 
+def credit_text(value):
+    # PDF extractors may map the same CJK glyph to a Kangxi radical.
+    return "".join(unicodedata.normalize("NFKC",value).split())
+
+
 def inspect(path, title, artist):
     import fitz
     movie = path/"piano.mp4"
@@ -90,8 +96,8 @@ def inspect(path, title, artist):
     preview("frame",subprocess.check_output(["ffmpeg","-v","error","-ss","20","-i",movie,
         "-frames:v","1","-vf","scale=512:-2","-f","image2pipe","-c:v","mjpeg","-"]))
     with fitz.open(path/"piano.pdf") as doc:
-        header = "".join(doc[0].get_text().split())
-        assert all("".join(s.split()) in header for s in (title,artist)),header[:120]
+        header = credit_text(doc[0].get_text())
+        assert all(credit_text(s) in header for s in (title,artist)),header[:120]
         for i,page in enumerate(doc):
             pix = page.get_pixmap(matrix=fitz.Matrix(.65,.65),colorspace=fitz.csGRAY)
             preview(str(i+1),pix.tobytes("jpg",jpg_quality=84))

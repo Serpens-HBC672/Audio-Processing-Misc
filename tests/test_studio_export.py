@@ -5,10 +5,14 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from tests.studio_compare import measure
+from tests.studio_compare import measure, credit_text
 
 
 class StudioExports(unittest.TestCase):
+    def test_japanese_credit_extraction(self):
+        self.assertEqual(credit_text("貴⽅の恋⼈になりたい"), "貴方の恋人になりたい")
+        self.assertNotEqual(credit_text("チョーキューメ"), "チョーキューメイ")
+
     def test_loudnorm_with_muxer_summary(self):
         log = 'ffmpeg\n{ "input_i": "-18.4", "input_tp": "-2.0" }\nsize=N/A time=00:00:01'
         with patch("subprocess.run", return_value=subprocess.CompletedProcess([], 0, stderr=log)):

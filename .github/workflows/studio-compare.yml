@@ -9,6 +9,10 @@ on:
     branches: [main]
   workflow_dispatch:
     inputs:
+      song:
+        type: choice
+        options: [all, Counting, ChoQMay, Wake]
+        default: all
       analysis_run:
         description: 'Successful Studio shared analysis run ID on main'
         required: true
@@ -24,20 +28,16 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - song: Counting
-            title: Counting Stars
-            artist: OneRepublic
-          - song: ChoQMay
-            title: 貴方の恋人になりたい
-            artist: チョーキューメイ
-          - song: Wake
-            title: Wake (Live)
-            artist: Hillsong Young & Free
+        song: >-
+          ${{ fromJSON(
+            (inputs.song == 'ChoQMay' || contains(github.event.head_commit.message, 'Studio-Only: ChoQMay')) && '["ChoQMay"]' ||
+            (inputs.song == 'Counting' || contains(github.event.head_commit.message, 'Studio-Only: Counting')) && '["Counting"]' ||
+            (inputs.song == 'Wake' || contains(github.event.head_commit.message, 'Studio-Only: Wake')) && '["Wake"]' ||
+            '["Counting","ChoQMay","Wake"]') }}
     env:
       PIANO_TITLE_FONT: /tmp/title.otf
-      TITLE: ${{ matrix.title }}
-      ARTIST: ${{ matrix.artist }}
+      TITLE: ${{ matrix.song == 'Counting' && 'Counting Stars' || matrix.song == 'ChoQMay' && '貴方の恋人になりたい' || 'Wake (Live)' }}
+      ARTIST: ${{ matrix.song == 'Counting' && 'OneRepublic' || matrix.song == 'ChoQMay' && 'チョーキューメイ' || 'Hillsong Young & Free' }}
       OMP_NUM_THREADS: '3'
       MKL_NUM_THREADS: '3'
       OPENBLAS_NUM_THREADS: '1'
