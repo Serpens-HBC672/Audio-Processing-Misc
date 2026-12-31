@@ -1,0 +1,21 @@
+{
+  "is_instrumental_song": false,
+  "vocal_p95_dbfs": -9.77,
+  "vocal_reference_dbfs": -9.86,
+  "active_vocal_seconds": 131.63,
+  "sheetsage_raw_notes": 1211,
+  "sheetsage_gated_lead_notes": 509,
+  "sheetsage_rejected_instrumental_notes": 702,
+  "sheetsage_rescued_played_notes": 1,
+  "tsumugi_raw_notes": 894,
+  "tsumugi_lead_duplicates_dropped": 528,
+  "tsumugi_harmony_promoted_from_melody": 76,
+  "tsumugi_harmony_kept": 289,
+  "tsumugi_uncovered_lead_filled": 0,
+  "lead_swing_onsets_refined": 3,
+  "harmony_global_start_bias_ms": -1.95,
+  "harmony_snapped_onsets": 354,
+  "harmony_snapped_offsets": 335,
+  "final_melody_notes": 509,
+  "final_harmony_notes": 362
+}

@@ -1,0 +1,6176 @@
+{
+  "game_notes": 506,
+  "rosvot_notes": 498,
+  "tolerance_seconds": 0.08,
+  "counts": {
+    "duration": 175,
+    "more_game_attacks": 129,
+    "onset": 189,
+    "more_rosvot_attacks": 54,
+    "pitch": 134,
+    "game_only": 4,
+    "rosvot_only": 4
+  },
+  "flags": [
+    {
+      "time": 31.84,
+      "issues": [
+        "duration"
+      ],
+      "game": {
+        "midi": 62,
+        "start": 31.84,
+        "dur": 0.15
+      },
+      "rosvot": [
+        {
+          "midi": 62,
+          "start": 31.775,
+          "dur": 0.293
+        }
+      ]
+    },
+    {
+      "time": 31.99,
+      "issues": [
+        "more_game_attacks"
+      ],
+      "game": {
+        "midi": 62,
+        "start": 31.99,
+        "dur": 0.23
+      },
+      "rosvot": [
+        {
+          "midi": 62,
+          "start": 32.068,
+          "dur": 0.309
+        }
+      ]
+    },
+    {
+      "time": 32.22,
+      "issues": [
+        "duration",
+        "more_game_attacks",
+        "onset"
+      ],
+      "game": {
+        "midi": 62,
+        "start": 32.22,
+        "dur": 0.21
+      },
+      "rosvot": [
+        {
+          "midi": 62,
+          "start": 32.068,
+          "dur": 0.309
+        }
+      ]
+    },
+    {
+      "time": 32.81,
+      "issues": [
+        "more_rosvot_attacks",
+        "onset"
+      ],
+      "game": {
+        "midi": 65,
+        "start": 32.81,
+        "dur": 0.2
+      },
+      "rosvot": [
+        {
+          "midi": 65,
+          "start": 32.724,
+          "dur": 0.208
+        },
+        {
+          "midi": 65,
+          "start": 32.932,
+          "dur": 0.144
+        }
+      ]
+    },
+    {
+      "time": 33.01,
+      "issues": [
+        "more_game_attacks",
+        "pitch"
+      ],
+      "game": {
+        "midi": 65,
+        "start": 33.01,
+        "dur": 0.16
+      },
+      "rosvot": [
+        {
+          "midi": 66,
+          "start": 33.076,
+          "dur": 0.224
+        }
+      ]
+    },
+    {
+      "time": 33.17,
+      "issues": [
+        "more_game_attacks",
+        "onset",
+        "pitch"
+      ],
+      "game": {
+        "midi": 67,
+        "start": 33.17,
+        "dur": 0.22
+      },
+      "rosvot": [
+        {
+          "midi": 66,
+          "start": 33.076,
+          "dur": 0.224
+        }
+      ]
+    },
+    {
+      "time": 33.39,
+      "issues": [
+        "duration",
+        "onset"
+      ],
+      "game": {
+        "midi": 62,
+        "start": 33.39,
+        "dur": 0.19
+      },
+      "rosvot": [
+        {
+          "midi": 62,
+          "start": 33.3,
+          "dur": 0.352
+        }
+      ]
+    },
+    {
+      "time": 33.58,
+      "issues": [
+        "duration",
+        "more_game_attacks"
+      ],
+      "game": {
+        "midi": 62,
+        "start": 33.58,
+        "dur": 0.21
+      },
+      "rosvot": [
+        {
+          "midi": 62,
+          "start": 33.652,
+          "dur": 0.411
+        }
+      ]
+    },
+    {
+      "time": 33.79,
+      "issues": [
+        "duration",
+        "more_game_attacks",
+        "onset"
+      ],
+      "game": {
+        "midi": 62,
+        "start": 33.79,
+        "dur": 0.29
+      },
+      "rosvot": [
+        {
+          "midi": 62,
+          "start": 33.652,
+          "dur": 0.411
+        }
+      ]
+    },
+    {
+      "time": 34.08,
+      "issues": [
+        "duration",
+        "more_game_attacks",
+        "pitch"
+      ],
+      "game": {
+        "midi": 60,
+        "start": 34.08,
+        "dur": 0.1
+      },
+      "rosvot": [
+        {
+          "midi": 61,
+          "start": 34.063,
+          "dur": 0.24
+        }
+      ]
+    },
+    {
+      "time": 34.18,
+      "issues": [
+        "more_game_attacks",
+        "onset",
+        "pitch"
+      ],
+      "game": {
+        "midi": 62,
+        "start": 34.18,
+        "dur": 0.2
+      },
+      "rosvot": [
+        {
+          "midi": 61,
+          "start": 34.063,
+          "dur": 0.24
+        }
+      ]
+    },
+    {
+      "time": 34.56,
+      "issues": [
+        "duration"
+      ],
+      "game": {
+        "midi": 57,
+        "start": 34.56,
+        "dur": 0.15
+      },
+      "rosvot": [
+        {
+          "midi": 57,
+          "start": 34.505,
+          "dur": 0.251
+        }
+      ]
+    },
+    {
+      "time": 34.96,
+      "issues": [
+        "duration"
+      ],
+      "game": {
+        "midi": 62,
+        "start": 34.96,
+        "dur": 0.14
+      },
+      "rosvot": [
+        {
+          "midi": 62,
+          "start": 34.927,
+          "dur": 0.261
+        }
+      ]
+    },
+    {
+      "time": 35.1,
+      "issues": [
+        "duration",
+        "more_game_attacks",
+        "onset"
+      ],
+      "game": {
+        "midi": 62,
+        "start": 35.1,
+        "dur": 0.25
+      },
+      "rosvot": [
+        {
+          "midi": 62,
+          "start": 35.188,
+          "dur": 0.464
+        }
+      ]
+    },
+    {
+      "time": 35.35,
+      "issues": [
+        "duration",
+        "more_game_attacks",
+        "onset"
+      ],
+      "game": {
+        "midi": 62,
+        "start": 35.35,
+        "dur": 0.15
+      },
+      "rosvot": [
+        {
+          "midi": 62,
+          "start": 35.188,
+          "dur": 0.464
+        }
+      ]
+    },
+    {
+      "time": 35.5,
+      "issues": [
+        "duration",
+        "more_game_attacks",
+        "onset",
+        "pitch"
+      ],
+      "game": {
+        "midi": 60,
+        "start": 35.5,
+        "dur": 0.24
+      },
+      "rosvot": [
+        {
+          "midi": 62,
+          "start": 35.188,
+          "dur": 0.464
+        }
+      ]
+    },
+    {
+      "time": 35.74,
+      "issues": [
+        "onset"
+      ],
+      "game": {
+        "midi": 62,
+        "start": 35.74,
+        "dur": 0.2
+      },
+      "rosvot": [
+        {
+          "midi": 62,
+          "start": 35.652,
+          "dur": 0.203
+        }
+      ]
+    },
+    {
+      "time": 35.94,
+      "issues": [
+        "onset"
+      ],
+      "game": {
+        "midi": 65,
+        "start": 35.94,
+        "dur": 0.18
+      },
+      "rosvot": [
+        {
+          "midi": 65,
+          "start": 35.855,
+          "dur": 0.224
+        }
+      ]
+    },
+    {
+      "time": 36.52,
+      "issues": [
+        "duration",
+        "more_rosvot_attacks"
+      ],
+      "game": {
+        "midi": 69,
+        "start": 36.52,
+        "dur": 0.38
+      },
+      "rosvot": [
+        {
+          "midi": 69,
+          "start": 36.463,
+          "dur": 0.128
+        },
+        {
+          "midi": 69,
+          "start": 36.591,
+          "dur": 0.208
+        }
+      ]
+    },
+    {
+      "time": 36.9,
+      "issues": [
+        "duration",
+        "onset"
+      ],
+      "game": {
+        "midi": 67,
+        "start": 36.9,
+        "dur": 0.15
+      },
+      "rosvot": [
+        {
+          "midi": 67,
+          "start": 36.799,
+          "dur": 0.261
+        }
+      ]
+    },
+    {
+      "time": 37.21,
+      "issues": [
+        "duration",
+        "more_game_attacks",
+        "pitch"
+      ],
+      "game": {
+        "midi": 67,
+        "start": 37.21,
+        "dur": 0.08
+      },
+      "rosvot": [
+        {
+          "midi": 65,
+          "start": 37.231,
+          "dur": 0.266
+        }
+      ]
+    },
+    {
+      "time": 37.29,
+      "issues": [
+        "duration",
+        "more_game_attacks"
+      ],
+      "game": {
+        "midi": 65,
+        "start": 37.29,
+        "dur": 0.17
+      },
+      "rosvot": [
+        {
+          "midi": 65,
+          "start": 37.231,
+          "dur": 0.266
+        }
+      ]
+    },
+    {
+      "time": 37.68,
+      "issues": [
+        "onset"
+      ],
+      "game": {
+        "midi": 62,
+        "start": 37.68,
+        "dur": 0.4
+      },
+      "rosvot": [
+        {
+          "midi": 62,
+          "start": 37.497,
+          "dur": 0.4
+        }
+      ]
+    },
+    {
+      "time": 38.08,
+      "issues": [
+        "duration",
+        "onset"
+      ],
+      "game": {
+        "midi": 62,
+        "start": 38.08,
+        "dur": 0.28
+      },
+      "rosvot": [
+        {
+          "midi": 62,
+          "start": 37.897,
+          "dur": 0.422
+        }
+      ]
+    },
+    {
+      "time": 38.75,
+      "issues": [
+        "duration",
+        "more_game_attacks",
+        "more_rosvot_attacks"
+      ],
+      "game": {
+        "midi": 60,
+        "start": 38.75,
+        "dur": 0.12
+      },
+      "rosvot": [
+        {
+          "midi": 60,
+          "start": 38.703,
+          "dur": 0.101
+        },
+        {
+          "midi": 60,
+          "start": 38.804,
+          "dur": 0.203
+        }
+      ]
+    },
+    {
+      "time": 38.87,
+      "issues": [
+        "more_game_attacks"
+      ],
+      "game": {
+        "midi": 60,
+        "start": 38.87,
+        "dur": 0.17
+      },
+      "rosvot": [
+        {
+          "midi": 60,
+          "start": 38.804,
+          "dur": 0.203
+        }
+      ]
+    },
+    {
+      "time": 39.04,
+      "issues": [
+        "duration",
+        "more_game_attacks",
+        "more_rosvot_attacks",
+        "onset",
+        "pitch"
+      ],
+      "game": {
+        "midi": 62,
+        "start": 39.04,
+        "dur": 0.21
+      },
+      "rosvot": [
+        {
+          "midi": 62,
+          "start": 39.007,
+          "dur": 0.122
+        },
+        {
+          "midi": 65,
+          "start": 39.129,
+          "dur": 0.256
+        }
+      ]
+    },
+    {
+      "time": 39.25,
+      "issues": [
+        "duration",
+        "more_game_attacks",
+        "onset"
+      ],
+      "game": {
+        "midi": 65,
+        "start": 39.25,
+        "dur": 0.17
+      },
+      "rosvot": [
+        {
+          "midi": 65,
+          "start": 39.129,
+          "dur": 0.256
+        }
+      ]
+    },
+    {
+      "time": 39.92,
+      "issues": [
+        "duration",
+        "more_game_attacks",
+        "more_rosvot_attacks",
+        "onset",
+        "pitch"
+      ],
+      "game": {
+        "midi": 62,
+        "start": 39.92,
+        "dur": 0.3
+      },
+      "rosvot": [
+        {
+          "midi": 62,
+          "start": 39.876,
+          "dur": 0.208
+        },
+        {
+          "midi": 60,
+          "start": 40.084,
+          "dur": 0.256
+        }
+      ]
+    },
+    {
+      "time": 40.22,
+      "issues": [
+        "more_game_attacks",
+        "onset"
+      ],
+      "game": {
+        "midi": 60,
+        "start": 40.22,
+        "dur": 0.19
+      },
+      "rosvot": [
+        {
+          "midi": 60,
+          "start": 40.084,
+          "dur": 0.256
+        }
+      ]
+    },
+    {
+      "time": 40.79,
+      "issues": [
+        "more_game_attacks",
+        "more_rosvot_attacks",
+        "onset",
+        "pitch"
+      ],
+      "game": {
+        "midi": 60,
+        "start": 40.79,
+        "dur": 0.21
+      },
+      "rosvot": [
+        {
+          "midi": 60,
+          "start": 40.74,
+          "dur": 0.155
+        },
+        {
+          "midi": 57,
+          "start": 40.895,
+          "dur": 0.186
+        }
+      ]
+    },
+    {
+      "time": 41.0,
+      "issues": [
+        "more_game_attacks",
+        "onset"
+      ],
+      "game": {
+        "midi": 57,
+        "start": 41.0,
+        "dur": 0.14
+      },
+      "rosvot": [
+        {
+          "midi": 57,
+          "start": 40.895,
+          "dur": 0.186
+        }
+      ]
+    },
+    {
+      "time": 41.14,
+      "issues": [
+        "duration",
+        "more_rosvot_attacks",
+        "onset",
+        "pitch"
+      ],
+      "game": {
+        "midi": 62,
+        "start": 41.14,
+        "dur": 0.34
+      },
+      "rosvot": [
+        {
+          "midi": 60,
+          "start": 41.081,
+          "dur": 0.155
+        },
+        {
+          "midi": 62,
+          "start": 41.236,
+          "dur": 0.165
+        }
+      ]
+    },
+    {
+      "time": 41.6,
+      "issues": [
+        "duration",
+        "more_game_attacks",
+        "pitch"
+      ],
+      "game": {
+        "midi": 62,
+        "start": 41.6,
+        "dur": 0.14
+      },
+      "rosvot": [
+        {
+          "midi": 60,
+          "start": 41.561,
+          "dur": 0.363
+        }
+      ]
+    },
+    {
+      "time": 41.74,
+      "issues": [
+        "duration",
+        "more_game_attacks",
+        "onset"
+      ],
+      "game": {
+        "midi": 60,
+        "start": 41.74,
+        "dur": 0.24
+      },
+      "rosvot": [
+        {
+          "midi": 60,
+          "start": 41.561,
+          "dur": 0.363
+        }
+      ]
+    },
+    {
+      "time": 41.98,
+      "issues": [
+        "duration"
+      ],
+      "game": {
+        "midi": 60,
+        "start": 41.98,
+        "dur": 0.15
+      },
+      "rosvot": [
+        {
+          "midi": 60,
+          "start": 41.924,
+          "dur": 0.299
+        }
+      ]
+    },
+    {
+      "time": 42.13,
+      "issues": [
+        "duration",
+        "more_game_attacks",
+        "onset",
+        "pitch"
+      ],
+      "game": {
+        "midi": 62,
+        "start": 42.13,
+        "dur": 0.24
+      },
+      "rosvot": [
+        {
+          "midi": 65,
+          "start": 42.223,
+          "dur": 0.33
+        }
+      ]
+    },
+    {
+      "time": 42.37,
+      "issues": [
+        "duration",
+        "more_game_attacks",
+        "onset"
+      ],
+      "game": {
+        "midi": 65,
+        "start": 42.37,
+        "dur": 0.19
+      },
+      "rosvot": [
+        {
+          "midi": 65,
+          "start": 42.223,
+          "dur": 0.33
+        }
+      ]
+    },
+    {
+      "time": 42.75,
+      "issues": [
+        "duration"
+      ],
+      "game": {
+        "midi": 69,
+        "start": 42.75,
+        "dur": 0.39
+      },
+      "rosvot": [
+        {
+          "midi": 69,
+          "start": 42.767,
+          "dur": 0.309
+        }
+      ]
+    },
+    {
+      "time": 43.14,
+      "issues": [
+        "duration",
+        "more_rosvot_attacks",
+        "onset",
+        "pitch"
+      ],
+      "game": {
+        "midi": 69,
+        "start": 43.14,
+        "dur": 0.34
+      },
+      "rosvot": [
+        {
+          "midi": 67,
+          "start": 43.076,
+          "dur": 0.197
+        },
+        {
+          "midi": 68,
+          "start": 43.273,
+          "dur": 0.107
+        },
+        {
+          "midi": 67,
+          "start": 43.38,
+          "dur": 0.112
+        }
+      ]
+    },
+    {
+      "time": 43.492,
+      "issues": [
+        "rosvot_only"
+      ],
+      "game": null,
+      "rosvot": [
+        {
+          "midi": 65,
+          "start": 43.492,
+          "dur": 0.352
+        }
+      ]
+    },
+    {
+      "time": 43.844,
+      "issues": [
+        "rosvot_only"
+      ],
+      "game": null,
+      "rosvot": [
+        {
+          "midi": 62,
+          "start": 43.844,
+          "dur": 0.277
+        }
+      ]
+    },
+    {
+      "time": 44.32,
+      "issues": [
+        "duration",
+        "onset"
+      ],
+      "game": {
+        "midi": 65,
+        "start": 44.32,
+        "dur": 0.38
+      },
+      "rosvot": [
+        {
+          "midi": 65,
+          "start": 44.121,
+          "dur": 0.534
+        }
+      ]
+    },
+    {
+      "time": 45.33,
+      "issues": [
+        "duration",
+        "more_rosvot_attacks",
+        "onset",
+        "pitch"
+      ],
+      "game": {
+        "midi": 60,
+        "start": 45.33,
+        "dur": 0.54
+      },
+      "rosvot": [
+        {
+          "midi": 62,
+          "start": 45.279,
+          "dur": 0.176
+        },
+        {
+          "midi": 60,
+          "start": 45.455,
+          "dur": 0.309
+        }
+      ]
+    },
+    {
+      "time": 45.87,
+      "issues": [
+        "onset"
+      ],
+      "game": {
+        "midi": 60,
+        "start": 45.87,
+        "dur": 0.2
+      },
+      "rosvot": [
+        {
+          "midi": 60,
+          "start": 45.764,
+          "dur": 0.256
+        }
+      ]
+    },
+    {
+      "time": 46.07,
+      "issues": [
+        "duration",
+        "more_game_attacks",
+        "pitch"
+      ],
+      "game": {
+        "midi": 60,
+        "start": 46.07,
+        "dur": 0.08
+      },
+      "rosvot": [
+        {
+          "midi": 62,
+          "start": 46.02,
+          "dur": 0.224
+        }
+      ]
+    },
+    {
+      "time": 46.15,
+      "issues": [
+        "duration",
+        "more_game_attacks",
+        "onset",
+        "pitch"
+      ],
+      "game": {
+        "midi": 61,
+        "start": 46.15,
+        "dur": 0.12
+      },
+      "rosvot": [
+        {
+          "midi": 62,
+          "start": 46.02,
+          "dur": 0.224
+        }
+      ]
+    },
+    {
+      "time": 46.65,
+      "issues": [
+        "duration"
+      ],
+      "game": {
+        "midi": 57,
+        "start": 46.65,
+        "dur": 0.38
+      },
+      "rosvot": [
+        {
+          "midi": 57,
+          "start": 46.575,
+          "dur": 0.485
+        }
+      ]
+    },
+    {
+      "time": 47.43,
+      "issues": [
+        "duration",
+        "more_game_attacks",
+        "pitch"
+      ],
+      "game": {
+        "midi": 57,
+        "start": 47.43,
+        "dur": 0.16
+      },
+      "rosvot": [
+        {
+          "midi": 60,
+          "start": 47.397,
+          "dur": 0.352
+        }
+      ]
+    },
+    {
+      "time": 47.59,
+      "issues": [
+        "duration",
+        "more_game_attacks",
+        "onset"
+      ],
+      "game": {
+        "midi": 60,
+        "start": 47.59,
+        "dur": 0.22
+      },
+      "rosvot": [
+        {
+          "midi": 60,
+          "start": 47.397,
+          "dur": 0.352
+        }
+      ]
+    },
+    {
+      "time": 47.81,
+      "issues": [
+        "duration",
+        "more_rosvot_attacks",
+        "onset",
+        "pitch"
+      ],
+      "game": {
+        "midi": 61,
+        "start": 47.81,
+        "dur": 0.39
+      },
+      "rosvot": [
+        {
+          "midi": 62,
+          "start": 47.749,
+          "dur": 0.192
+        },
+        {
+          "midi": 60,
+          "start": 47.941,
+          "dur": 0.23
+        }
+      ]
+    },
+    {
+      "time": 48.2,
+      "issues": [
+        "duration"
+      ],
+      "game": {
+        "midi": 67,
+        "start": 48.2,
+        "dur": 0.39
+      },
+      "rosvot": [
+        {
+          "midi": 67,
+          "start": 48.171,
+          "dur": 0.304
+        }
+      ]
+    },
+    {
+      "time": 48.59,
+      "issues": [
+        "onset"
+      ],
+      "game": {
+        "midi": 64,
+        "start": 48.59,
+        "dur": 0.39
+      },
+      "rosvot": [
+        {
+          "midi": 64,
+          "start": 48.475,
+          "dur": 0.389
+        }
+      ]
+    },
+    {
+      "time": 48.98,
+      "issues": [
+        "duration",
+        "more_game_attacks",
+        "more_rosvot_attacks",
+        "onset",
+        "pitch"
+      ],
+      "game": {
+        "midi": 65,
+        "start": 48.98,
+        "dur": 0.39
+      },
+      "rosvot": [
+        {
+          "midi": 65,
+          "start": 48.864,
+          "dur": 0.341
+        },
+        {
+          "midi": 64,
+          "start": 49.205,
+          "dur": 0.267
+        }
+      ]
+    },
+    {
+      "time": 49.37,
+      "issues": [
+        "more_game_attacks",
+        "onset"
+      ],
+      "game": {
+        "midi": 64,
+        "start": 49.37,
+        "dur": 0.19
+      },
+      "rosvot": [
+        {
+          "midi": 64,
+          "start": 49.205,
+          "dur": 0.267
+        }
+      ]
+    },
+    {
+      "time": 49.56,
+      "issues": [
+        "onset",
+        "pitch"
+      ],
+      "game": {
+        "midi": 60,
+        "start": 49.56,
+        "dur": 0.2
+      },
+      "rosvot": [
+        {
+          "midi": 65,
+          "start": 49.472,
+          "dur": 0.229
+        }
+      ]
+    },
+    {
+      "time": 49.76,
+      "issues": [
+        "duration",
+        "more_game_attacks"
+      ],
+      "game": {
+        "midi": 62,
+        "start": 49.76,
+        "dur": 0.4
+      },
+      "rosvot": [
+        {
+          "midi": 62,
+          "start": 49.701,
+          "dur": 0.688
+        }
+      ]
+    },
+    {
+      "time": 50.16,
+      "issues": [
+        "duration",
+        "more_game_attacks",
+        "onset"
+      ],
+      "game": {
+        "midi": 62,
+        "start": 50.16,
+        "dur": 0.38
+      },
+      "rosvot": [
+        {
+          "midi": 62,
+          "start": 49.701,
+          "dur": 0.688
+        }
+      ]
+    },
+    {
+      "time": 50.54,
+      "issues": [
+        "onset"
+      ],
+      "game": {
+        "midi": 65,
+        "start": 50.54,
+        "dur": 0.39
+      },
+      "rosvot": [
+        {
+          "midi": 65,
+          "start": 50.389,
+          "dur": 0.47
+        }
+      ]
+    },
+    {
+      "time": 51.72,
+      "issues": [
+        "duration",
+        "more_game_attacks",
+        "more_rosvot_attacks",
+        "onset"
+      ],
+      "game": {
+        "midi": 60,
+        "start": 51.72,
+        "dur": 0.38
+      },
+      "rosvot": [
+        {
+          "midi": 60,
+          "start": 51.643,
+          "dur": 0.277
+        },
+        {
+          "midi": 60,
+          "start": 51.92,
+          "dur": 0.336
+        }
+      ]
+    },
+    {
+      "time": 52.1,
+      "issues": [
+        "duration",
+        "more_game_attacks",
+        "onset"
+      ],
+      "game": {
+        "midi": 60,
+        "start": 52.1,
+        "dur": 0.2
+      },
+      "rosvot": [
+        {
+          "midi": 60,
+          "start": 51.92,
+          "dur": 0.336
+        }
+      ]
+    },
+    {
+      "time": 52.3,
+      "issues": [
+        "duration",
+        "more_rosvot_attacks",
+        "pitch"
+      ],
+      "game": {
+        "midi": 61,
+        "start": 52.3,
+        "dur": 0.21
+      },
+      "rosvot": [
+        {
+          "midi": 60,
+          "start": 52.256,
+          "dur": 0.096
+        },
+        {
+          "midi": 60,
+          "start": 52.352,
+          "dur": 0.123
+        }
+      ]
+    },
+    {
+      "time": 52.69,
+      "issues": [
+        "duration",
+        "more_rosvot_attacks",
+        "onset",
+        "pitch"
+      ],
+      "game": {
+        "midi": 57,
+        "start": 52.69,
+        "dur": 0.39
+      },
+      "rosvot": [
+        {
+          "midi": 55,
+          "start": 52.603,
+          "dur": 0.245
+        },
+        {
+          "midi": 57,
+          "start": 52.848,
+          "dur": 0.267
+        }
+      ]
+    },
+    {
+      "time": 53.115,
+      "issues": [
+        "rosvot_only"
+      ],
+      "game": null,
+      "rosvot": [
+        {
+          "midi": 57,
+          "start": 53.115,
+          "dur": 0.256
+        }
+      ]
+    },
+    {
+      "time": 53.28,
+      "issues": [
+        "onset",
+        "pitch"
+      ],
+      "game": {
+        "midi": 57,
+        "start": 53.28,
+        "dur": 0.19
+      },
+      "rosvot": [
+        {
+          "midi": 60,
+          "start": 53.371,
+          "dur": 0.186
+        }
+      ]
+    },
+    {
+      "time": 53.47,
+      "issues": [
+        "more_game_attacks",
+        "onset",
+        "pitch"
+      ],
+      "game": {
+        "midi": 60,
+        "start": 53.47,
+        "dur": 0.18
+      },
+      "rosvot": [
+        {
+          "midi": 62,
+          "start": 53.557,
+          "dur": 0.235
+        }
+      ]
+    },
+    {
+      "time": 53.65,
+      "issues": [
+        "more_game_attacks",
+        "onset"
+      ],
+      "game": {
+        "midi": 62,
+        "start": 53.65,
+        "dur": 0.21
+      },
+      "rosvot": [
+        {
+          "midi": 62,
+          "start": 53.557,
+          "dur": 0.235
+        }
+      ]
+    },
+    {
+      "time": 53.86,
+      "issues": [
+        "pitch"
+      ],
+      "game": {
+        "midi": 62,
+        "start": 53.86,
+        "dur": 0.38
+      },
+      "rosvot": [
+        {
+          "midi": 65,
+          "start": 53.792,
+          "dur": 0.336
+        }
+      ]
+    },
+    {
+      "time": 54.24,
+      "issues": [
+        "onset",
+        "pitch"
+      ],
+      "game": {
+        "midi": 62,
+        "start": 54.24,
+        "dur": 0.22
+      },
+      "rosvot": [
+        {
+          "midi": 65,
+          "start": 54.128,
+          "dur": 0.24
+        }
+      ]
+    },
+    {
+      "time": 54.46,
+      "issues": [
+        "duration",
+        "more_rosvot_attacks",
+        "onset"
+      ],
+      "game": {
+        "midi": 65,
+        "start": 54.46,
+        "dur": 0.37
+      },
+      "rosvot": [
+        {
+          "midi": 65,
+          "start": 54.368,
+          "dur": 0.187
+        },
+        {
+          "midi": 65,
+          "start": 54.555,
+          "dur": 0.224
+        }
+      ]
+    },
+    {
+      "time": 55.21,
+      "issues": [
+        "duration"
+      ],
+      "game": {
+        "midi": 64,
+        "start": 55.21,
+        "dur": 0.79
+      },
+      "rosvot": [
+        {
+          "midi": 64,
+          "start": 55.131,
+          "dur": 1.002
+        }
+      ]
+    },
+    {
+      "time": 56.38,
+      "issues": [
+        "duration",
+        "onset"
+      ],
+      "game": {
+        "midi": 62,
+        "start": 56.38,
+        "dur": 0.19
+      },
+      "rosvot": [
+        {
+          "midi": 62,
+          "start": 56.133,
+          "dur": 0.459
+        }
+      ]
+    },
+    {
+      "time": 56.57,
+      "issues": [
+        "duration"
+      ],
+      "game": {
+        "midi": 65,
+        "start": 56.57,
+        "dur": 0.19
+      },
+      "rosvot": [
+        {
+          "midi": 65,
+          "start": 56.592,
+          "dur": 0.096
+        }
+      ]
+    },
+    {
+      "time": 58.69,
+      "issues": [
+        "pitch"
+      ],
+      "game": {
+        "midi": 67,
+        "start": 58.69,
+        "dur": 0.22
+      },
+      "rosvot": [
+        {
+          "midi": 62,
+          "start": 58.651,
+          "dur": 0.192
+        }
+      ]
+    },
+    {
+      "time": 59.47,
+      "issues": [
+        "onset"
+      ],
+      "game": {
+        "midi": 62,
+        "start": 59.47,
+        "dur": 0.21
+      },
+      "rosvot": [
+        {
+          "midi": 62,
+          "start": 59.381,
+          "dur": 0.214
+        }
+      ]
+    },
+    {
+      "time": 59.68,
+      "issues": [
+        "onset"
+      ],
+      "game": {
+        "midi": 65,
+        "start": 59.68,
+        "dur": 0.2
+      },
+      "rosvot": [
+        {
+          "midi": 65,
+          "start": 59.595,
+          "dur": 0.229
+        }
+      ]
+    },
+    {
+      "time": 60.64,
+      "issues": [
+        "duration",
+        "pitch"
+      ],
+      "game": {
+        "midi": 69,
+        "start": 60.64,
+        "dur": 0.43
+      },
+      "rosvot": [
+        {
+          "midi": 65,
+          "start": 60.571,
+          "dur": 0.57
+        }
+      ]
+    },
+    {
+      "time": 61.25,
+      "issues": [
+        "onset",
+        "pitch"
+      ],
+      "game": {
+        "midi": 69,
+        "start": 61.25,
+        "dur": 0.2
+      },
+      "rosvot": [
+        {
+          "midi": 65,
+          "start": 61.141,
+          "dur": 0.272
+        }
+      ]
+    },
+    {
+      "time": 62.62,
+      "issues": [
+        "game_only"
+      ],
+      "game": {
+        "midi": 62,
+        "start": 62.62,
+        "dur": 0.19
+      },
+      "rosvot": []
+    },
+    {
+      "time": 62.81,
+      "issues": [
+        "onset"
+      ],
+      "game": {
+        "midi": 65,
+        "start": 62.81,
+        "dur": 0.18
+      },
+      "rosvot": [
+        {
+          "midi": 65,
+          "start": 62.728,
+          "dur": 0.213
+        }
+      ]
+    },
+    {
+      "time": 62.99,
+      "issues": [
+        "duration"
+      ],
+      "game": {
+        "midi": 67,
+        "start": 62.99,
+        "dur": 0.3
+      },
+      "rosvot": [
+        {
+          "midi": 67,
+          "start": 62.941,
+          "dur": 0.219
+        }
+      ]
+    },
+    {
+      "time": 63.29,
+      "issues": [
+        "duration",
+        "onset"
+      ],
+      "game": {
+        "midi": 67,
+        "start": 63.29,
+        "dur": 0.29
+      },
+      "rosvot": [
+        {
+          "midi": 67,
+          "start": 63.16,
+          "dur": 0.395
+        }
+      ]
+    },
+    {
+      "time": 63.58,
+      "issues": [
+        "pitch"
+      ],
+      "game": {
+        "midi": 69,
+        "start": 63.58,
+        "dur": 0.2
+      },
+      "rosvot": [
+        {
+          "midi": 65,
+          "start": 63.555,
+          "dur": 0.176
+        }
+      ]
+    },
+    {
+      "time": 63.78,
+      "issues": [
+        "duration",
+        "more_rosvot_attacks",
+        "onset",
+        "pitch"
+      ],
+      "game": {
+        "midi": 69,
+        "start": 63.78,
+        "dur": 0.58
+      },
+      "rosvot": [
+        {
+          "midi": 65,
+          "start": 63.731,
+          "dur": 0.208
+        },
+        {
+          "midi": 69,
+          "start": 63.939,
+          "dur": 0.325
+        }
+      ]
+    },
+    {
+      "time": 64.36,
+      "issues": [
+        "onset",
+        "pitch"
+      ],
+      "game": {
+        "midi": 69,
+        "start": 64.36,
+        "dur": 0.19
+      },
+      "rosvot": [
+        {
+          "midi": 65,
+          "start": 64.264,
+          "dur": 0.251
+        }
+      ]
+    },
+    {
+      "time": 64.95,
+      "issues": [
+        "pitch"
+      ],
+      "game": {
+        "midi": 67,
+        "start": 64.95,
+        "dur": 0.15
+      },
+      "rosvot": [
+        {
+          "midi": 62,
+          "start": 64.915,
+          "dur": 0.186
+        }
+      ]
+    },
+    {
+      "time": 65.34,
+      "issues": [
+        "duration",
+        "more_game_attacks",
+        "more_rosvot_attacks",
+        "onset",
+        "pitch"
+      ],
+      "game": {
+        "midi": 69,
+        "start": 65.34,
+        "dur": 0.36
+      },
+      "rosvot": [
+        {
+          "midi": 69,
+          "start": 65.304,
+          "dur": 0.213
+        },
+        {
+          "midi": 62,
+          "start": 65.517,
+          "dur": 0.32
+        }
+      ]
+    },
+    {
+      "time": 65.7,
+      "issues": [
+        "duration",
+        "more_game_attacks",
+        "onset"
+      ],
+      "game": {
+        "midi": 62,
+        "start": 65.7,
+        "dur": 0.2
+      },
+      "rosvot": [
+        {
+          "midi": 62,
+          "start": 65.517,
+          "dur": 0.32
+        }
+      ]
+    },
+    {
+      "time": 66.1,
+      "issues": [
+        "duration",
+        "more_rosvot_attacks",
+        "onset",
+        "pitch"
+      ],
+      "game": {
+        "midi": 70,
+        "start": 66.1,
+        "dur": 0.38
+      },
+      "rosvot": [
+        {
+          "midi": 69,
+          "start": 66.04,
+          "dur": 0.176
+        },
+        {
+          "midi": 65,
+          "start": 66.216,
+          "dur": 0.224
+        }
+      ]
+    },
+    {
+      "time": 66.87,
+      "issues": [
+        "onset"
+      ],
+      "game": {
+        "midi": 67,
+        "start": 66.87,
+        "dur": 0.4
+      },
+      "rosvot": [
+        {
+          "midi": 67,
+          "start": 66.787,
+          "dur": 0.432
+        }
+      ]
+    },
+    {
+      "time": 67.66,
+      "issues": [
+        "duration",
+        "onset",
+        "pitch"
+      ],
+      "game": {
+        "midi": 67,
+        "start": 67.66,
+        "dur": 0.19
+      },
+      "rosvot": [
+        {
+          "midi": 62,
+          "start": 67.469,
+          "dur": 0.331
+        }
+      ]
+    },
+    {
+      "time": 68.06,
+      "issues": [
+        "more_game_attacks",
+        "more_rosvot_attacks",
+        "onset",
+        "pitch"
+      ],
+      "game": {
+        "midi": 64,
+        "start": 68.06,
+        "dur": 0.21
+      },
+      "rosvot": [
+        {
+          "midi": 64,
+          "start": 68.003,
+          "dur": 0.144
+        },
+        {
+          "midi": 60,
+          "start": 68.147,
+          "dur": 0.24
+        }
+      ]
+    },
+    {
+      "time": 68.27,
+      "issues": [
+        "more_game_attacks",
+        "onset"
+      ],
+      "game": {
+        "midi": 60,
+        "start": 68.27,
+        "dur": 0.19
+      },
+      "rosvot": [
+        {
+          "midi": 60,
+          "start": 68.147,
+          "dur": 0.24
+        }
+      ]
+    },
+    {
+      "time": 68.86,
+      "issues": [
+        "duration",
+        "onset"
+      ],
+      "game": {
+        "midi": 62,
+        "start": 68.86,
+        "dur": 0.16
+      },
+      "rosvot": [
+        {
+          "midi": 62,
+          "start": 68.728,
+          "dur": 0.389
+        }
+      ]
+    },
+    {
+      "time": 69.02,
+      "issues": [
+        "duration",
+        "more_game_attacks",
+        "onset",
+        "pitch"
+      ],
+      "game": {
+        "midi": 65,
+        "start": 69.02,
+        "dur": 0.21
+      },
+      "rosvot": [
+        {
+          "midi": 67,
+          "start": 69.117,
+          "dur": 0.342
+        }
+      ]
+    },
+    {
+      "time": 69.23,
+      "issues": [
+        "more_game_attacks",
+        "onset"
+      ],
+      "game": {
+        "midi": 67,
+        "start": 69.23,
+        "dur": 0.29
+      },
+      "rosvot": [
+        {
+          "midi": 67,
+          "start": 69.117,
+          "dur": 0.342
+        }
+      ]
+    },
+    {
+      "time": 69.81,
+      "issues": [
+        "onset",
+        "pitch"
+      ],
+      "game": {
+        "midi": 69,
+        "start": 69.81,
+        "dur": 0.2
+      },
+      "rosvot": [
+        {
+          "midi": 65,
+          "start": 69.725,
+          "dur": 0.256
+        }
+      ]
+    },
+    {
+      "time": 70.01,
+      "issues": [
+        "duration",
+        "more_rosvot_attacks",
+        "onset",
+        "pitch"
+      ],
+      "game": {
+        "midi": 69,
+        "start": 70.01,
+        "dur": 0.41
+      },
+      "rosvot": [
+        {
+          "midi": 68,
+          "start": 69.981,
+          "dur": 0.198
+        },
+        {
+          "midi": 69,
+          "start": 70.179,
+          "dur": 0.346
+        }
+      ]
+    },
+    {
+      "time": 72.35,
+      "issues": [
+        "duration",
+        "more_rosvot_attacks",
+        "onset"
+      ],
+      "game": {
+        "midi": 67,
+        "start": 72.35,
+        "dur": 0.59
+      },
+      "rosvot": [
+        {
+          "midi": 67,
+          "start": 72.28,
+          "dur": 0.251
+        },
+        {
+          "midi": 67,
+          "start": 72.531,
+          "dur": 0.378
+        }
+      ]
+    },
+    {
+      "time": 72.94,
+      "issues": [
+        "pitch"
+      ],
+      "game": {
+        "midi": 69,
+        "start": 72.94,
+        "dur": 0.19
+      },
+      "rosvot": [
+        {
+          "midi": 65,
+          "start": 72.909,
+          "dur": 0.171
+        }
+      ]
+    },
+    {
+      "time": 73.13,
+      "issues": [
+        "pitch"
+      ],
+      "game": {
+        "midi": 69,
+        "start": 73.13,
+        "dur": 0.59
+      },
+      "rosvot": [
+        {
+          "midi": 65,
+          "start": 73.08,
+          "dur": 0.544
+        }
+      ]
+    },
+    {
+      "time": 73.72,
+      "issues": [
+        "onset",
+        "pitch"
+      ],
+      "game": {
+        "midi": 69,
+        "start": 73.72,
+        "dur": 0.19
+      },
+      "rosvot": [
+        {
+          "midi": 65,
+          "start": 73.624,
+          "dur": 0.213
+        }
+      ]
+    },
+    {
+      "time": 73.91,
+      "issues": [
+        "duration",
+        "more_game_attacks",
+        "pitch"
+      ],
+      "game": {
+        "midi": 70,
+        "start": 73.91,
+        "dur": 0.15
+      },
+      "rosvot": [
+        {
+          "midi": 64,
+          "start": 73.837,
+          "dur": 0.384
+        }
+      ]
+    },
+    {
+      "time": 74.06,
+      "issues": [
+        "duration",
+        "more_game_attacks",
+        "onset",
+        "pitch"
+      ],
+      "game": {
+        "midi": 69,
+        "start": 74.06,
+        "dur": 0.24
+      },
+      "rosvot": [
+        {
+          "midi": 64,
+          "start": 73.837,
+          "dur": 0.384
+        }
+      ]
+    },
+    {
+      "time": 74.3,
+      "issues": [
+        "duration"
+      ],
+      "game": {
+        "midi": 67,
+        "start": 74.3,
+        "dur": 0.19
+      },
+      "rosvot": [
+        {
+          "midi": 67,
+          "start": 74.221,
+          "dur": 0.31
+        }
+      ]
+    },
+    {
+      "time": 74.71,
+      "issues": [
+        "duration",
+        "more_game_attacks",
+        "more_rosvot_attacks",
+        "onset",
+        "pitch"
+      ],
+      "game": {
+        "midi": 65,
+        "start": 74.71,
+        "dur": 0.37
+      },
+      "rosvot": [
+        {
+          "midi": 65,
+          "start": 74.685,
+          "dur": 0.235
+        },
+        {
+          "midi": 62,
+          "start": 74.92,
+          "dur": 0.315
+        }
+      ]
+    },
+    {
+      "time": 75.08,
+      "issues": [
+        "duration",
+        "more_game_attacks",
+        "onset"
+      ],
+      "game": {
+        "midi": 62,
+        "start": 75.08,
+        "dur": 0.19
+      },
+      "rosvot": [
+        {
+          "midi": 62,
+          "start": 74.92,
+          "dur": 0.315
+        }
+      ]
+    },
+    {
+      "time": 76.06,
+      "issues": [
+        "onset",
+        "pitch"
+      ],
+      "game": {
+        "midi": 69,
+        "start": 76.06,
+        "dur": 0.2
+      },
+      "rosvot": [
+        {
+          "midi": 65,
+          "start": 75.949,
+          "dur": 0.278
+        }
+      ]
+    },
+    {
+      "time": 76.26,
+      "issues": [
+        "duration",
+        "more_rosvot_attacks",
+        "onset",
+        "pitch"
+      ],
+      "game": {
+        "midi": 69,
+        "start": 76.26,
+        "dur": 0.57
+      },
+      "rosvot": [
+        {
+          "midi": 65,
+          "start": 76.227,
+          "dur": 0.213
+        },
+        {
+          "midi": 69,
+          "start": 76.44,
+          "dur": 0.315
+        }
+      ]
+    },
+    {
+      "time": 77.23,
+      "issues": [
+        "pitch"
+      ],
+      "game": {
+        "midi": 74,
+        "start": 77.23,
+        "dur": 0.2
+      },
+      "rosvot": [
+        {
+          "midi": 69,
+          "start": 77.165,
+          "dur": 0.182
+        }
+      ]
+    },
+    {
+      "time": 77.43,
+      "issues": [
+        "onset"
+      ],
+      "game": {
+        "midi": 67,
+        "start": 77.43,
+        "dur": 0.18
+      },
+      "rosvot": [
+        {
+          "midi": 67,
+          "start": 77.347,
+          "dur": 0.197
+        }
+      ]
+    },
+    {
+      "time": 78.2,
+      "issues": [
+        "onset"
+      ],
+      "game": {
+        "midi": 62,
+        "start": 78.2,
+        "dur": 0.19
+      },
+      "rosvot": [
+        {
+          "midi": 62,
+          "start": 78.109,
+          "dur": 0.23
+        }
+      ]
+    },
+    {
+      "time": 78.97,
+      "issues": [
+        "pitch"
+      ],
+      "game": {
+        "midi": 69,
+        "start": 78.97,
+        "dur": 0.41
+      },
+      "rosvot": [
+        {
+          "midi": 64,
+          "start": 78.915,
+          "dur": 0.352
+        }
+      ]
+    },
+    {
+      "time": 79.38,
+      "issues": [
+        "onset"
+      ],
+      "game": {
+        "midi": 67,
+        "start": 79.38,
+        "dur": 0.38
+      },
+      "rosvot": [
+        {
+          "midi": 67,
+          "start": 79.267,
+          "dur": 0.421
+        }
+      ]
+    },
+    {
+      "time": 79.76,
+      "issues": [
+        "duration"
+      ],
+      "game": {
+        "midi": 65,
+        "start": 79.76,
+        "dur": 0.21
+      },
+      "rosvot": [
+        {
+          "midi": 65,
+          "start": 79.688,
+          "dur": 0.299
+        }
+      ]
+    },
+    {
+      "time": 80.14,
+      "issues": [
+        "more_game_attacks",
+        "more_rosvot_attacks",
+        "onset",
+        "pitch"
+      ],
+      "game": {
+        "midi": 67,
+        "start": 80.14,
+        "dur": 0.2
+      },
+      "rosvot": [
+        {
+          "midi": 67,
+          "start": 80.08,
+          "dur": 0.16
+        },
+        {
+          "midi": 65,
+          "start": 80.24,
+          "dur": 0.224
+        }
+      ]
+    },
+    {
+      "time": 80.34,
+      "issues": [
+        "more_game_attacks",
+        "onset"
+      ],
+      "game": {
+        "midi": 65,
+        "start": 80.34,
+        "dur": 0.19
+      },
+      "rosvot": [
+        {
+          "midi": 65,
+          "start": 80.24,
+          "dur": 0.224
+        }
+      ]
+    },
+    {
+      "time": 80.92,
+      "issues": [
+        "duration"
+      ],
+      "game": {
+        "midi": 74,
+        "start": 80.92,
+        "dur": 0.84
+      },
+      "rosvot": [
+        {
+          "midi": 74,
+          "start": 80.875,
+          "dur": 1.029
+        }
+      ]
+    },
+    {
+      "time": 94.18,
+      "issues": [
+        "duration",
+        "more_rosvot_attacks",
+        "onset"
+      ],
+      "game": {
+        "midi": 62,
+        "start": 94.18,
+        "dur": 0.38
+      },
+      "rosvot": [
+        {
+          "midi": 62,
+          "start": 94.005,
+          "dur": 0.374
+        },
+        {
+          "midi": 62,
+          "start": 94.379,
+          "dur": 0.144
+        }
+      ]
+    },
+    {
+      "time": 94.56,
+      "issues": [
+        "duration"
+      ],
+      "game": {
+        "midi": 62,
+        "start": 94.56,
+        "dur": 0.24
+      },
+      "rosvot": [
+        {
+          "midi": 62,
+          "start": 94.523,
+          "dur": 0.346
+        }
+      ]
+    },
+    {
+      "time": 94.8,
+      "issues": [
+        "duration",
+        "more_game_attacks",
+        "pitch"
+      ],
+      "game": {
+        "midi": 60,
+        "start": 94.8,
+        "dur": 0.15
+      },
+      "rosvot": [
+        {
+          "midi": 62,
+          "start": 94.869,
+          "dur": 0.278
+        }
+      ]
+    },
+    {
+      "time": 94.95,
+      "issues": [
+        "duration",
+        "more_game_attacks",
+        "onset"
+      ],
+      "game": {
+        "midi": 62,
+        "start": 94.95,
+        "dur": 0.19
+      },
+      "rosvot": [
+        {
+          "midi": 62,
+          "start": 94.869,
+          "dur": 0.278
+        }
+      ]
+    },
+    {
+      "time": 96.41,
+      "issues": [
+        "duration",
+        "more_game_attacks",
+        "onset",
+        "pitch"
+      ],
+      "game": {
+        "midi": 60,
+        "start": 96.41,
+        "dur": 0.1
+      },
+      "rosvot": [
+        {
+          "midi": 62,
+          "start": 96.325,
+          "dur": 0.336
+        }
+      ]
+    },
+    {
+      "time": 96.51,
+      "issues": [
+        "duration",
+        "more_game_attacks",
+        "onset"
+      ],
+      "game": {
+        "midi": 62,
+        "start": 96.51,
+        "dur": 0.14
+      },
+      "rosvot": [
+        {
+          "midi": 62,
+          "start": 96.325,
+          "dur": 0.336
+        }
+      ]
+    },
+    {
+      "time": 96.65,
+      "issues": [
+        "duration"
+      ],
+      "game": {
+        "midi": 60,
+        "start": 96.65,
+        "dur": 0.25
+      },
+      "rosvot": [
+        {
+          "midi": 60,
+          "start": 96.661,
+          "dur": 0.134
+        }
+      ]
+    },
+    {
+      "time": 96.9,
+      "issues": [
+        "duration",
+        "more_game_attacks",
+        "onset"
+      ],
+      "game": {
+        "midi": 57,
+        "start": 96.9,
+        "dur": 0.18
+      },
+      "rosvot": [
+        {
+          "midi": 57,
+          "start": 96.795,
+          "dur": 0.496
+        }
+      ]
+    },
+    {
+      "time": 97.08,
+      "issues": [
+        "duration",
+        "more_game_attacks",
+        "onset",
+        "pitch"
+      ],
+      "game": {
+        "midi": 60,
+        "start": 97.08,
+        "dur": 0.2
+      },
+      "rosvot": [
+        {
+          "midi": 57,
+          "start": 96.795,
+          "dur": 0.496
+        }
+      ]
+    },
+    {
+      "time": 97.28,
+      "issues": [
+        "duration"
+      ],
+      "game": {
+        "midi": 62,
+        "start": 97.28,
+        "dur": 0.4
+      },
+      "rosvot": [
+        {
+          "midi": 62,
+          "start": 97.291,
+          "dur": 0.229
+        }
+      ]
+    },
+    {
+      "time": 97.68,
+      "issues": [
+        "duration",
+        "more_game_attacks",
+        "onset"
+      ],
+      "game": {
+        "midi": 62,
+        "start": 97.68,
+        "dur": 0.27
+      },
+      "rosvot": [
+        {
+          "midi": 62,
+          "start": 97.52,
+          "dur": 0.507
+        }
+      ]
+    },
+    {
+      "time": 97.95,
+      "issues": [
+        "duration",
+        "more_game_attacks",
+        "onset",
+        "pitch"
+      ],
+      "game": {
+        "midi": 60,
+        "start": 97.95,
+        "dur": 0.12
+      },
+      "rosvot": [
+        {
+          "midi": 62,
+          "start": 97.52,
+          "dur": 0.507
+        }
+      ]
+    },
+    {
+      "time": 98.07,
+      "issues": [
+        "game_only"
+      ],
+      "game": {
+        "midi": 62,
+        "start": 98.07,
+        "dur": 0.15
+      },
+      "rosvot": []
+    },
+    {
+      "time": 98.26,
+      "issues": [
+        "game_only"
+      ],
+      "game": {
+        "midi": 65,
+        "start": 98.26,
+        "dur": 0.21
+      },
+      "rosvot": []
+    },
+    {
+      "time": 98.65,
+      "issues": [
+        "duration",
+        "more_rosvot_attacks",
+        "onset"
+      ],
+      "game": {
+        "midi": 69,
+        "start": 98.65,
+        "dur": 0.59
+      },
+      "rosvot": [
+        {
+          "midi": 69,
+          "start": 98.604,
+          "dur": 0.368
+        },
+        {
+          "midi": 69,
+          "start": 98.972,
+          "dur": 0.165
+        }
+      ]
+    },
+    {
+      "time": 99.24,
+      "issues": [
+        "duration",
+        "more_rosvot_attacks",
+        "onset",
+        "pitch"
+      ],
+      "game": {
+        "midi": 69,
+        "start": 99.24,
+        "dur": 0.4
+      },
+      "rosvot": [
+        {
+          "midi": 67,
+          "start": 99.137,
+          "dur": 0.256
+        },
+        {
+          "midi": 69,
+          "start": 99.393,
+          "dur": 0.203
+        }
+      ]
+    },
+    {
+      "time": 100.03,
+      "issues": [
+        "duration",
+        "onset"
+      ],
+      "game": {
+        "midi": 62,
+        "start": 100.03,
+        "dur": 0.21
+      },
+      "rosvot": [
+        {
+          "midi": 62,
+          "start": 99.921,
+          "dur": 0.438
+        }
+      ]
+    },
+    {
+      "time": 100.81,
+      "issues": [
+        "duration",
+        "more_rosvot_attacks",
+        "onset",
+        "pitch"
+      ],
+      "game": {
+        "midi": 62,
+        "start": 100.81,
+        "dur": 0.28
+      },
+      "rosvot": [
+        {
+          "midi": 62,
+          "start": 100.732,
+          "dur": 0.272
+        },
+        {
+          "midi": 60,
+          "start": 101.004,
+          "dur": 0.133
+        }
+      ]
+    },
+    {
+      "time": 101.09,
+      "issues": [
+        "duration",
+        "more_game_attacks"
+      ],
+      "game": {
+        "midi": 60,
+        "start": 101.09,
+        "dur": 0.12
+      },
+      "rosvot": [
+        {
+          "midi": 60,
+          "start": 101.137,
+          "dur": 0.219
+        }
+      ]
+    },
+    {
+      "time": 101.21,
+      "issues": [
+        "more_game_attacks"
+      ],
+      "game": {
+        "midi": 60,
+        "start": 101.21,
+        "dur": 0.16
+      },
+      "rosvot": [
+        {
+          "midi": 60,
+          "start": 101.137,
+          "dur": 0.219
+        }
+      ]
+    },
+    {
+      "time": 101.37,
+      "issues": [
+        "duration",
+        "more_game_attacks",
+        "more_rosvot_attacks",
+        "onset",
+        "pitch"
+      ],
+      "game": {
+        "midi": 62,
+        "start": 101.37,
+        "dur": 0.21
+      },
+      "rosvot": [
+        {
+          "midi": 62,
+          "start": 101.356,
+          "dur": 0.096
+        },
+        {
+          "midi": 65,
+          "start": 101.452,
+          "dur": 0.272
+        }
+      ]
+    },
+    {
+      "time": 101.58,
+      "issues": [
+        "duration",
+        "more_game_attacks",
+        "onset"
+      ],
+      "game": {
+        "midi": 65,
+        "start": 101.58,
+        "dur": 0.19
+      },
+      "rosvot": [
+        {
+          "midi": 65,
+          "start": 101.452,
+          "dur": 0.272
+        }
+      ]
+    },
+    {
+      "time": 102.65,
+      "issues": [
+        "pitch"
+      ],
+      "game": {
+        "midi": 62,
+        "start": 102.65,
+        "dur": 0.3
+      },
+      "rosvot": [
+        {
+          "midi": 61,
+          "start": 102.572,
+          "dur": 0.277
+        }
+      ]
+    },
+    {
+      "time": 102.95,
+      "issues": [
+        "onset"
+      ],
+      "game": {
+        "midi": 60,
+        "start": 102.95,
+        "dur": 0.18
+      },
+      "rosvot": [
+        {
+          "midi": 60,
+          "start": 102.849,
+          "dur": 0.224
+        }
+      ]
+    },
+    {
+      "time": 103.33,
+      "issues": [
+        "duration",
+        "more_game_attacks",
+        "more_rosvot_attacks",
+        "onset",
+        "pitch"
+      ],
+      "game": {
+        "midi": 57,
+        "start": 103.33,
+        "dur": 0.2
+      },
+      "rosvot": [
+        {
+          "midi": 57,
+          "start": 103.292,
+          "dur": 0.133
+        },
+        {
+          "midi": 62,
+          "start": 103.425,
+          "dur": 0.459
+        }
+      ]
+    },
+    {
+      "time": 103.53,
+      "issues": [
+        "more_game_attacks",
+        "onset"
+      ],
+      "game": {
+        "midi": 62,
+        "start": 103.53,
+        "dur": 0.4
+      },
+      "rosvot": [
+        {
+          "midi": 62,
+          "start": 103.425,
+          "dur": 0.459
+        }
+      ]
+    },
+    {
+      "time": 103.93,
+      "issues": [
+        "duration",
+        "more_game_attacks",
+        "more_rosvot_attacks",
+        "onset",
+        "pitch"
+      ],
+      "game": {
+        "midi": 62,
+        "start": 103.93,
+        "dur": 0.25
+      },
+      "rosvot": [
+        {
+          "midi": 62,
+          "start": 103.884,
+          "dur": 0.219
+        },
+        {
+          "midi": 60,
+          "start": 104.103,
+          "dur": 0.149
+        }
+      ]
+    },
+    {
+      "time": 104.18,
+      "issues": [
+        "more_game_attacks"
+      ],
+      "game": {
+        "midi": 60,
+        "start": 104.18,
+        "dur": 0.14
+      },
+      "rosvot": [
+        {
+          "midi": 60,
+          "start": 104.103,
+          "dur": 0.149
+        }
+      ]
+    },
+    {
+      "time": 104.32,
+      "issues": [
+        "duration"
+      ],
+      "game": {
+        "midi": 60,
+        "start": 104.32,
+        "dur": 0.15
+      },
+      "rosvot": [
+        {
+          "midi": 60,
+          "start": 104.252,
+          "dur": 0.32
+        }
+      ]
+    },
+    {
+      "time": 104.47,
+      "issues": [
+        "more_game_attacks",
+        "onset",
+        "pitch"
+      ],
+      "game": {
+        "midi": 62,
+        "start": 104.47,
+        "dur": 0.23
+      },
+      "rosvot": [
+        {
+          "midi": 65,
+          "start": 104.572,
+          "dur": 0.299
+        }
+      ]
+    },
+    {
+      "time": 104.7,
+      "issues": [
+        "duration",
+        "more_game_attacks",
+        "onset"
+      ],
+      "game": {
+        "midi": 65,
+        "start": 104.7,
+        "dur": 0.21
+      },
+      "rosvot": [
+        {
+          "midi": 65,
+          "start": 104.572,
+          "dur": 0.299
+        }
+      ]
+    },
+    {
+      "time": 105.48,
+      "issues": [
+        "duration"
+      ],
+      "game": {
+        "midi": 67,
+        "start": 105.48,
+        "dur": 0.11
+      },
+      "rosvot": [
+        {
+          "midi": 67,
+          "start": 105.409,
+          "dur": 0.219
+        }
+      ]
+    },
+    {
+      "time": 105.59,
+      "issues": [
+        "duration",
+        "pitch"
+      ],
+      "game": {
+        "midi": 74,
+        "start": 105.59,
+        "dur": 0.28
+      },
+      "rosvot": [
+        {
+          "midi": 68,
+          "start": 105.628,
+          "dur": 0.192
+        }
+      ]
+    },
+    {
+      "time": 106.26,
+      "issues": [
+        "onset",
+        "pitch"
+      ],
+      "game": {
+        "midi": 72,
+        "start": 106.26,
+        "dur": 0.39
+      },
+      "rosvot": [
+        {
+          "midi": 62,
+          "start": 106.167,
+          "dur": 0.378
+        }
+      ]
+    },
+    {
+      "time": 106.65,
+      "issues": [
+        "onset"
+      ],
+      "game": {
+        "midi": 65,
+        "start": 106.65,
+        "dur": 0.39
+      },
+      "rosvot": [
+        {
+          "midi": 65,
+          "start": 106.545,
+          "dur": 0.427
+        }
+      ]
+    },
+    {
+      "time": 108.21,
+      "issues": [
+        "onset"
+      ],
+      "game": {
+        "midi": 60,
+        "start": 108.21,
+        "dur": 0.19
+      },
+      "rosvot": [
+        {
+          "midi": 60,
+          "start": 108.124,
+          "dur": 0.24
+        }
+      ]
+    },
+    {
+      "time": 108.4,
+      "issues": [
+        "duration",
+        "more_game_attacks"
+      ],
+      "game": {
+        "midi": 60,
+        "start": 108.4,
+        "dur": 0.09
+      },
+      "rosvot": [
+        {
+          "midi": 60,
+          "start": 108.364,
+          "dur": 0.352
+        }
+      ]
+    },
+    {
+      "time": 108.49,
+      "issues": [
+        "duration",
+        "more_game_attacks",
+        "onset",
+        "pitch"
+      ],
+      "game": {
+        "midi": 62,
+        "start": 108.49,
+        "dur": 0.12
+      },
+      "rosvot": [
+        {
+          "midi": 60,
+          "start": 108.364,
+          "dur": 0.352
+        }
+      ]
+    },
+    {
+      "time": 108.61,
+      "issues": [
+        "duration",
+        "more_game_attacks",
+        "onset",
+        "pitch"
+      ],
+      "game": {
+        "midi": 57,
+        "start": 108.61,
+        "dur": 0.18
+      },
+      "rosvot": [
+        {
+          "midi": 60,
+          "start": 108.364,
+          "dur": 0.352
+        }
+      ]
+    },
+    {
+      "time": 109.0,
+      "issues": [
+        "duration"
+      ],
+      "game": {
+        "midi": 57,
+        "start": 109.0,
+        "dur": 0.36
+      },
+      "rosvot": [
+        {
+          "midi": 57,
+          "start": 108.924,
+          "dur": 0.459
+        }
+      ]
+    },
+    {
+      "time": 109.76,
+      "issues": [
+        "duration",
+        "more_rosvot_attacks",
+        "onset",
+        "pitch"
+      ],
+      "game": {
+        "midi": 60,
+        "start": 109.76,
+        "dur": 0.4
+      },
+      "rosvot": [
+        {
+          "midi": 57,
+          "start": 109.713,
+          "dur": 0.251
+        },
+        {
+          "midi": 60,
+          "start": 109.964,
+          "dur": 0.149
+        }
+      ]
+    },
+    {
+      "time": 110.36,
+      "issues": [
+        "onset"
+      ],
+      "game": {
+        "midi": 62,
+        "start": 110.36,
+        "dur": 0.19
+      },
+      "rosvot": [
+        {
+          "midi": 62,
+          "start": 110.268,
+          "dur": 0.187
+        }
+      ]
+    },
+    {
+      "time": 110.55,
+      "issues": [
+        "onset"
+      ],
+      "game": {
+        "midi": 67,
+        "start": 110.55,
+        "dur": 0.38
+      },
+      "rosvot": [
+        {
+          "midi": 67,
+          "start": 110.455,
+          "dur": 0.421
+        }
+      ]
+    },
+    {
+      "time": 111.29,
+      "issues": [
+        "onset"
+      ],
+      "game": {
+        "midi": 65,
+        "start": 111.29,
+        "dur": 0.22
+      },
+      "rosvot": [
+        {
+          "midi": 65,
+          "start": 111.207,
+          "dur": 0.256
+        }
+      ]
+    },
+    {
+      "time": 112.1,
+      "issues": [
+        "duration",
+        "more_game_attacks",
+        "pitch"
+      ],
+      "game": {
+        "midi": 67,
+        "start": 112.1,
+        "dur": 0.14
+      },
+      "rosvot": [
+        {
+          "midi": 62,
+          "start": 112.108,
+          "dur": 0.341
+        }
+      ]
+    },
+    {
+      "time": 112.24,
+      "issues": [
+        "duration",
+        "more_game_attacks",
+        "onset",
+        "pitch"
+      ],
+      "game": {
+        "midi": 67,
+        "start": 112.24,
+        "dur": 0.25
+      },
+      "rosvot": [
+        {
+          "midi": 62,
+          "start": 112.108,
+          "dur": 0.341
+        }
+      ]
+    },
+    {
+      "time": 112.49,
+      "issues": [
+        "pitch"
+      ],
+      "game": {
+        "midi": 69,
+        "start": 112.49,
+        "dur": 0.38
+      },
+      "rosvot": [
+        {
+          "midi": 62,
+          "start": 112.449,
+          "dur": 0.336
+        }
+      ]
+    },
+    {
+      "time": 112.87,
+      "issues": [
+        "onset"
+      ],
+      "game": {
+        "midi": 65,
+        "start": 112.87,
+        "dur": 0.39
+      },
+      "rosvot": [
+        {
+          "midi": 65,
+          "start": 112.785,
+          "dur": 0.427
+        }
+      ]
+    },
+    {
+      "time": 113.66,
+      "issues": [
+        "onset"
+      ],
+      "game": {
+        "midi": 62,
+        "start": 113.66,
+        "dur": 0.4
+      },
+      "rosvot": [
+        {
+          "midi": 62,
+          "start": 113.559,
+          "dur": 0.421
+        }
+      ]
+    },
+    {
+      "time": 115.03,
+      "issues": [
+        "duration"
+      ],
+      "game": {
+        "midi": 55,
+        "start": 115.03,
+        "dur": 0.21
+      },
+      "rosvot": [
+        {
+          "midi": 55,
+          "start": 115.047,
+          "dur": 0.117
+        }
+      ]
+    },
+    {
+      "time": 115.24,
+      "issues": [
+        "duration",
+        "more_game_attacks",
+        "more_rosvot_attacks",
+        "onset"
+      ],
+      "game": {
+        "midi": 57,
+        "start": 115.24,
+        "dur": 0.37
+      },
+      "rosvot": [
+        {
+          "midi": 57,
+          "start": 115.164,
+          "dur": 0.336
+        },
+        {
+          "midi": 57,
+          "start": 115.5,
+          "dur": 0.219
+        }
+      ]
+    },
+    {
+      "time": 115.61,
+      "issues": [
+        "more_game_attacks",
+        "more_rosvot_attacks",
+        "onset",
+        "pitch"
+      ],
+      "game": {
+        "midi": 57,
+        "start": 115.61,
+        "dur": 0.2
+      },
+      "rosvot": [
+        {
+          "midi": 57,
+          "start": 115.5,
+          "dur": 0.219
+        },
+        {
+          "midi": 60,
+          "start": 115.719,
+          "dur": 0.17
+        }
+      ]
+    },
+    {
+      "time": 115.81,
+      "issues": [
+        "more_game_attacks",
+        "pitch"
+      ],
+      "game": {
+        "midi": 60,
+        "start": 115.81,
+        "dur": 0.19
+      },
+      "rosvot": [
+        {
+          "midi": 62,
+          "start": 115.889,
+          "dur": 0.251
+        }
+      ]
+    },
+    {
+      "time": 116.0,
+      "issues": [
+        "more_game_attacks",
+        "onset"
+      ],
+      "game": {
+        "midi": 62,
+        "start": 116.0,
+        "dur": 0.19
+      },
+      "rosvot": [
+        {
+          "midi": 62,
+          "start": 115.889,
+          "dur": 0.251
+        }
+      ]
+    },
+    {
+      "time": 116.19,
+      "issues": [
+        "pitch"
+      ],
+      "game": {
+        "midi": 62,
+        "start": 116.19,
+        "dur": 0.18
+      },
+      "rosvot": [
+        {
+          "midi": 65,
+          "start": 116.14,
+          "dur": 0.256
+        }
+      ]
+    },
+    {
+      "time": 116.59,
+      "issues": [
+        "game_only"
+      ],
+      "game": {
+        "midi": 62,
+        "start": 116.59,
+        "dur": 0.16
+      },
+      "rosvot": []
+    },
+    {
+      "time": 117.51,
+      "issues": [
+        "duration"
+      ],
+      "game": {
+        "midi": 64,
+        "start": 117.51,
+        "dur": 0.81
+      },
+      "rosvot": [
+        {
+          "midi": 64,
+          "start": 117.457,
+          "dur": 1.03
+        }
+      ]
+    },
+    {
+      "time": 118.7,
+      "issues": [
+        "duration",
+        "onset"
+      ],
+      "game": {
+        "midi": 62,
+        "start": 118.7,
+        "dur": 0.18
+      },
+      "rosvot": [
+        {
+          "midi": 62,
+          "start": 118.599,
+          "dur": 0.261
+        }
+      ]
+    },
+    {
+      "time": 118.88,
+      "issues": [
+        "pitch"
+      ],
+      "game": {
+        "midi": 65,
+        "start": 118.88,
+        "dur": 0.22
+      },
+      "rosvot": [
+        {
+          "midi": 64,
+          "start": 118.86,
+          "dur": 0.165
+        }
+      ]
+    },
+    {
+      "time": 119.68,
+      "issues": [
+        "onset"
+      ],
+      "game": {
+        "midi": 69,
+        "start": 119.68,
+        "dur": 0.19
+      },
+      "rosvot": [
+        {
+          "midi": 69,
+          "start": 119.585,
+          "dur": 0.251
+        }
+      ]
+    },
+    {
+      "time": 119.87,
+      "issues": [
+        "duration",
+        "more_rosvot_attacks",
+        "onset",
+        "pitch"
+      ],
+      "game": {
+        "midi": 69,
+        "start": 119.87,
+        "dur": 0.57
+      },
+      "rosvot": [
+        {
+          "midi": 68,
+          "start": 119.836,
+          "dur": 0.107
+        },
+        {
+          "midi": 65,
+          "start": 119.943,
+          "dur": 0.16
+        },
+        {
+          "midi": 69,
+          "start": 120.103,
+          "dur": 0.298
+        }
+      ]
+    },
+    {
+      "time": 120.68,
+      "issues": [
+        "duration",
+        "more_game_attacks",
+        "pitch"
+      ],
+      "game": {
+        "midi": 72,
+        "start": 120.68,
+        "dur": 0.19
+      },
+      "rosvot": [
+        {
+          "midi": 65,
+          "start": 120.657,
+          "dur": 0.336
+        }
+      ]
+    },
+    {
+      "time": 120.87,
+      "issues": [
+        "duration",
+        "more_game_attacks",
+        "onset",
+        "pitch"
+      ],
+      "game": {
+        "midi": 74,
+        "start": 120.87,
+        "dur": 0.16
+      },
+      "rosvot": [
+        {
+          "midi": 65,
+          "start": 120.657,
+          "dur": 0.336
+        }
+      ]
+    },
+    {
+      "time": 121.82,
+      "issues": [
+        "onset"
+      ],
+      "game": {
+        "midi": 62,
+        "start": 121.82,
+        "dur": 0.18
+      },
+      "rosvot": [
+        {
+          "midi": 62,
+          "start": 121.724,
+          "dur": 0.208
+        }
+      ]
+    },
+    {
+      "time": 122.51,
+      "issues": [
+        "onset"
+      ],
+      "game": {
+        "midi": 67,
+        "start": 122.51,
+        "dur": 0.29
+      },
+      "rosvot": [
+        {
+          "midi": 67,
+          "start": 122.428,
+          "dur": 0.293
+        }
+      ]
+    },
+    {
+      "time": 122.8,
+      "issues": [
+        "pitch"
+      ],
+      "game": {
+        "midi": 69,
+        "start": 122.8,
+        "dur": 0.18
+      },
+      "rosvot": [
+        {
+          "midi": 67,
+          "start": 122.721,
+          "dur": 0.198
+        }
+      ]
+    },
+    {
+      "time": 122.98,
+      "issues": [
+        "duration",
+        "more_game_attacks",
+        "more_rosvot_attacks",
+        "onset",
+        "pitch"
+      ],
+      "game": {
+        "midi": 69,
+        "start": 122.98,
+        "dur": 0.61
+      },
+      "rosvot": [
+        {
+          "midi": 65,
+          "start": 122.919,
+          "dur": 0.501
+        },
+        {
+          "midi": 69,
+          "start": 123.42,
+          "dur": 0.32
+        }
+      ]
+    },
+    {
+      "time": 123.59,
+      "issues": [
+        "duration",
+        "more_game_attacks",
+        "onset"
+      ],
+      "game": {
+        "midi": 69,
+        "start": 123.59,
+        "dur": 0.19
+      },
+      "rosvot": [
+        {
+          "midi": 69,
+          "start": 123.42,
+          "dur": 0.32
+        }
+      ]
+    },
+    {
+      "time": 123.98,
+      "issues": [
+        "pitch"
+      ],
+      "game": {
+        "midi": 69,
+        "start": 123.98,
+        "dur": 0.18
+      },
+      "rosvot": [
+        {
+          "midi": 64,
+          "start": 123.911,
+          "dur": 0.186
+        }
+      ]
+    },
+    {
+      "time": 124.16,
+      "issues": [
+        "duration"
+      ],
+      "game": {
+        "midi": 67,
+        "start": 124.16,
+        "dur": 0.19
+      },
+      "rosvot": [
+        {
+          "midi": 67,
+          "start": 124.097,
+          "dur": 0.288
+        }
+      ]
+    },
+    {
+      "time": 124.35,
+      "issues": [
+        "duration",
+        "more_game_attacks"
+      ],
+      "game": {
+        "midi": 65,
+        "start": 124.35,
+        "dur": 0.21
+      },
+      "rosvot": [
+        {
+          "midi": 65,
+          "start": 124.385,
+          "dur": 0.422
+        }
+      ]
+    },
+    {
+      "time": 124.56,
+      "issues": [
+        "duration",
+        "more_game_attacks",
+        "onset"
+      ],
+      "game": {
+        "midi": 65,
+        "start": 124.56,
+        "dur": 0.18
+      },
+      "rosvot": [
+        {
+          "midi": 65,
+          "start": 124.385,
+          "dur": 0.422
+        }
+      ]
+    },
+    {
+      "time": 124.94,
+      "issues": [
+        "onset"
+      ],
+      "game": {
+        "midi": 62,
+        "start": 124.94,
+        "dur": 0.2
+      },
+      "rosvot": [
+        {
+          "midi": 62,
+          "start": 124.807,
+          "dur": 0.266
+        }
+      ]
+    },
+    {
+      "time": 125.14,
+      "issues": [
+        "duration",
+        "more_rosvot_attacks",
+        "onset",
+        "pitch"
+      ],
+      "game": {
+        "midi": 65,
+        "start": 125.14,
+        "dur": 0.18
+      },
+      "rosvot": [
+        {
+          "midi": 65,
+          "start": 125.073,
+          "dur": 0.192
+        },
+        {
+          "midi": 66,
+          "start": 125.265,
+          "dur": 0.096
+        }
+      ]
+    },
+    {
+      "time": 125.32,
+      "issues": [
+        "duration"
+      ],
+      "game": {
+        "midi": 67,
+        "start": 125.32,
+        "dur": 0.31
+      },
+      "rosvot": [
+        {
+          "midi": 67,
+          "start": 125.361,
+          "dur": 0.182
+        }
+      ]
+    },
+    {
+      "time": 125.63,
+      "issues": [
+        "onset"
+      ],
+      "game": {
+        "midi": 67,
+        "start": 125.63,
+        "dur": 0.29
+      },
+      "rosvot": [
+        {
+          "midi": 67,
+          "start": 125.543,
+          "dur": 0.314
+        }
+      ]
+    },
+    {
+      "time": 126.12,
+      "issues": [
+        "onset",
+        "pitch"
+      ],
+      "game": {
+        "midi": 69,
+        "start": 126.12,
+        "dur": 0.57
+      },
+      "rosvot": [
+        {
+          "midi": 65,
+          "start": 126.033,
+          "dur": 0.544
+        }
+      ]
+    },
+    {
+      "time": 126.69,
+      "issues": [
+        "onset",
+        "pitch"
+      ],
+      "game": {
+        "midi": 69,
+        "start": 126.69,
+        "dur": 0.2
+      },
+      "rosvot": [
+        {
+          "midi": 65,
+          "start": 126.577,
+          "dur": 0.272
+        }
+      ]
+    },
+    {
+      "time": 127.68,
+      "issues": [
+        "duration",
+        "more_game_attacks",
+        "more_rosvot_attacks",
+        "onset",
+        "pitch"
+      ],
+      "game": {
+        "midi": 69,
+        "start": 127.68,
+        "dur": 0.36
+      },
+      "rosvot": [
+        {
+          "midi": 69,
+          "start": 127.644,
+          "dur": 0.208
+        },
+        {
+          "midi": 62,
+          "start": 127.852,
+          "dur": 0.336
+        }
+      ]
+    },
+    {
+      "time": 128.04,
+      "issues": [
+        "duration",
+        "more_game_attacks",
+        "onset"
+      ],
+      "game": {
+        "midi": 62,
+        "start": 128.04,
+        "dur": 0.19
+      },
+      "rosvot": [
+        {
+          "midi": 62,
+          "start": 127.852,
+          "dur": 0.336
+        }
+      ]
+    },
+    {
+      "time": 128.43,
+      "issues": [
+        "pitch"
+      ],
+      "game": {
+        "midi": 70,
+        "start": 128.43,
+        "dur": 0.39
+      },
+      "rosvot": [
+        {
+          "midi": 65,
+          "start": 128.364,
+          "dur": 0.411
+        }
+      ]
+    },
+    {
+      "time": 128.82,
+      "issues": [
+        "duration",
+        "more_rosvot_attacks",
+        "onset",
+        "pitch"
+      ],
+      "game": {
+        "midi": 69,
+        "start": 128.82,
+        "dur": 0.39
+      },
+      "rosvot": [
+        {
+          "midi": 69,
+          "start": 128.775,
+          "dur": 0.186
+        },
+        {
+          "midi": 64,
+          "start": 128.961,
+          "dur": 0.219
+        }
+      ]
+    },
+    {
+      "time": 129.6,
+      "issues": [
+        "duration"
+      ],
+      "game": {
+        "midi": 65,
+        "start": 129.6,
+        "dur": 0.4
+      },
+      "rosvot": [
+        {
+          "midi": 65,
+          "start": 129.543,
+          "dur": 0.32
+        }
+      ]
+    },
+    {
+      "time": 130.0,
+      "issues": [
+        "duration",
+        "onset"
+      ],
+      "game": {
+        "midi": 67,
+        "start": 130.0,
+        "dur": 0.18
+      },
+      "rosvot": [
+        {
+          "midi": 67,
+          "start": 129.863,
+          "dur": 0.288
+        }
+      ]
+    },
+    {
+      "time": 130.39,
+      "issues": [
+        "more_game_attacks",
+        "more_rosvot_attacks",
+        "onset",
+        "pitch"
+      ],
+      "game": {
+        "midi": 65,
+        "start": 130.39,
+        "dur": 0.2
+      },
+      "rosvot": [
+        {
+          "midi": 65,
+          "start": 130.343,
+          "dur": 0.138
+        },
+        {
+          "midi": 60,
+          "start": 130.481,
+          "dur": 0.246
+        }
+      ]
+    },
+    {
+      "time": 130.59,
+      "issues": [
+        "more_game_attacks",
+        "onset"
+      ],
+      "game": {
+        "midi": 60,
+        "start": 130.59,
+        "dur": 0.2
+      },
+      "rosvot": [
+        {
+          "midi": 60,
+          "start": 130.481,
+          "dur": 0.246
+        }
+      ]
+    },
+    {
+      "time": 130.79,
+      "issues": [
+        "duration",
+        "more_game_attacks",
+        "more_rosvot_attacks",
+        "onset"
+      ],
+      "game": {
+        "midi": 62,
+        "start": 130.79,
+        "dur": 0.39
+      },
+      "rosvot": [
+        {
+          "midi": 62,
+          "start": 130.727,
+          "dur": 0.224
+        },
+        {
+          "midi": 62,
+          "start": 130.951,
+          "dur": 0.496
+        }
+      ]
+    },
+    {
+      "time": 131.18,
+      "issues": [
+        "duration",
+        "more_game_attacks",
+        "onset"
+      ],
+      "game": {
+        "midi": 62,
+        "start": 131.18,
+        "dur": 0.17
+      },
+      "rosvot": [
+        {
+          "midi": 62,
+          "start": 130.951,
+          "dur": 0.496
+        }
+      ]
+    },
+    {
+      "time": 131.35,
+      "issues": [
+        "duration",
+        "more_game_attacks",
+        "onset",
+        "pitch"
+      ],
+      "game": {
+        "midi": 65,
+        "start": 131.35,
+        "dur": 0.21
+      },
+      "rosvot": [
+        {
+          "midi": 67,
+          "start": 131.447,
+          "dur": 0.357
+        }
+      ]
+    },
+    {
+      "time": 131.56,
+      "issues": [
+        "more_game_attacks",
+        "onset"
+      ],
+      "game": {
+        "midi": 67,
+        "start": 131.56,
+        "dur": 0.29
+      },
+      "rosvot": [
+        {
+          "midi": 67,
+          "start": 131.447,
+          "dur": 0.357
+        }
+      ]
+    },
+    {
+      "time": 132.15,
+      "issues": [
+        "duration",
+        "pitch"
+      ],
+      "game": {
+        "midi": 69,
+        "start": 132.15,
+        "dur": 0.19
+      },
+      "rosvot": [
+        {
+          "midi": 65,
+          "start": 132.071,
+          "dur": 0.277
+        }
+      ]
+    },
+    {
+      "time": 132.34,
+      "issues": [
+        "duration"
+      ],
+      "game": {
+        "midi": 69,
+        "start": 132.34,
+        "dur": 0.46
+      },
+      "rosvot": [
+        {
+          "midi": 69,
+          "start": 132.348,
+          "dur": 0.341
+        }
+      ]
+    },
+    {
+      "time": 132.93,
+      "issues": [
+        "pitch"
+      ],
+      "game": {
+        "midi": 69,
+        "start": 132.93,
+        "dur": 0.21
+      },
+      "rosvot": [
+        {
+          "midi": 65,
+          "start": 132.891,
+          "dur": 0.176
+        }
+      ]
+    },
+    {
+      "time": 135.27,
+      "issues": [
+        "pitch"
+      ],
+      "game": {
+        "midi": 69,
+        "start": 135.27,
+        "dur": 0.2
+      },
+      "rosvot": [
+        {
+          "midi": 65,
+          "start": 135.243,
+          "dur": 0.176
+        }
+      ]
+    },
+    {
+      "time": 135.47,
+      "issues": [
+        "duration",
+        "more_game_attacks",
+        "pitch"
+      ],
+      "game": {
+        "midi": 69,
+        "start": 135.47,
+        "dur": 0.28
+      },
+      "rosvot": [
+        {
+          "midi": 65,
+          "start": 135.419,
+          "dur": 0.528
+        }
+      ]
+    },
+    {
+      "time": 135.75,
+      "issues": [
+        "duration",
+        "more_game_attacks",
+        "onset",
+        "pitch"
+      ],
+      "game": {
+        "midi": 69,
+        "start": 135.75,
+        "dur": 0.31
+      },
+      "rosvot": [
+        {
+          "midi": 65,
+          "start": 135.419,
+          "dur": 0.528
+        }
+      ]
+    },
+    {
+      "time": 136.06,
+      "issues": [
+        "onset"
+      ],
+      "game": {
+        "midi": 69,
+        "start": 136.06,
+        "dur": 0.19
+      },
+      "rosvot": [
+        {
+          "midi": 69,
+          "start": 135.947,
+          "dur": 0.229
+        }
+      ]
+    },
+    {
+      "time": 136.25,
+      "issues": [
+        "duration",
+        "more_game_attacks",
+        "pitch"
+      ],
+      "game": {
+        "midi": 70,
+        "start": 136.25,
+        "dur": 0.19
+      },
+      "rosvot": [
+        {
+          "midi": 64,
+          "start": 136.176,
+          "dur": 0.389
+        }
+      ]
+    },
+    {
+      "time": 136.44,
+      "issues": [
+        "duration",
+        "more_game_attacks",
+        "onset",
+        "pitch"
+      ],
+      "game": {
+        "midi": 69,
+        "start": 136.44,
+        "dur": 0.19
+      },
+      "rosvot": [
+        {
+          "midi": 64,
+          "start": 136.176,
+          "dur": 0.389
+        }
+      ]
+    },
+    {
+      "time": 137.42,
+      "issues": [
+        "onset"
+      ],
+      "game": {
+        "midi": 62,
+        "start": 137.42,
+        "dur": 0.19
+      },
+      "rosvot": [
+        {
+          "midi": 62,
+          "start": 137.317,
+          "dur": 0.235
+        }
+      ]
+    },
+    {
+      "time": 138.3,
+      "issues": [
+        "pitch"
+      ],
+      "game": {
+        "midi": 69,
+        "start": 138.3,
+        "dur": 0.3
+      },
+      "rosvot": [
+        {
+          "midi": 65,
+          "start": 138.267,
+          "dur": 0.245
+        }
+      ]
+    },
+    {
+      "time": 138.6,
+      "issues": [
+        "duration",
+        "more_rosvot_attacks",
+        "onset",
+        "pitch"
+      ],
+      "game": {
+        "midi": 69,
+        "start": 138.6,
+        "dur": 0.57
+      },
+      "rosvot": [
+        {
+          "midi": 65,
+          "start": 138.512,
+          "dur": 0.304
+        },
+        {
+          "midi": 65,
+          "start": 138.816,
+          "dur": 0.283
+        }
+      ]
+    },
+    {
+      "time": 139.17,
+      "issues": [
+        "pitch"
+      ],
+      "game": {
+        "midi": 69,
+        "start": 139.17,
+        "dur": 0.19
+      },
+      "rosvot": [
+        {
+          "midi": 65,
+          "start": 139.099,
+          "dur": 0.218
+        }
+      ]
+    },
+    {
+      "time": 140.14,
+      "issues": [
+        "pitch"
+      ],
+      "game": {
+        "midi": 69,
+        "start": 140.14,
+        "dur": 0.4
+      },
+      "rosvot": [
+        {
+          "midi": 62,
+          "start": 140.101,
+          "dur": 0.347
+        }
+      ]
+    },
+    {
+      "time": 140.54,
+      "issues": [
+        "onset"
+      ],
+      "game": {
+        "midi": 62,
+        "start": 140.54,
+        "dur": 0.18
+      },
+      "rosvot": [
+        {
+          "midi": 62,
+          "start": 140.448,
+          "dur": 0.229
+        }
+      ]
+    },
+    {
+      "time": 140.72,
+      "issues": [
+        "duration",
+        "more_game_attacks",
+        "more_rosvot_attacks",
+        "onset",
+        "pitch"
+      ],
+      "game": {
+        "midi": 65,
+        "start": 140.72,
+        "dur": 0.21
+      },
+      "rosvot": [
+        {
+          "midi": 65,
+          "start": 140.677,
+          "dur": 0.144
+        },
+        {
+          "midi": 70,
+          "start": 140.821,
+          "dur": 0.448
+        }
+      ]
+    },
+    {
+      "time": 140.93,
+      "issues": [
+        "more_game_attacks",
+        "onset"
+      ],
+      "game": {
+        "midi": 70,
+        "start": 140.93,
+        "dur": 0.4
+      },
+      "rosvot": [
+        {
+          "midi": 70,
+          "start": 140.821,
+          "dur": 0.448
+        }
+      ]
+    },
+    {
+      "time": 141.7,
+      "issues": [
+        "duration"
+      ],
+      "game": {
+        "midi": 67,
+        "start": 141.7,
+        "dur": 0.29
+      },
+      "rosvot": [
+        {
+          "midi": 67,
+          "start": 141.648,
+          "dur": 0.389
+        }
+      ]
+    },
+    {
+      "time": 141.99,
+      "issues": [
+        "duration",
+        "more_game_attacks",
+        "pitch"
+      ],
+      "game": {
+        "midi": 67,
+        "start": 141.99,
+        "dur": 0.1
+      },
+      "rosvot": [
+        {
+          "midi": 65,
+          "start": 142.037,
+          "dur": 0.384
+        }
+      ]
+    },
+    {
+      "time": 142.09,
+      "issues": [
+        "more_game_attacks"
+      ],
+      "game": {
+        "midi": 65,
+        "start": 142.09,
+        "dur": 0.4
+      },
+      "rosvot": [
+        {
+          "midi": 65,
+          "start": 142.037,
+          "dur": 0.384
+        }
+      ]
+    },
+    {
+      "time": 142.49,
+      "issues": [
+        "more_game_attacks",
+        "more_rosvot_attacks",
+        "onset",
+        "pitch"
+      ],
+      "game": {
+        "midi": 67,
+        "start": 142.49,
+        "dur": 0.19
+      },
+      "rosvot": [
+        {
+          "midi": 67,
+          "start": 142.421,
+          "dur": 0.15
+        },
+        {
+          "midi": 65,
+          "start": 142.571,
+          "dur": 0.213
+        }
+      ]
+    },
+    {
+      "time": 142.68,
+      "issues": [
+        "more_game_attacks",
+        "onset"
+      ],
+      "game": {
+        "midi": 65,
+        "start": 142.68,
+        "dur": 0.17
+      },
+      "rosvot": [
+        {
+          "midi": 65,
+          "start": 142.571,
+          "dur": 0.213
+        }
+      ]
+    },
+    {
+      "time": 143.07,
+      "issues": [
+        "pitch"
+      ],
+      "game": {
+        "midi": 72,
+        "start": 143.07,
+        "dur": 0.21
+      },
+      "rosvot": [
+        {
+          "midi": 67,
+          "start": 143.024,
+          "dur": 0.229
+        }
+      ]
+    },
+    {
+      "time": 143.28,
+      "issues": [
+        "duration",
+        "pitch"
+      ],
+      "game": {
+        "midi": 74,
+        "start": 143.28,
+        "dur": 0.76
+      },
+      "rosvot": [
+        {
+          "midi": 69,
+          "start": 143.253,
+          "dur": 0.902
+        }
+      ]
+    },
+    {
+      "time": 175.22,
+      "issues": [
+        "onset"
+      ],
+      "game": {
+        "midi": 65,
+        "start": 175.22,
+        "dur": 0.39
+      },
+      "rosvot": [
+        {
+          "midi": 65,
+          "start": 175.123,
+          "dur": 0.442
+        }
+      ]
+    },
+    {
+      "time": 176.78,
+      "issues": [
+        "onset"
+      ],
+      "game": {
+        "midi": 60,
+        "start": 176.78,
+        "dur": 0.2
+      },
+      "rosvot": [
+        {
+          "midi": 60,
+          "start": 176.685,
+          "dur": 0.251
+        }
+      ]
+    },
+    {
+      "time": 177.56,
+      "issues": [
+        "duration",
+        "onset"
+      ],
+      "game": {
+        "midi": 57,
+        "start": 177.56,
+        "dur": 0.37
+      },
+      "rosvot": [
+        {
+          "midi": 57,
+          "start": 177.48,
+          "dur": 0.475
+        }
+      ]
+    },
+    {
+      "time": 178.34,
+      "issues": [
+        "duration",
+        "more_game_attacks",
+        "pitch"
+      ],
+      "game": {
+        "midi": 57,
+        "start": 178.34,
+        "dur": 0.16
+      },
+      "rosvot": [
+        {
+          "midi": 60,
+          "start": 178.285,
+          "dur": 0.379
+        }
+      ]
+    },
+    {
+      "time": 178.5,
+      "issues": [
+        "duration",
+        "more_game_attacks",
+        "onset"
+      ],
+      "game": {
+        "midi": 60,
+        "start": 178.5,
+        "dur": 0.23
+      },
+      "rosvot": [
+        {
+          "midi": 60,
+          "start": 178.285,
+          "dur": 0.379
+        }
+      ]
+    },
+    {
+      "time": 179.5,
+      "issues": [
+        "duration",
+        "onset"
+      ],
+      "game": {
+        "midi": 64,
+        "start": 179.5,
+        "dur": 0.23
+      },
+      "rosvot": [
+        {
+          "midi": 64,
+          "start": 179.389,
+          "dur": 0.379
+        }
+      ]
+    },
+    {
+      "time": 179.73,
+      "issues": [
+        "duration",
+        "more_game_attacks",
+        "pitch"
+      ],
+      "game": {
+        "midi": 64,
+        "start": 179.73,
+        "dur": 0.16
+      },
+      "rosvot": [
+        {
+          "midi": 65,
+          "start": 179.768,
+          "dur": 0.459
+        }
+      ]
+    },
+    {
+      "time": 179.89,
+      "issues": [
+        "duration",
+        "more_game_attacks",
+        "onset"
+      ],
+      "game": {
+        "midi": 65,
+        "start": 179.89,
+        "dur": 0.19
+      },
+      "rosvot": [
+        {
+          "midi": 65,
+          "start": 179.768,
+          "dur": 0.459
+        }
+      ]
+    },
+    {
+      "time": 180.08,
+      "issues": [
+        "duration",
+        "more_game_attacks",
+        "onset"
+      ],
+      "game": {
+        "midi": 65,
+        "start": 180.08,
+        "dur": 0.2
+      },
+      "rosvot": [
+        {
+          "midi": 65,
+          "start": 179.768,
+          "dur": 0.459
+        }
+      ]
+    },
+    {
+      "time": 180.47,
+      "issues": [
+        "onset",
+        "pitch"
+      ],
+      "game": {
+        "midi": 60,
+        "start": 180.47,
+        "dur": 0.2
+      },
+      "rosvot": [
+        {
+          "midi": 65,
+          "start": 180.387,
+          "dur": 0.218
+        }
+      ]
+    },
+    {
+      "time": 180.67,
+      "issues": [
+        "duration",
+        "more_game_attacks"
+      ],
+      "game": {
+        "midi": 62,
+        "start": 180.67,
+        "dur": 0.39
+      },
+      "rosvot": [
+        {
+          "midi": 62,
+          "start": 180.605,
+          "dur": 0.704
+        }
+      ]
+    },
+    {
+      "time": 181.06,
+      "issues": [
+        "duration",
+        "more_game_attacks",
+        "onset"
+      ],
+      "game": {
+        "midi": 62,
+        "start": 181.06,
+        "dur": 0.39
+      },
+      "rosvot": [
+        {
+          "midi": 62,
+          "start": 180.605,
+          "dur": 0.704
+        }
+      ]
+    },
+    {
+      "time": 181.45,
+      "issues": [
+        "onset"
+      ],
+      "game": {
+        "midi": 65,
+        "start": 181.45,
+        "dur": 0.39
+      },
+      "rosvot": [
+        {
+          "midi": 65,
+          "start": 181.309,
+          "dur": 0.464
+        }
+      ]
+    },
+    {
+      "time": 181.84,
+      "issues": [
+        "duration",
+        "more_game_attacks"
+      ],
+      "game": {
+        "midi": 64,
+        "start": 181.84,
+        "dur": 0.2
+      },
+      "rosvot": [
+        {
+          "midi": 64,
+          "start": 181.773,
+          "dur": 0.411
+        }
+      ]
+    },
+    {
+      "time": 182.04,
+      "issues": [
+        "duration",
+        "more_game_attacks",
+        "onset"
+      ],
+      "game": {
+        "midi": 64,
+        "start": 182.04,
+        "dur": 0.19
+      },
+      "rosvot": [
+        {
+          "midi": 64,
+          "start": 181.773,
+          "dur": 0.411
+        }
+      ]
+    },
+    {
+      "time": 182.63,
+      "issues": [
+        "duration",
+        "more_game_attacks",
+        "more_rosvot_attacks",
+        "onset"
+      ],
+      "game": {
+        "midi": 60,
+        "start": 182.63,
+        "dur": 0.38
+      },
+      "rosvot": [
+        {
+          "midi": 60,
+          "start": 182.552,
+          "dur": 0.261
+        },
+        {
+          "midi": 60,
+          "start": 182.813,
+          "dur": 0.352
+        }
+      ]
+    },
+    {
+      "time": 183.01,
+      "issues": [
+        "duration",
+        "more_game_attacks",
+        "onset"
+      ],
+      "game": {
+        "midi": 60,
+        "start": 183.01,
+        "dur": 0.2
+      },
+      "rosvot": [
+        {
+          "midi": 60,
+          "start": 182.813,
+          "dur": 0.352
+        }
+      ]
+    },
+    {
+      "time": 183.31,
+      "issues": [
+        "duration",
+        "more_rosvot_attacks",
+        "pitch"
+      ],
+      "game": {
+        "midi": 57,
+        "start": 183.31,
+        "dur": 0.29
+      },
+      "rosvot": [
+        {
+          "midi": 62,
+          "start": 183.267,
+          "dur": 0.101
+        },
+        {
+          "midi": 57,
+          "start": 183.368,
+          "dur": 0.139
+        }
+      ]
+    },
+    {
+      "time": 183.6,
+      "issues": [
+        "duration",
+        "more_rosvot_attacks",
+        "onset",
+        "pitch"
+      ],
+      "game": {
+        "midi": 57,
+        "start": 183.6,
+        "dur": 0.39
+      },
+      "rosvot": [
+        {
+          "midi": 55,
+          "start": 183.507,
+          "dur": 0.266
+        },
+        {
+          "midi": 57,
+          "start": 183.773,
+          "dur": 0.235
+        }
+      ]
+    },
+    {
+      "time": 184.18,
+      "issues": [
+        "more_game_attacks",
+        "onset",
+        "pitch"
+      ],
+      "game": {
+        "midi": 57,
+        "start": 184.18,
+        "dur": 0.2
+      },
+      "rosvot": [
+        {
+          "midi": 60,
+          "start": 184.273,
+          "dur": 0.251
+        }
+      ]
+    },
+    {
+      "time": 184.38,
+      "issues": [
+        "more_game_attacks",
+        "onset"
+      ],
+      "game": {
+        "midi": 60,
+        "start": 184.38,
+        "dur": 0.18
+      },
+      "rosvot": [
+        {
+          "midi": 60,
+          "start": 184.273,
+          "dur": 0.251
+        }
+      ]
+    },
+    {
+      "time": 184.77,
+      "issues": [
+        "duration",
+        "more_game_attacks",
+        "more_rosvot_attacks",
+        "onset"
+      ],
+      "game": {
+        "midi": 62,
+        "start": 184.77,
+        "dur": 0.38
+      },
+      "rosvot": [
+        {
+          "midi": 62,
+          "start": 184.711,
+          "dur": 0.234
+        },
+        {
+          "midi": 62,
+          "start": 184.945,
+          "dur": 0.342
+        }
+      ]
+    },
+    {
+      "time": 185.15,
+      "issues": [
+        "duration",
+        "more_game_attacks",
+        "onset"
+      ],
+      "game": {
+        "midi": 62,
+        "start": 185.15,
+        "dur": 0.21
+      },
+      "rosvot": [
+        {
+          "midi": 62,
+          "start": 184.945,
+          "dur": 0.342
+        }
+      ]
+    },
+    {
+      "time": 186.08,
+      "issues": [
+        "duration"
+      ],
+      "game": {
+        "midi": 64,
+        "start": 186.08,
+        "dur": 0.82
+      },
+      "rosvot": [
+        {
+          "midi": 64,
+          "start": 186.039,
+          "dur": 0.906
+        }
+      ]
+    },
+    {
+      "time": 187.27,
+      "issues": [
+        "duration",
+        "onset"
+      ],
+      "game": {
+        "midi": 62,
+        "start": 187.27,
+        "dur": 0.16
+      },
+      "rosvot": [
+        {
+          "midi": 62,
+          "start": 186.945,
+          "dur": 0.534
+        }
+      ]
+    },
+    {
+      "time": 187.43,
+      "issues": [
+        "more_game_attacks"
+      ],
+      "game": {
+        "midi": 65,
+        "start": 187.43,
+        "dur": 0.11
+      },
+      "rosvot": [
+        {
+          "midi": 65,
+          "start": 187.479,
+          "dur": 0.122
+        }
+      ]
+    },
+    {
+      "time": 187.54,
+      "issues": [
+        "more_game_attacks"
+      ],
+      "game": {
+        "midi": 65,
+        "start": 187.54,
+        "dur": 0.12
+      },
+      "rosvot": [
+        {
+          "midi": 65,
+          "start": 187.479,
+          "dur": 0.122
+        }
+      ]
+    },
+    {
+      "time": 189.4,
+      "issues": [
+        "pitch"
+      ],
+      "game": {
+        "midi": 74,
+        "start": 189.4,
+        "dur": 0.21
+      },
+      "rosvot": [
+        {
+          "midi": 73,
+          "start": 189.345,
+          "dur": 0.235
+        }
+      ]
+    },
+    {
+      "time": 190.0,
+      "issues": [
+        "duration",
+        "more_game_attacks",
+        "more_rosvot_attacks",
+        "onset",
+        "pitch"
+      ],
+      "game": {
+        "midi": 69,
+        "start": 190.0,
+        "dur": 0.4
+      },
+      "rosvot": [
+        {
+          "midi": 69,
+          "start": 189.953,
+          "dur": 0.331
+        },
+        {
+          "midi": 62,
+          "start": 190.284,
+          "dur": 0.213
+        }
+      ]
+    },
+    {
+      "time": 190.4,
+      "issues": [
+        "more_game_attacks",
+        "onset"
+      ],
+      "game": {
+        "midi": 62,
+        "start": 190.4,
+        "dur": 0.17
+      },
+      "rosvot": [
+        {
+          "midi": 62,
+          "start": 190.284,
+          "dur": 0.213
+        }
+      ]
+    },
+    {
+      "time": 191.55,
+      "issues": [
+        "duration"
+      ],
+      "game": {
+        "midi": 69,
+        "start": 191.55,
+        "dur": 0.32
+      },
+      "rosvot": [
+        {
+          "midi": 69,
+          "start": 191.489,
+          "dur": 0.491
+        }
+      ]
+    },
+    {
+      "time": 192.15,
+      "issues": [
+        "duration",
+        "onset"
+      ],
+      "game": {
+        "midi": 69,
+        "start": 192.15,
+        "dur": 0.2
+      },
+      "rosvot": [
+        {
+          "midi": 69,
+          "start": 191.98,
+          "dur": 0.331
+        }
+      ]
+    },
+    {
+      "time": 192.55,
+      "issues": [
+        "onset"
+      ],
+      "game": {
+        "midi": 69,
+        "start": 192.55,
+        "dur": 0.19
+      },
+      "rosvot": [
+        {
+          "midi": 69,
+          "start": 192.465,
+          "dur": 0.214
+        }
+      ]
+    },
+    {
+      "time": 193.13,
+      "issues": [
+        "duration"
+      ],
+      "game": {
+        "midi": 65,
+        "start": 193.13,
+        "dur": 0.17
+      },
+      "rosvot": [
+        {
+          "midi": 65,
+          "start": 193.1,
+          "dur": 0.261
+        }
+      ]
+    },
+    {
+      "time": 193.52,
+      "issues": [
+        "duration",
+        "onset"
+      ],
+      "game": {
+        "midi": 62,
+        "start": 193.52,
+        "dur": 0.19
+      },
+      "rosvot": [
+        {
+          "midi": 62,
+          "start": 193.361,
+          "dur": 0.283
+        }
+      ]
+    },
+    {
+      "time": 193.89,
+      "issues": [
+        "onset"
+      ],
+      "game": {
+        "midi": 67,
+        "start": 193.89,
+        "dur": 0.31
+      },
+      "rosvot": [
+        {
+          "midi": 67,
+          "start": 193.809,
+          "dur": 0.262
+        }
+      ]
+    },
+    {
+      "time": 194.2,
+      "issues": [
+        "onset"
+      ],
+      "game": {
+        "midi": 67,
+        "start": 194.2,
+        "dur": 0.29
+      },
+      "rosvot": [
+        {
+          "midi": 67,
+          "start": 194.071,
+          "dur": 0.362
+        }
+      ]
+    },
+    {
+      "time": 194.69,
+      "issues": [
+        "duration",
+        "more_rosvot_attacks",
+        "onset"
+      ],
+      "game": {
+        "midi": 69,
+        "start": 194.69,
+        "dur": 0.57
+      },
+      "rosvot": [
+        {
+          "midi": 69,
+          "start": 194.625,
+          "dur": 0.288
+        },
+        {
+          "midi": 69,
+          "start": 194.913,
+          "dur": 0.246
+        }
+      ]
+    },
+    {
+      "time": 195.26,
+      "issues": [
+        "onset"
+      ],
+      "game": {
+        "midi": 69,
+        "start": 195.26,
+        "dur": 0.2
+      },
+      "rosvot": [
+        {
+          "midi": 69,
+          "start": 195.159,
+          "dur": 0.256
+        }
+      ]
+    },
+    {
+      "time": 195.66,
+      "issues": [
+        "onset"
+      ],
+      "game": {
+        "midi": 74,
+        "start": 195.66,
+        "dur": 0.2
+      },
+      "rosvot": [
+        {
+          "midi": 74,
+          "start": 195.575,
+          "dur": 0.234
+        }
+      ]
+    },
+    {
+      "time": 196.25,
+      "issues": [
+        "duration",
+        "more_game_attacks",
+        "more_rosvot_attacks",
+        "onset",
+        "pitch"
+      ],
+      "game": {
+        "midi": 69,
+        "start": 196.25,
+        "dur": 0.36
+      },
+      "rosvot": [
+        {
+          "midi": 69,
+          "start": 196.204,
+          "dur": 0.229
+        },
+        {
+          "midi": 62,
+          "start": 196.433,
+          "dur": 0.315
+        }
+      ]
+    },
+    {
+      "time": 196.61,
+      "issues": [
+        "duration",
+        "more_game_attacks",
+        "onset"
+      ],
+      "game": {
+        "midi": 62,
+        "start": 196.61,
+        "dur": 0.19
+      },
+      "rosvot": [
+        {
+          "midi": 62,
+          "start": 196.433,
+          "dur": 0.315
+        }
+      ]
+    },
+    {
+      "time": 198.08,
+      "issues": [
+        "duration",
+        "more_game_attacks",
+        "more_rosvot_attacks",
+        "onset",
+        "pitch"
+      ],
+      "game": {
+        "midi": 65,
+        "start": 198.08,
+        "dur": 0.5
+      },
+      "rosvot": [
+        {
+          "midi": 65,
+          "start": 198.071,
+          "dur": 0.346
+        },
+        {
+          "midi": 67,
+          "start": 198.417,
+          "dur": 0.288
+        }
+      ]
+    },
+    {
+      "time": 198.58,
+      "issues": [
+        "duration",
+        "more_game_attacks",
+        "onset"
+      ],
+      "game": {
+        "midi": 67,
+        "start": 198.58,
+        "dur": 0.2
+      },
+      "rosvot": [
+        {
+          "midi": 67,
+          "start": 198.417,
+          "dur": 0.288
+        }
+      ]
+    },
+    {
+      "time": 198.78,
+      "issues": [
+        "pitch"
+      ],
+      "game": {
+        "midi": 69,
+        "start": 198.78,
+        "dur": 0.17
+      },
+      "rosvot": [
+        {
+          "midi": 68,
+          "start": 198.705,
+          "dur": 0.198
+        }
+      ]
+    },
+    {
+      "time": 199.36,
+      "issues": [
+        "duration",
+        "more_game_attacks",
+        "more_rosvot_attacks",
+        "onset",
+        "pitch"
+      ],
+      "game": {
+        "midi": 69,
+        "start": 199.36,
+        "dur": 0.4
+      },
+      "rosvot": [
+        {
+          "midi": 69,
+          "start": 199.303,
+          "dur": 0.256
+        },
+        {
+          "midi": 64,
+          "start": 199.559,
+          "dur": 0.384
+        }
+      ]
+    },
+    {
+      "time": 199.76,
+      "issues": [
+        "duration",
+        "more_game_attacks",
+        "onset"
+      ],
+      "game": {
+        "midi": 64,
+        "start": 199.76,
+        "dur": 0.17
+      },
+      "rosvot": [
+        {
+          "midi": 64,
+          "start": 199.559,
+          "dur": 0.384
+        }
+      ]
+    },
+    {
+      "time": 200.14,
+      "issues": [
+        "pitch"
+      ],
+      "game": {
+        "midi": 69,
+        "start": 200.14,
+        "dur": 0.3
+      },
+      "rosvot": [
+        {
+          "midi": 64,
+          "start": 200.092,
+          "dur": 0.304
+        }
+      ]
+    },
+    {
+      "time": 200.44,
+      "issues": [
+        "pitch"
+      ],
+      "game": {
+        "midi": 69,
+        "start": 200.44,
+        "dur": 0.29
+      },
+      "rosvot": [
+        {
+          "midi": 64,
+          "start": 200.396,
+          "dur": 0.267
+        }
+      ]
+    },
+    {
+      "time": 200.73,
+      "issues": [
+        "pitch"
+      ],
+      "game": {
+        "midi": 71,
+        "start": 200.73,
+        "dur": 0.19
+      },
+      "rosvot": [
+        {
+          "midi": 70,
+          "start": 200.663,
+          "dur": 0.224
+        }
+      ]
+    },
+    {
+      "time": 201.69,
+      "issues": [
+        "pitch"
+      ],
+      "game": {
+        "midi": 67,
+        "start": 201.69,
+        "dur": 0.2
+      },
+      "rosvot": [
+        {
+          "midi": 69,
+          "start": 201.655,
+          "dur": 0.138
+        }
+      ]
+    },
+    {
+      "time": 201.89,
+      "issues": [
+        "onset"
+      ],
+      "game": {
+        "midi": 69,
+        "start": 201.89,
+        "dur": 0.19
+      },
+      "rosvot": [
+        {
+          "midi": 69,
+          "start": 201.793,
+          "dur": 0.224
+        }
+      ]
+    },
+    {
+      "time": 202.08,
+      "issues": [
+        "pitch"
+      ],
+      "game": {
+        "midi": 69,
+        "start": 202.08,
+        "dur": 0.2
+      },
+      "rosvot": [
+        {
+          "midi": 64,
+          "start": 202.017,
+          "dur": 0.208
+        }
+      ]
+    },
+    {
+      "time": 202.48,
+      "issues": [
+        "duration",
+        "pitch"
+      ],
+      "game": {
+        "midi": 71,
+        "start": 202.48,
+        "dur": 0.39
+      },
+      "rosvot": [
+        {
+          "midi": 64,
+          "start": 202.439,
+          "dur": 0.304
+        }
+      ]
+    },
+    {
+      "time": 202.87,
+      "issues": [
+        "duration",
+        "onset"
+      ],
+      "game": {
+        "midi": 64,
+        "start": 202.87,
+        "dur": 0.19
+      },
+      "rosvot": [
+        {
+          "midi": 64,
+          "start": 202.743,
+          "dur": 0.298
+        }
+      ]
+    },
+    {
+      "time": 203.26,
+      "issues": [
+        "duration"
+      ],
+      "game": {
+        "midi": 69,
+        "start": 203.26,
+        "dur": 0.28
+      },
+      "rosvot": [
+        {
+          "midi": 69,
+          "start": 203.196,
+          "dur": 0.384
+        }
+      ]
+    },
+    {
+      "time": 203.54,
+      "issues": [
+        "duration",
+        "pitch"
+      ],
+      "game": {
+        "midi": 69,
+        "start": 203.54,
+        "dur": 0.3
+      },
+      "rosvot": [
+        {
+          "midi": 64,
+          "start": 203.58,
+          "dur": 0.208
+        }
+      ]
+    },
+    {
+      "time": 203.84,
+      "issues": [
+        "pitch"
+      ],
+      "game": {
+        "midi": 71,
+        "start": 203.84,
+        "dur": 0.2
+      },
+      "rosvot": [
+        {
+          "midi": 67,
+          "start": 203.788,
+          "dur": 0.256
+        }
+      ]
+    },
+    {
+      "time": 204.82,
+      "issues": [
+        "onset",
+        "pitch"
+      ],
+      "game": {
+        "midi": 72,
+        "start": 204.82,
+        "dur": 0.2
+      },
+      "rosvot": [
+        {
+          "midi": 71,
+          "start": 204.732,
+          "dur": 0.24
+        }
+      ]
+    },
+    {
+      "time": 205.17,
+      "issues": [
+        "pitch"
+      ],
+      "game": {
+        "midi": 69,
+        "start": 205.17,
+        "dur": 0.23
+      },
+      "rosvot": [
+        {
+          "midi": 64,
+          "start": 205.127,
+          "dur": 0.224
+        }
+      ]
+    },
+    {
+      "time": 205.99,
+      "issues": [
+        "pitch"
+      ],
+      "game": {
+        "midi": 64,
+        "start": 205.99,
+        "dur": 0.19
+      },
+      "rosvot": [
+        {
+          "midi": 59,
+          "start": 205.916,
+          "dur": 0.197
+        }
+      ]
+    },
+    {
+      "time": 206.38,
+      "issues": [
+        "pitch"
+      ],
+      "game": {
+        "midi": 69,
+        "start": 206.38,
+        "dur": 0.29
+      },
+      "rosvot": [
+        {
+          "midi": 64,
+          "start": 206.305,
+          "dur": 0.352
+        }
+      ]
+    },
+    {
+      "time": 207.74,
+      "issues": [
+        "duration",
+        "onset",
+        "pitch"
+      ],
+      "game": {
+        "midi": 71,
+        "start": 207.74,
+        "dur": 0.1
+      },
+      "rosvot": [
+        {
+          "midi": 67,
+          "start": 207.66,
+          "dur": 0.213
+        }
+      ]
+    },
+    {
+      "time": 207.84,
+      "issues": [
+        "duration",
+        "more_game_attacks",
+        "pitch"
+      ],
+      "game": {
+        "midi": 71,
+        "start": 207.84,
+        "dur": 0.09
+      },
+      "rosvot": [
+        {
+          "midi": 74,
+          "start": 207.873,
+          "dur": 0.214
+        }
+      ]
+    },
+    {
+      "time": 207.93,
+      "issues": [
+        "more_game_attacks"
+      ],
+      "game": {
+        "midi": 74,
+        "start": 207.93,
+        "dur": 0.2
+      },
+      "rosvot": [
+        {
+          "midi": 74,
+          "start": 207.873,
+          "dur": 0.214
+        }
+      ]
+    },
+    {
+      "time": 208.13,
+      "issues": [
+        "pitch"
+      ],
+      "game": {
+        "midi": 76,
+        "start": 208.13,
+        "dur": 0.18
+      },
+      "rosvot": [
+        {
+          "midi": 75,
+          "start": 208.087,
+          "dur": 0.16
+        }
+      ]
+    },
+    {
+      "time": 208.31,
+      "issues": [
+        "duration",
+        "pitch"
+      ],
+      "game": {
+        "midi": 69,
+        "start": 208.31,
+        "dur": 0.18
+      },
+      "rosvot": [
+        {
+          "midi": 64,
+          "start": 208.247,
+          "dur": 0.261
+        }
+      ]
+    },
+    {
+      "time": 209.27,
+      "issues": [
+        "duration"
+      ],
+      "game": {
+        "midi": 67,
+        "start": 209.27,
+        "dur": 0.23
+      },
+      "rosvot": [
+        {
+          "midi": 67,
+          "start": 209.271,
+          "dur": 0.144
+        }
+      ]
+    },
+    {
+      "time": 209.5,
+      "issues": [
+        "onset"
+      ],
+      "game": {
+        "midi": 72,
+        "start": 209.5,
+        "dur": 0.38
+      },
+      "rosvot": [
+        {
+          "midi": 72,
+          "start": 209.415,
+          "dur": 0.394
+        }
+      ]
+    },
+    {
+      "time": 210.28,
+      "issues": [
+        "onset"
+      ],
+      "game": {
+        "midi": 69,
+        "start": 210.28,
+        "dur": 0.35
+      },
+      "rosvot": [
+        {
+          "midi": 69,
+          "start": 210.193,
+          "dur": 0.384
+        }
+      ]
+    },
+    {
+      "time": 210.63,
+      "issues": [
+        "duration"
+      ],
+      "game": {
+        "midi": 67,
+        "start": 210.63,
+        "dur": 0.23
+      },
+      "rosvot": [
+        {
+          "midi": 67,
+          "start": 210.577,
+          "dur": 0.358
+        }
+      ]
+    },
+    {
+      "time": 210.935,
+      "issues": [
+        "rosvot_only"
+      ],
+      "game": null,
+      "rosvot": [
+        {
+          "midi": 68,
+          "start": 210.935,
+          "dur": 0.197
+        }
+      ]
+    },
+    {
+      "time": 211.06,
+      "issues": [
+        "more_game_attacks",
+        "pitch"
+      ],
+      "game": {
+        "midi": 69,
+        "start": 211.06,
+        "dur": 0.19
+      },
+      "rosvot": [
+        {
+          "midi": 67,
+          "start": 211.132,
+          "dur": 0.261
+        }
+      ]
+    },
+    {
+      "time": 211.25,
+      "issues": [
+        "duration",
+        "more_game_attacks",
+        "onset"
+      ],
+      "game": {
+        "midi": 67,
+        "start": 211.25,
+        "dur": 0.18
+      },
+      "rosvot": [
+        {
+          "midi": 67,
+          "start": 211.132,
+          "dur": 0.261
+        }
+      ]
+    },
+    {
+      "time": 211.83,
+      "issues": [
+        "duration",
+        "more_rosvot_attacks",
+        "onset",
+        "pitch"
+      ],
+      "game": {
+        "midi": 71,
+        "start": 211.83,
+        "dur": 2.36
+      },
+      "rosvot": [
+        {
+          "midi": 71,
+          "start": 211.772,
+          "dur": 0.48
+        },
+        {
+          "midi": 76,
+          "start": 212.252,
+          "dur": 1.157
+        },
+        {
+          "midi": 76,
+          "start": 213.409,
+          "dur": 0.246
+        },
+        {
+          "midi": 76,
+          "start": 213.655,
+          "dur": 0.73
+        }
+      ]
+    }
+  ],
+  "timing_only_accepted": 39,
+  "eligible": 241
+}
