@@ -445,16 +445,13 @@ impl Job {
                 .iter()
                 .map(|n| n.start + n.dur)
                 .chain(song.sustain.iter().map(|s| s.end))
+                .chain(song.controls.iter().filter(|c|matches!(c.controller,64|66)).map(|c|c.time))
                 .fold(0., f64::max);
             let frames = ((end + shift + 0.68) * fps as f64).ceil() as u32;
             let wav = out.join("piano.wav");
             let start = Instant::now();
             let length = frames as usize * 44100 / fps as usize;
-            if self.audio.lite() {
-                samples::mix(&song, shift, length, &wav)?;
-            } else {
-                self.audio.mix(&song, shift, length, &wav)?;
-            }
+            self.audio.render(&song,shift,length,&wav)?;
             eprintln!("Sample mix {:.2}s", start.elapsed().as_secs_f64());
             if movie {
                 self.movie(out, &song, shift, frames, fps)?;
@@ -504,7 +501,7 @@ impl Job {
             ff.args(["-preset", "veryfast", "-crf", "18"]);
         }
         ff.args(["-pix_fmt","yuv420p","-c:a","aac","-b:a","160k","-movflags","+faststart","-metadata",
-            "comment=Salamander Grand Piano by Alexander Holm (CC BY 3.0), https://sfzinstruments.github.io/pianos/salamander/ (resampled, mixed)"])
+            self.audio.comment()])
             .arg(out.join("encoding.mp4"));
         if native {
             let stage = roll::Roll::load(height, &card)?;

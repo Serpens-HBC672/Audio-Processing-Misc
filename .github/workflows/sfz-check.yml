@@ -1,0 +1,59 @@
+name: Local SFZ and loudness checks
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/sfz-check.yml']
+permissions:
+  contents: read
+jobs:
+  sfizz:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            cli
+            tools
+            docs
+            samples
+            src
+            desktop
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: sfztools/sfizz
+          ref: 4e70dc0bef53b41f2853ed46e26f5911114c92d0
+          path: sfizz
+          persist-credentials: false
+          submodules: true
+      - name: Build piano CLI and sfizz_render 1.2.3
+        run: |
+          if ! command -v ffmpeg; then
+            sudo apt-get -o Acquire::Retries=3 update -qq
+            sudo apt-get install -y ffmpeg
+          fi
+          cargo test --locked --bin piano
+          cargo build --locked
+          cmake -S sfizz -B build -DSFIZZ_JACK=OFF -DSFIZZ_SHARED=OFF -DENABLE_LTO=OFF -DCMAKE_BUILD_TYPE=Release
+          cmake --build build -j 3 --target sfizz_render > build.log || { tail -20 build.log; exit 1; }
+      - name: Render a local SFZ test piano through choose and verify its WAV
+        run: |
+          ffmpeg -v error -i samples/salamander/C4.mp3 single.wav
+          echo '<region> sample=single.wav key=60' > single.sfz
+          echo '{"notes":[{"midi":60,"start":0.25,"dur":1.2,"vel":0.8},{"midi":60,"start":2,"dur":1,"vel":0.5}]}' > sample.json
+          export PIANO_SFIZZ_RENDER="$(find "$PWD/build" -name sfizz_render -type f | head -1)"
+          test -x "$PIANO_SFIZZ_RENDER"
+          target/debug/piano choose sample.json --preset midi --run --sfz single.sfz --lufs=-22 --export wav -o check
+          ffmpeg -nostdin -i check/piano.wav -af loudnorm=print_format=json -f null - 2> levels
+          cat levels | tail -20
+          python3 - <<'PY'
+          import json,pathlib,wave
+          with wave.open("check/piano.wav") as w:
+              assert w.getnchannels()==2 and w.getsampwidth()==3 and w.getframerate()==44100
+              assert 3.65 < w.getnframes()/44100 < 3.75
+          s=pathlib.Path('levels').read_text()
+          r,_=json.JSONDecoder().raw_decode(s[s.rindex('{'):])
+          assert abs(float(r['input_i'])+22)<.5 and float(r['input_tp']) < -1.
+          PY

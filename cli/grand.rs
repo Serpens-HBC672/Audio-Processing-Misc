@@ -1,6 +1,7 @@
 //! Opt-in acoustic piano renderer. MIDI and score data are never rewritten here.
 pub(crate) mod bank;
 mod pedal;
+mod output;
 
 use crate::Song;
 use anyhow::{ensure, Result};
@@ -12,9 +13,9 @@ fn frame(t:f64)->usize { (t*RATE as f64).round() as usize }
 
 #[derive(Clone, Copy, Deserialize)]
 pub(crate) struct Control {
-    time:f64,
+    pub(crate) time:f64,
     channel:u8,
-    controller:u8,
+    pub(crate) controller:u8,
     value:u8,
 }
 
@@ -26,6 +27,12 @@ pub(crate) struct Options {
     /// Lite uses the bundled MP3 bank. Other profiles require piano install-samples.
     #[arg(long, value_enum, default_value="lite")]
     sound:Sound,
+    /// Render a trusted local SFZ with sfizz_render instead of the bundled instrument.
+    #[arg(long, conflicts_with="sound")]
+    sfz:Option<std::path::PathBuf>,
+    /// Target LUFS. Gain is capped to leave 1.8 dB true-peak headroom.
+    #[arg(long, allow_hyphen_values=true,value_parser=clap::value_parser!(i32).range(-40..=-10))]
+    lufs:Option<i32>,
     /// Key-release noise level in percent (0 to 100).
     #[arg(long, value_parser=clap::value_parser!(u8).range(0..=100))]
     hammer:Option<u8>,
@@ -72,10 +79,28 @@ fn accent(v:f32)->f32 {
 }
 
 impl Options {
-    pub fn lite(&self)->bool {self.sound==Sound::Lite}
+    pub fn comment(&self)->&'static str {
+        if self.sfz.is_some() {"comment=APM, local SFZ via sfizz_render"}
+        else {"comment=Salamander Grand Piano by Alexander Holm (CC BY 3.0), https://sfzinstruments.github.io/pianos/salamander/ (resampled, mixed)"}
+    }
+
+    pub fn render(&self,song:&Song,shift:f64,length:usize,path:&Path)->Result<()> {
+        if let Some(sfz)=&self.sfz {
+            output::external(sfz,path,shift,length)?;
+        } else if self.sound==Sound::Lite {
+            crate::samples::mix(song,shift,length,path)?;
+        } else {
+            self.mix(song,shift,length,path)?;
+        }
+        if let Some(lufs)=self.lufs { output::match_level(path,lufs)?; }
+        Ok(())
+    }
 
     pub fn check(&self)->Result<()> {
-        if self.lite() {
+        if let Some(sfz)=&self.sfz {
+            ensure!(sfz.is_file(),"Missing SFZ file {}",sfz.display());
+        }
+        if self.sound==Sound::Lite {
             ensure!([self.hammer,self.pedal_noise,self.resonance,self.room].iter().all(Option::is_none),
                 "Acoustic controls require --sound full or another layered profile");
             return Ok(());
@@ -83,7 +108,7 @@ impl Options {
         bank::verify(&bank::location())
     }
 
-    pub fn mix(&self,song:&Song,shift:f64,length:usize,path:&Path)->Result<()> {
+    fn mix(&self,song:&Song,shift:f64,length:usize,path:&Path)->Result<()> {
         let concert=self.sound==Sound::Concert;
         let dynamic=concert || self.sound==Sound::Dynamic;
         let clear=concert || self.sound==Sound::Clarity;
