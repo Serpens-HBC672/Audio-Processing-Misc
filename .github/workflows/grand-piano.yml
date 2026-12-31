@@ -45,7 +45,7 @@ jobs:
           target/release/piano install-samples
           test "$(find "$PIANO_SALAMANDER/Samples" -name '*.flac' | wc -l)" = 641
           node tests/grand.cjs
-      - name: Render and level-match the supplied Senbonzakura MIDI
+      - name: Render and measure six loudness-matched piano performances
         run: python tests/grand_listen.py
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:

@@ -16,7 +16,7 @@ reference=None
 def levels(path):
     proc=subprocess.run(["ffmpeg","-nostdin","-i",path,"-af","loudnorm=print_format=json",
                          "-f","null","-"],capture_output=True,text=True,check=True)
-    report=json.loads(proc.stderr[proc.stderr.rindex("{"):])
+    report,_=json.JSONDecoder().raw_decode(proc.stderr[proc.stderr.rindex("{"):])
     return float(report["input_i"]),float(report["input_tp"])
 
 
