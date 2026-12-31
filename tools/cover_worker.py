@@ -79,7 +79,25 @@ def configure_fusion(ts, out):
         keep_fusion(result, out)
         return result
 
-    infer_stem.load_sheetsage_melody_model = local_melody
+    if os.environ.get("PIANO_FIDELITY_SCHEDULE"):
+        # Only intercept the pinned, melody-only call. Preserve all upstream fusion logic.
+        from sheet_stage import restore
+        cached = object()
+
+        def prepared(device, *, shared_encoder=None):
+            if shared_encoder is not None:
+                raise RuntimeError("Unexpected shared beat encoder")
+            return cached
+
+        def predict(beat, melody, waveform, sample_rate):
+            if beat is not None or melody is not cached:
+                raise RuntimeError("Expected the isolated SheetSage2 melody head")
+            return restore(out / "sheet-vocal.json")
+
+        infer_stem.load_sheetsage_melody_model = prepared
+        infer_stem.predict_sheetsage_beats_and_melody = predict
+    else:
+        infer_stem.load_sheetsage_melody_model = local_melody
     infer_stem.run_stem_separated_transcription = transcribe
 
 

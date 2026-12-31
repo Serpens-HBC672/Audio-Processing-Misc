@@ -54,6 +54,8 @@ def evidence(out, annotation, score, checks):
 
 def verify(out, device, checks):
     import models
+    import gpu_plan
+    import os
     for name in checks:
         folder = out/name
         folder.mkdir()
@@ -64,8 +66,13 @@ def verify(out, device, checks):
             finally:
                 (folder/"input.wav").unlink()
         elif name == "transkun":
-            subprocess.run([models.interpreter(name), Path(__file__).with_name("transkun_piano.py"),
-                            out/"piano-stem.wav", folder/"piano.json"], check=True)
+            args = [models.interpreter(name), Path(__file__).with_name("transkun_piano.py"),
+                    out/"piano-stem.wav", folder/"piano.json"]
+            policy = gpu_plan.scheduled()
+            if policy:
+                gpu_plan.launch(name,out,policy,os.environ,lambda target:args,None)
+            else:
+                subprocess.run(args, check=True)
         else:
             raise ValueError("Unknown verifier")
 

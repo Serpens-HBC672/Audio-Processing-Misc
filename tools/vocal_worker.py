@@ -25,6 +25,9 @@ def chunks(audio, sr):
 
 def game(home, pieces, sr, device):
     import numpy as np
+    if device == "cuda" and os.getenv("PIANO_FIDELITY_SCHEDULE"):
+        # Resolve the matching CUDA/cuDNN DLLs from the managed PyTorch wheel first.
+        import torch
     import onnxruntime as ort
 
     root = home / "game/GAME-1.0.3-large-onnx"

@@ -108,11 +108,19 @@ def generate(model, out, device, opts, run, home, repo):
         if "transkun" in checks:
             key["adapters"]["transkun_piano.py"] = digest(Path(__file__).with_name("transkun_piano.py"))
         paths.append("fidelity-guide.json")
+    schedule = json.loads(os.environ.get("PIANO_FIDELITY_SCHEDULE", "null"))
+    if schedule:
+        key["devices"] = schedule["targets"]
+        for adapter in ("gpu_plan.py","sheet_stage.py","cover_generate.py"):
+            key["adapters"][adapter] = digest(Path(__file__).with_name(adapter))
     cache = opts.get("reuse_analysis")
     start = time.monotonic()
     if cache:
         reuse(Path(cache), out, key, paths)
     else:
+        if schedule:
+            run(Path(__file__).with_name("sheet_stage.py").resolve(), home / "tsumugi", out, device,
+                cwd=home / "tsumugi", engine="sheetsage2", stage="vocal-sheet")
         run(Path(__file__).with_name("cover_worker.py").resolve(), repo / "cover_studio/tsumugi_worker.py",
             "--tsumugi-dir", home / "tsumugi", "--audio", out / "input.wav", "--out", out / "multitrack.mid",
             "--device", device, *(["--vocal-melody-source", "sheetsage2"] if model == "tsumugi-vocal" else []),
@@ -128,4 +136,11 @@ def generate(model, out, device, opts, run, home, repo):
         timings["review"] = time.monotonic()-start
     request = dict(styles=settings, review=review, checks=checks, timings=timings, cached=bool(cache), key=key, paths=paths)
     write_json(out / "cover-request.json", request)
+    if schedule and not cache:
+        start = time.monotonic()
+        run(Path(__file__).with_name("cover_generate.py").resolve(), home, out, "--features",
+            cwd=repo, engine="sheetsage2", stage="features")
+        timings["features"] = time.monotonic()-start
+        request["features_ready"] = True
+        write_json(out / "cover-request.json", request)
     run(Path(__file__).with_name("cover_generate.py").resolve(), home, out, cwd=repo)

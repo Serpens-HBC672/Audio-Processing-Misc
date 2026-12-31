@@ -22,6 +22,8 @@ def parse(argv):
     p.add_argument("--goal", choices=GOALS)
     p.add_argument("--preset", choices=PRESETS)
     p.add_argument("--score", choices=("kernel", "perf2score"), help="覆盖方案的制谱器")
+    p.add_argument("--gpu-info", action="store_true", help="列出可见显卡、驱动和 CUDA 安装候选")
+    p.add_argument("--device-map", default="", help="仅 Full-Fidelity，如 tsumugi=cuda,sheetsage2=cpu,cover=cpu")
     p.add_argument("--device", choices=("cpu", "cuda", "auto"), default="auto")
     p.add_argument("--seconds", type=int, default=600, help="处理开头 1 到 600 秒")
     p.add_argument("--export", help="逗号分隔 midi,xml,pdf,wav,mp4")
@@ -48,7 +50,7 @@ def parse(argv):
                    help="选择模型权重来源，不影响代码和 Python 包来源")
     mode = p.add_mutually_exclusive_group()
     mode.add_argument("--fetch", action="store_true", help="准备方案所需的固定源码和权重")
-    mode.add_argument("--install", action="store_true", help="另安装独立 CPU 推理环境，推荐 Python 3.12")
+    mode.add_argument("--install", action="store_true", help="另安装独立推理环境，推荐 Python 3.12")
     p.add_argument("--run", action="store_true", help="执行转换，否则只预览或准备环境")
     a = p.parse_args(argv)
     if not 1 <= a.seconds <= 600:
@@ -142,6 +144,9 @@ def command(a, route, score, python):
 
 def main(argv=None):
     a = parse(argv)
+    if a.gpu_info:
+        setup.gpu_plan.show()
+        return
     interactive = not (a.list or a.preset or a.run or a.install or a.fetch) and sys.stdin.isatty()
     if interactive and not a.input:
         path = input("本地音频、视频或 MIDI 路径 ").strip().strip('"')
@@ -152,6 +157,8 @@ def main(argv=None):
     if not selected:
         return
     route = PRESETS[selected]
+    if a.device_map and selected != "full-fidelity":
+        raise ValueError("--device-map requires full-fidelity")
     score = a.score or route.score
     mode = performance(a, route)
     if selected == "full-fidelity":
@@ -162,7 +169,7 @@ def main(argv=None):
         raise ValueError("fidelity 需要 full-fidelity 或启用人声复核的 full-lead")
     extra = tuple(a.verify_with or ())
     if extra and (selected != "full-fidelity" or len(set(extra)) != len(extra)
-                  or set(extra) - {"yourmt3", "transkun"} or ("transkun" in extra and a.device == "cuda")):
+                  or set(extra) - {"yourmt3", "transkun"}):
         raise ValueError("仅 full-fidelity 支持 --verify-with yourmt3,transkun，Transkun 需要 CPU")
     if extra:
         print("器乐复核", ", ".join(extra))
@@ -208,8 +215,8 @@ def main(argv=None):
         actions = {"run": "用本地环境转换", "plan": "仅预览命令"}
         if not set(names) & MANUAL and (set(names) - {"basic-pitch"} or "pdf" in formats):
             actions["fetch"] = "准备源码和权重后转换（自备环境）"
-            if a.device != "cuda":
-                actions["install"] = "准备源码、权重和隔离 CPU 环境后转换（可能下载数 GB）"
+            if a.device != "cuda" or selected == "full-fidelity":
+                actions["install"] = "准备源码、权重和隔离环境后转换（可能下载数 GB）"
         action = prompt(actions, "下一步")
         a.run, a.fetch, a.install = action != "plan", action == "fetch", action == "install"
     if a.run:
@@ -222,8 +229,13 @@ def main(argv=None):
     # Standalone Studio rendering requires no extra Python packages. Existing
     # routes keep their PDF environments for the legacy verification scripts.
     pdf_runtime = "pdf" in formats and (a.pdf_engine == "verovio" or not route.protect_vocals)
+    policy = None
+    if selected == "full-fidelity" and (a.install or a.run or a.device_map or not a.fetch):
+        policy = setup.gpu_plan.plan(names, a.device, a.device_map)
+        if policy:
+            print("Full-Fidelity", policy["build"], policy["targets"], "strict:", policy["strict"])
     if a.install or a.run:
-        setup.validate(names, a.device, a.install, pdf_runtime)
+        setup.validate(names, "auto" if policy else a.device, a.install, pdf_runtime)
     if a.install and "pdf" in formats and a.pdf_engine == "musescore":
         cli = os.environ.get("PIANO_CLI")
         if cli and not os.environ.get("PIANO_MUSESCORE"):
@@ -232,7 +244,14 @@ def main(argv=None):
             setup.musescore.locate(install=True)
     if a.fetch or a.install:
         setup.acquire(names, a.source)
-    python, env = setup.runtimes(names, a.device, a.install, pdf_runtime, pdf_engine=a.pdf_engine)
+    if policy and (a.install or a.run):
+        python, env = setup.scheduled_runtimes(names, policy, a.install, pdf_runtime)
+        print("Resolved stages:", policy["targets"])
+    else:
+        python, env = setup.runtimes(names, a.device, a.install, pdf_runtime, pdf_engine=a.pdf_engine)
+    if policy:
+        # The native converter sees a mixed route. Individual workers receive concrete targets.
+        a.device = "auto"
     if not a.input:
         return
     args = command(a, route, score, python)

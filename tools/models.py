@@ -10,9 +10,11 @@ import tempfile
 if __package__:
     from .model_fetch import HOME, SOURCES, fetch
     from .model_code import prepare
+    from . import gpu_plan
 else:
     from model_fetch import HOME, SOURCES, fetch
     from model_code import prepare
+    import gpu_plan
 
 
 def weights(*names):
@@ -80,8 +82,40 @@ def execute(name, out, device, *, vocal_stem=None, options=None):
     if device == "cpu":
         env["CUDA_VISIBLE_DEVICES"] = ""
 
-    def run(*cmd, cwd=ROOT, engine=name):
-        subprocess.run([interpreter(engine), *cmd], cwd=cwd, check=True, env=env)
+    policy = gpu_plan.scheduled()
+    def run(*cmd, cwd=ROOT, engine=name, stage=None):
+        if not policy:
+            subprocess.run([interpreter(engine), *cmd], cwd=cwd, check=True, env=env)
+            return
+
+        def args(target):
+            argv = list(cmd)
+            if stage == "vocal-sheet":
+                argv[-1] = target
+            elif engine in ("game","rosvot"):
+                argv[6] = target
+            elif "--device" in argv:
+                argv[argv.index("--device")+1] = target
+            elif "-d" in argv:
+                argv[argv.index("-d")+1] = target
+            return [interpreter(engine), *argv]
+
+        def cleanup():
+            if engine == "tsumugi":
+                stems = out / "stems"
+                if stems.is_dir():
+                    shutil.rmtree(stems)
+                for file in ("multitrack.mid","piano-stem.wav","vocals.wav","vocal-fusion.json"):
+                    (out/file).unlink(missing_ok=True)
+            elif engine in ("game","rosvot","yourmt3"):
+                midi.unlink(missing_ok=True)
+                (out/"piano.json").unlink(missing_ok=True)
+            elif engine == "perf2score":
+                (out/"piano.musicxml").unlink(missing_ok=True)
+
+        folder = out.parent if engine in ("game","rosvot","yourmt3") else out
+        gpu_plan.launch(stage or gpu_plan.STAGE.get(engine, engine), folder, policy, env, args,
+                        cwd, cleanup=cleanup)
 
     # Verify even locally cached checkpoints before any upstream code loads them.
     if name in ("tsumugi-cover", "tsumugi-vocal"):

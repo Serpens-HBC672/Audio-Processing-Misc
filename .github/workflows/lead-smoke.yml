@@ -35,7 +35,8 @@ jobs:
         run: |
           cargo test --locked
           cargo build --locked
-          python -m unittest tests/test_cover_profiles.py tests/test_lead.py tests/test_model_selector.py tests/test_vocal.py
+          python -m unittest tests/test_cover_profiles.py tests/test_lead.py tests/test_model_selector.py tests/test_vocal.py tests/test_gpu_plan.py
+          target/debug/piano choose --gpu-info
           python -m tests.test_lead target/debug/piano
           if ! command -v ffmpeg || ! command -v ffprobe; then
             sudo apt-get -o Acquire::Retries=3 update
@@ -94,12 +95,15 @@ jobs:
       - name: Verify additional instrument workers on the same synthetic recording
         run: |
           df -h .
-          target/debug/piano choose mixed.wav --preset full-fidelity --device cpu --export midi --verify-with yourmt3,transkun --install --run -o verified
+          target/debug/piano choose mixed.wav --preset full-fidelity --device cpu --export midi --verify-with yourmt3,transkun --device-map sheetsage2=cpu --install --run -o verified
           python - <<'PY'
           import json, pathlib
           out = pathlib.Path("verified")
           for name in ("yourmt3/source.mid","transkun/piano.json","piano-stem.wav","piano.mid","fidelity-report.json"):
               assert (out/name).stat().st_size, name
+          events = [json.loads(line) for line in (out/"device-events.jsonl").read_text().splitlines()]
+          assert [e["stage"] for e in events] == ["vocal-sheet","tsumugi","game","rosvot","yourmt3","transkun","features","cover"],events
+          assert all(e["returncode"] == 0 and e["device"] == "cpu" for e in events)
           lanes = json.loads((out/"fidelity-guide.json").read_text())
           print("Verification inputs", {k:len(v) for k,v in lanes.items() if k!="schema"})
           assert lanes["yourmt3"] and lanes["transkun"]
@@ -116,6 +120,7 @@ jobs:
             takes/fidelity-guide.json
             takes/fidelity/fidelity-report.json
             hands/fidelity-report.json
+            verified/device-events.jsonl
             verified/fidelity-report.json
             verified/fidelity-guide.json
             takes/*/*.mid

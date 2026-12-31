@@ -1,5 +1,6 @@
 """Run all requested V2 takes in one verified Cover interpreter."""
 import json
+import os
 from pathlib import Path
 import sys
 import time
@@ -18,8 +19,11 @@ def main(home, out):
     job = json.loads((out / "cover-request.json").read_text(encoding="utf-8"))
     timings = job["timings"]
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+    if os.getenv("PIANO_STAGE_DEVICE") == "cuda" and device.type != "cuda":
+        raise RuntimeError("CUDA unavailable in Cover interpreter")
     start = time.monotonic()
-    model = load_cover(home / "v2", device=device)
+    analyzing = sys.argv[3:] == ["--features"]
+    model = load_cover(home / "v2", device=torch.device("cpu") if analyzing else device)
     timings["load"] = time.monotonic()-start
     controls = ("dynamics", "density", "fill", "above", "span")
     cfg = model.decoder.config
@@ -29,8 +33,10 @@ def main(home, out):
         print("Inactive Planner controls:", unsupported, file=sys.stderr)
     start = time.monotonic()
     folder = out / "cover"
-    if not job["cached"]:
+    if not job["cached"] and not job.get("features_ready"):
         analyze_audio(out / "input.wav", model, folder, str(home / "sheet-model"), device)
+    if analyzing:
+        return
     midi = out / "multitrack.mid"
     sheet = folder / "input.sheetsage.json"
     frames = folder / "input.frames.npy"
