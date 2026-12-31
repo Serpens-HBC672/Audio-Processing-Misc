@@ -2,6 +2,7 @@
 pub(crate) mod bank;
 mod pedal;
 mod output;
+mod expression;
 
 use crate::Song;
 use anyhow::{ensure, Result};
@@ -48,6 +49,7 @@ pub(crate) struct Options {
 }
 
 struct Voice {
+    channel:usize,
     at:usize,
     held:usize,
     tail:usize,
@@ -55,18 +57,20 @@ struct Voice {
     gain:f32,
 }
 impl Voice {
-    fn play(&self,pcm:&[f32],out:&mut [[f32;2]]) {
+    fn play(&self,pcm:&[f32],out:&mut [[f32;2]],lane:&expression::Lane) {
         let step=2f64.powf(self.pitch as f64/12.);
         let count=(self.held+self.tail).min(((pcm.len()/2-1) as f64/step) as usize);
         let start=self.at.min(out.len());
+        let mut balance=lane.cursor(start);
         for (i,dst) in out[start..].iter_mut().take(count).enumerate() {
             let pos=i as f64*step;
             let index=pos as usize*2;
             let f=pos.fract() as f32;
             let release=(1.-i.saturating_sub(self.held) as f32/self.tail.max(1) as f32).max(0.);
             let g=self.gain*release*release*((count-i) as f32/96.).min(1.);
+            let channel_gain=balance(start+i);
             for c in 0..2 {
-                dst[c]+=g*(pcm[index+c]*(1.-f)+pcm[index+c+2]*f);
+                dst[c]+=channel_gain[c]*g*(pcm[index+c]*(1.-f)+pcm[index+c+2]*f);
             }
         }
     }
@@ -120,6 +124,7 @@ impl Options {
         let room=level(self.room,if concert {12} else {0});
         let mut jobs:BTreeMap<String,Vec<Voice>>=BTreeMap::new();
         let mut next=[[f64::INFINITY;128];16];
+        let expression=expression::lanes(&song.controls,shift);
         let pedals=pedal::lanes(song,length as f64/RATE as f64-shift);
         let mut layers=[0usize;16];
         for n in song.notes.iter().rev() {
@@ -140,6 +145,7 @@ impl Options {
             let at=frame(n.start+shift);
             let up=frame(stop+shift);
             jobs.entry(format!("{base}v{layer}")).or_default().push(Voice{
+                channel:n.channel as usize,
                 at,held:up.saturating_sub(at),pitch,gain:v,
                 tail:frame(if clear && retrigger {tail.min(0.075)} else {tail}),
             });
@@ -147,6 +153,7 @@ impl Options {
             let off=n.release_velocity.unwrap_or(64) as f32/127.;
             if hammer>0. {
                 jobs.entry(format!("rel{}",n.midi-20)).or_default().push(Voice{
+                    channel:n.channel as usize,
                     at:frame(n.start+n.dur+shift),held:frame(0.08),tail:frame(0.12),
                     pitch:0,gain:hammer*(0.4+off)*0.10*v,
                 });
@@ -154,6 +161,7 @@ impl Options {
             if resonance>0. && root<=87 {
                 let kind=if velocity<=44 {"S"} else if velocity<100 {"L"} else {"V3"};
                 jobs.entry(format!("harm{kind}{base}")).or_default().push(Voice{
+                    channel:n.channel as usize,
                     at:up,held:0,tail:frame(tail*1.4),pitch,
                     gain:resonance*v*0.4*(-0.85*(stop-n.start) as f32).exp(),
                 });
@@ -170,12 +178,13 @@ impl Options {
                 event[i]+=1;
                 let action=if pressed {"D"} else {"U"};
                 jobs.entry(format!("pedal{action}{slot}")).or_default().push(Voice{
+                    channel:ch,
                     at:frame(time+shift),held:frame(0.16),tail:frame(0.22),pitch:0,gain:noise*0.12,
                 });
             };
             if song.controls.iter().any(|c|c.controller==64) {
                 for c in &song.controls {
-                    if c.controller==64 {action(c.time,c.channel as usize,c.value>=64);}
+                    if matches!(c.controller,64|121) {action(c.time,c.channel as usize,c.controller==64 && c.value>=64);}
                 }
             } else {
                 for s in &song.sustain {action(s.start,0,true);action(s.end,0,false);}
@@ -186,7 +195,7 @@ impl Options {
         eprintln!("Salamander {:?}: {} files, velocity histogram {:?}",self.sound,jobs.len(),layers);
         for (file,voices) in jobs {
             let pcm=bank::decode(&dir,&file)?;
-            for voice in voices {voice.play(&pcm,&mut out);}
+            for voice in voices {voice.play(&pcm,&mut out,&expression[voice.channel]);}
         }
         finish(&mut out,master,room,path)
     }

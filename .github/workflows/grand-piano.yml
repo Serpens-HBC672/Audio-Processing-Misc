@@ -40,7 +40,7 @@ jobs:
           cargo build --locked --release
           python tests/cli_smoke.py
           node tests/cli-reduction.cjs
-      - name: Verify the pinned instrument and round-trip continuous pedal and release data
+      - name: Verify the pinned instrument and round-trip channel expression, pedal and release data
         run: |
           target/release/piano install-samples
           test "$(find "$PIANO_SALAMANDER/Samples" -name '*.flac' | wc -l)" = 641
