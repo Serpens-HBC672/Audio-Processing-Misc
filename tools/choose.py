@@ -41,6 +41,7 @@ def parse(argv):
     style.add_argument("--compare-styles", type=lambda s:s.split(","), metavar="legacy,fidelity")
     p.add_argument("--verify-with", type=lambda s:s.split(","), metavar="yourmt3,transkun",
                    help="可选的器乐交叉验证，仅用于 full-fidelity")
+    p.add_argument("--resume-stages", type=Path, help="Full-Fidelity 从中断目录校验、恢复各阶段到新目录")
     p.add_argument("--reuse-analysis", type=Path, help="从上次输出目录复用相同录音的分析")
     for key in profiles.KEYS:
         p.add_argument("--" + key.replace("_", "-"), type=int if key == "seed" else float)
@@ -157,6 +158,9 @@ def main(argv=None):
     if not selected:
         return
     route = PRESETS[selected]
+    if a.resume_stages and (a.reuse_analysis or selected != "full-fidelity" or not a.run
+                            or not (a.resume_stages / "stages.json").is_file()):
+        raise ValueError("--resume-stages needs full-fidelity --run, an existing stages.json and no --reuse-analysis")
     if a.device_map and selected != "full-fidelity":
         raise ValueError("--device-map requires full-fidelity")
     score = a.score or route.score
@@ -232,6 +236,10 @@ def main(argv=None):
     policy = None
     if selected == "full-fidelity" and (a.install or a.run or a.device_map or not a.fetch):
         policy = setup.gpu_plan.plan(names, a.device, a.device_map)
+        if a.resume_stages:
+            if not policy:
+                policy = setup.gpu_plan.plan(names,"cpu","sheetsage2=cpu")
+            policy["resume"] = str(a.resume_stages.resolve())
         if policy:
             print("Full-Fidelity", policy["build"], policy["targets"], "strict:", policy["strict"])
     if a.install or a.run:

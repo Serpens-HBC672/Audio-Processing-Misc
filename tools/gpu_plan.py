@@ -7,6 +7,13 @@ import platform
 import subprocess
 import sys
 import time
+from contextlib import contextmanager
+from threading import Event, Thread
+
+if __package__:
+    from . import stage_cache
+else:
+    import stage_cache
 
 # Conservative initial admission thresholds, not claims of measured peak usage.
 FREE_MIB = {"tsumugi": 3000, "sheetsage2": 5600, "cover": 5100,
@@ -48,7 +55,10 @@ def wheel(card):
     if card["capability"] < 7.0:
         return None
     # Prefer a full driver match over relying on CUDA minor-version compatibility.
-    version = tuple(map(int, card["driver"].split(".")[:2]))
+    try:
+        version = tuple(map(int, card["driver"].split(".")[:2]))
+    except ValueError:
+        return None
     windows = sys.platform == "win32"
     if card["capability"] >= 10:
         return "cu128" if version >= ((570,65) if windows else (570,26)) else None
@@ -120,8 +130,34 @@ def memory_error(message):
         "cublas_status_alloc_failed", "cudnn_status_alloc_failed"))
 
 
+@contextmanager
+def sample_usage(card):
+    """Approximate board-wide high water mark, including unrelated processes."""
+    stats = {}
+    stop = Event()
+    def monitor():
+        while not stop.is_set():
+            for gpu in inventory():
+                if gpu["uuid"] == card["uuid"]:
+                    stats["board_peak_mib"] = max(stats.get("board_peak_mib",0),gpu["total"]-gpu["free"])
+            stop.wait(3)
+    thread = Thread(target=monitor,daemon=True)
+    if card:
+        thread.start()
+    try:
+        yield stats
+    finally:
+        stop.set()
+        if card:
+            thread.join()
+
+
 def launch(stage, folder, policy, env, command, cwd, *, cleanup=None):
     """One worker at a time. Only retry known accelerator failures, never skip an observer."""
+    restored = stage_cache.restore(folder,stage,policy.get("resume"))
+    if restored:
+        record(folder,dict(stage=stage,device=restored,action="restored"))
+        return restored
     key = "sheetsage2" if stage in ("vocal-sheet","features") else stage
     requested = policy["targets"][key]
     strict = key in policy["strict"]
@@ -136,18 +172,20 @@ def launch(stage, folder, policy, env, command, cwd, *, cleanup=None):
         child = dict(env, CUDA_VISIBLE_DEVICES=card["uuid"] if device=="cuda" else "",
                      PIANO_STAGE_DEVICE=device, PYTHONIOENCODING="utf-8", PYTHONUNBUFFERED="1")
         start = time.monotonic()
-        oom = False
+        oom = provider_failure = False
         args = command(device)
         print(f"[{stage}] {device} attempt {attempt+1}", flush=True)
-        with subprocess.Popen(args, cwd=cwd, env=child, stdout=subprocess.PIPE,
+        with sample_usage(card if device=="cuda" else None) as stats, subprocess.Popen(
+                              args, cwd=cwd, env=child, stdout=subprocess.PIPE,
                               stderr=subprocess.STDOUT, text=True, encoding="utf8", errors="replace") as proc:
             for line in proc.stdout:
                 print(line, end="", flush=True)
                 oom |= memory_error(line)
+                provider_failure |= stage == "game" and "GAME CUDA requires" in line
             status = proc.wait()
-        retry = device == "cuda" and not strict and oom
+        retry = device == "cuda" and not strict and (oom or provider_failure)
         record(folder,dict(stage=stage,requested=requested,device=device,seconds=round(time.monotonic()-start,3),
-                           returncode=status,oom=oom,retry_cpu=retry))
+                           returncode=status,oom=oom,provider_failure=provider_failure,retry_cpu=retry,**stats))
         if retry:
             if cleanup:
                 cleanup()
@@ -157,4 +195,6 @@ def launch(stage, folder, policy, env, command, cwd, *, cleanup=None):
             raise subprocess.CalledProcessError(status, args)
         if oom:
             raise RuntimeError(f"{stage}: worker swallowed CUDA OOM")
+        if (folder/"stages.json").is_file():
+            stage_cache.complete(folder,stage,device)
         return device

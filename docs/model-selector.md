@@ -56,7 +56,7 @@ PIANO_GAME_LANGUAGE=ja "$piano" choose mix/vocals.wav --preset vocal-check --ins
 - VocalParse 以预测的 BPM 和时值累加定位音符，跳过休止与换气，不能提供精确的原唱起止时间。当前只导出音符，不保存歌词。它没有参加自动对齐校对。CPU 内存占用高，建议使用 GPU。
 - 三种模型按 15 至 20 秒的低能量切点分段，片段时间沿用输入位置。跨片长音可能被切开。检测不到有效音符时转换会报错。建议先试听片段，核对原始 `source.mid`，再导出视频。
 - 新权重由 `--install` 或 `--fetch` 直接从[上游](model-redistribution.md)获取，使用默认来源或 `--source upstream`。检查点可复用。网络受限时，先从官方链接下载原版压缩包，再把 `PIANO_GAME_ZIP` 或 `PIANO_ROSVOT_ZIP` 设为本地文件路径。压缩包和解包内容均核验 SHA-256。已下载的 VocalParse 文件可放入 `$PIANO_MODELS/vocalparse-weights`。
-- CUDA 使用自己的解释器。GAME 安装匹配的 `onnxruntime-gpu` 代替 CPU 版，其他模型安装匹配的 PyTorch、torchaudio 及 `tools/requirements-模型名.txt`。把 `PIANO_GAME_PYTHON`、`PIANO_ROSVOT_PYTHON`、`PIANO_VOCALPARSE_PYTHON` 分别设为对应 Python 的绝对路径，使用 `--device cuda --fetch --run`。
+- 除 Full-Fidelity 的托管路径外，CUDA 使用自己的解释器。GAME 安装匹配的 `onnxruntime-gpu` 代替 CPU 版，其他模型安装匹配的 PyTorch、torchaudio 及 `tools/requirements-模型名.txt`。把 `PIANO_GAME_PYTHON`、`PIANO_ROSVOT_PYTHON`、`PIANO_VOCALPARSE_PYTHON` 分别设为对应 Python 的绝对路径，使用 `--device cuda --fetch --run`。
 
 ## 从音视频到完整钢琴改编
 
@@ -73,6 +73,8 @@ cargo build --release --locked
 后续转换可省略 `--install`。多轨识别结果是 `multitrack.mid`，钢琴改编结果是 `source.mid`，最终导出文件以 `piano` 命名。首次完整运行还会从上游获取分轨等辅助模型，单独执行 `--fetch` 不能保证离线运行。可在 [Full piano pipeline](https://github.com/Serpens-HBC672/Audio-Processing-Misc/actions/workflows/full-smoke.yml) 查看 12 秒测试录音的端到端检查。
 
 ## 编曲风格与演奏方式
+
+Full-Fidelity 现支持 [NVIDIA 混合调度、安装和中断恢复](full-fidelity-gpu.md)。仅这个预设的 `choose` 入口会按阶段分配显卡和 CPU。
 
 主唱和器乐交替或同时出现时，先试 `full-fidelity`。这是实验方案，仅限非商用。需要 Python 3.12、Node、FFmpeg 和在仓库内编译的 CLI。首次在 CPU 上安装后可省略 `--install`。
 
@@ -152,8 +154,8 @@ piano=./target/release/piano
 ~~~
 
 - `--source release` 仅从本项目的 [models-v1](https://github.com/Serpens-HBC672/Audio-Processing-Misc/releases/tag/models-v1) 获取清单中的权重。默认 `auto` 遇到网络错误会尝试固定的上游版本。摘要不一致会中止。可用 `--source upstream` 直接访问作者源。此选项不控制 Git、pip 或改编器内部的其他下载。
-- `--fetch` 先准备固定 Git 提交，再下载所需权重。`--install` 还会联网创建独立 CPU 环境。保留 `PIANO_MODELS` 路径不变，后续用 `choose` 可复用 `models/runtimes/`。设置了模型专属解释器时沿用已有环境，选择器不会向其中安装依赖。直接使用 `convert` 时应按[指南](headless.md)指定相同的解释器。
-- `--device cuda` 会排除 CPU 专用的 Basic Pitch 和 Transkun。请先自行安装与显卡匹配的 PyTorch，设置相应的 `PIANO_*_PYTHON` 绝对路径，再用 `--fetch --run`。重量级组合可能需要数 GB 额外空间和内存。选择器显示的体积不含运行环境。
+- `--fetch` 先准备固定 Git 提交，再下载所需权重。`--install` 还会联网创建独立环境，Full-Fidelity 可按阶段选择 CUDA，其余预设默认安装 CPU 包。保留 `PIANO_MODELS` 路径不变，后续用 `choose` 可复用 `models/runtimes/`。设置了模型专属解释器时沿用已有环境，选择器不会向其中安装依赖。直接使用 `convert` 时应按[指南](headless.md)指定相同的解释器。
+- 对其他预设，`--device cuda` 会排除 CPU 专用的 Basic Pitch 和 Transkun。请先自行安装与显卡匹配的 PyTorch，设置相应的 `PIANO_*_PYTHON` 绝对路径，再用 `--fetch --run`。重量级组合可能需要数 GB 额外空间和内存。选择器显示的体积不含运行环境。
 - `--list` 只统计本地文件。完整性检查和转录发生在后续步骤。要检查某个组合可以先运行 12 秒，再查看 MIDI、MusicXML 和对应音高。若失败，保留错误信息，不静默改用 Basic Pitch。
 - Pop2Piano 和 YourMT3+ 直接取自上游。Transkun 权重在 Python 包内。Demucs 和 Etude 仍需按[安装指南](headless.md)准备缓存与授权检查点。Cover、SheetSage2、Perf2Score 仅供非商用。完整 Cover 的上游程序还可能自行拉取分轨、节拍、修正等数据，请查看[模型说明](model-redistribution.md)。
 

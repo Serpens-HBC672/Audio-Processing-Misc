@@ -79,3 +79,42 @@ class Scheduler(unittest.TestCase):
         self.assertEqual(builds["cover"],"cu126")
         self.assertEqual(builds["game"],"cu126")
         self.assertEqual(len(builds),install.call_count)
+
+    def test_checkpoint(self):
+        prior = self.root / "prior"
+        prior.mkdir()
+        cache = gpu.stage_cache
+        cache.begin(prior, {"pcm":"abcd"}, None)
+        (prior/"sheet-vocal.json").write_text("[1,2]")
+        cache.complete(prior,"vocal-sheet","cpu")
+        with self.assertRaises(ValueError):
+            cache.begin(self.root,{"pcm":"changed"},prior)
+        cache.begin(self.root,{"pcm":"abcd"},prior)
+        self.assertEqual(cache.restore(self.root,"vocal-sheet",prior),"cpu")
+        self.assertEqual((self.root/"sheet-vocal.json").read_text(),"[1,2]")
+        (prior/"sheet-vocal.json").write_text("corrupt")
+        with self.assertRaisesRegex(ValueError,"Corrupt"):
+            cache.restore(self.root,"vocal-sheet",prior)
+
+    def test_legacy_override(self):
+        plan = gpu.plan(NAMES,"auto","")
+        with patch.dict(os.environ,{"PIANO_TSUMUGI_PYTHON":sys.executable}), \
+                patch.object(model_setup,"HOME",self.root), patch.object(gpu,"probe"):
+            _, env = model_setup.scheduled_runtimes(NAMES,plan,False,False)
+        self.assertEqual(env["PIANO_SHEETSAGE2_PYTHON"],sys.executable)
+
+
+class Drivers(unittest.TestCase):
+    def test_supported_wheels(self):
+        with patch.object(gpu.sys,"platform","win32"), patch.object(gpu.platform,"machine",return_value="AMD64"):
+            self.assertEqual(gpu.wheel(CARD),"cu126")
+            self.assertEqual(gpu.wheel(dict(CARD,capability=12.0)),"cu128")
+            self.assertIsNone(gpu.wheel(dict(CARD,driver="516.01")))
+            self.assertIsNone(gpu.wheel(None))
+
+    def test_inventory(self):
+        output = "0, GPU-test, RTX 3050, 4096, 3255, 581.80, 8.6\n"
+        with patch.object(subprocess,"check_output",return_value=output):
+            self.assertEqual(gpu.inventory(),[dict(CARD,name="RTX 3050")])
+        with patch.object(subprocess,"check_output",side_effect=FileNotFoundError):
+            self.assertEqual(gpu.inventory(),[])

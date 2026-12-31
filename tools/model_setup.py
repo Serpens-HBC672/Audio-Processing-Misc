@@ -152,29 +152,29 @@ def scheduled_runtimes(names, policy, install, pdf):
     primary = sys.executable
     requests = requests_for(names, pdf) + [("sheetsage2", "cover")]
     targets = policy["targets"]
+    # Honor the previously supported custom cover environments on Windows.
+    for alias in ("tsumugi", "tsumugi-vocal"):
+        if env.get(key(alias)):
+            env.setdefault(key("sheetsage2"),env[key(alias)])
+            break
     # A single Cover environment suffices for all three independent processes.
     families = {family for name, family in requests
                 if targets.get(gpu_plan.STAGE.get(name,name)) == "cuda" and not env.get(key(name))}
     done = set()
+    checked = set()
     for name, family in requests:
         stage = gpu_plan.STAGE.get(name,name)
         if env.get(key(name)):
             if not Path(env[key(name)]).is_absolute() or not Path(env[key(name)]).is_file():
                 raise ValueError(f"Invalid override {key(name)}")
-            if targets.get(stage) == "cuda":
-                try:
-                    gpu_plan.probe(env[key(name)],policy["card"],name=="game")
-                except (subprocess.SubprocessError, OSError):
-                    if stage in policy["strict"]:
-                        raise
-                    print(f"{stage}: CUDA probe failed on supplied interpreter, using CPU")
-                    targets[stage] = "cpu"
         else:
             build = policy["build"] if family in families else "cpu"
             managed = environment_path(family,build)
             if install and family not in done:
                 try:
                     install_runtime(family,build=build,card=policy["card"],browser=family=="pdf")
+                    if build != "cpu":
+                        checked.add((str(managed), name=="game"))
                 except (subprocess.SubprocessError, OSError):
                     affected = [gpu_plan.STAGE.get(n,n) for n,f in requests if f==family and not os.getenv(key(n))]
                     if build == "cpu" or set(affected).intersection(policy["strict"]):
@@ -196,8 +196,17 @@ def scheduled_runtimes(names, policy, install, pdf):
                             print(f"{stage}: using installed CPU runtime")
             if managed.is_file() and (managed.parent.parent/".piano-ready").is_file():
                 env[key(name)] = str(managed)
-            elif targets.get(stage)=="cuda":
-                gpu_plan.probe(sys.executable,policy["card"],name=="game")
+        if targets.get(stage)=="cuda":
+            candidate = (env.get(key(name),sys.executable), name=="game")
+            if candidate not in checked:
+                try:
+                    gpu_plan.probe(candidate[0], policy["card"], candidate[1])
+                    checked.add(candidate)
+                except (subprocess.SubprocessError, OSError):
+                    if stage in policy["strict"]:
+                        raise
+                    print(f"{stage}: CUDA probe failed, using CPU")
+                    targets[stage] = "cpu"
         if name=="transkun":
             primary = env.get(key(name),primary)
     env[gpu_plan.PLAN] = json.dumps(policy)

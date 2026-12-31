@@ -114,6 +114,12 @@ def generate(model, out, device, opts, run, home, repo):
         for adapter in ("gpu_plan.py","sheet_stage.py","cover_generate.py"):
             key["adapters"][adapter] = digest(Path(__file__).with_name(adapter))
     cache = opts.get("reuse_analysis")
+    if schedule and not cache:
+        if __package__:
+            from . import stage_cache
+        else:
+            import stage_cache
+        stage_cache.begin(out,key,schedule.get("resume"))
     start = time.monotonic()
     if cache:
         reuse(Path(cache), out, key, paths)
