@@ -1,0 +1,195 @@
+name: Audit saved arrangements without inference
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/arrangement-audit.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: e948855e1de939a52e6d8b659c35267185ac229d
+          persist-credentials: false
+          sparse-checkout: |
+            cli
+            src
+            tools
+            desktop
+            docs
+            samples
+            tests/assets/MIDI
+            tests/assets/JSON
+            tests/assets/MP3
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: '3.12'
+      - name: Check preserved inputs
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for id in see-you-again rather-be what-makes-you-beautiful world-execute-me; do
+            for kind in analysis midi-check; do
+              gh run download 52985058471 -n "$kind-$id" -D "$id/$kind"
+            done
+            (cd "$id"; mv analysis takes; sha256sum -c takes/analysis.sha256)
+          done
+      - name: Build pinned replay CLI
+        run: |
+          if ! command -v ffmpeg; then sudo apt-get update -qq && sudo apt-get install -y ffmpeg; fi
+          pip install 'numpy<3' symusic
+          npm ci --ignore-scripts --no-audit --no-fund
+          cargo build --locked --release
+      - name: Compare processing stages against each other and the supplied recordings
+        run: |
+          cat > audit.py <<'PY'
+          import numpy as np, json, subprocess as sp, hashlib
+          from pathlib import Path as P
+          from symusic import Score
+          from collections import Counter
+          def emit(*args):
+              print('DATA',*args)
+          def read(p):
+              return json.loads(p.read_text())
+          def pct(q):
+              return round(100*float(np.mean(q)),1) if len(q) else None
+          def sha(p):
+              return hashlib.sha256(p.read_bytes()).hexdigest()
+          def midi(p,detail=False):
+              s=Score(str(p)).to('second')
+              tracks={}; data=[]
+              for i,t in enumerate(s.tracks):
+                  if t.is_drum: continue
+                  name=t.name.lower().strip()
+                  ns=[(n.pitch,n.time,n.duration,n.velocity) for n in t.notes if n.duration>0 and 21<=n.pitch<=108]
+                  tracks[str(i)+':'+name]=len(ns)
+                  if 'percussive_fx' not in name and 'sound_fx' not in name:
+                      data+=ns
+              if detail: emit('tracks',tracks)
+              return np.array(sorted(data,key=lambda n:n[1]),float)
+          def ev(a):
+              return Counter((int(p),round(t*1000)) for p,t,d,v in a)
+          def replay(root,g,src):
+              out={}
+              for name,opt in [('raw',[]),('hands',['--playable']),('guide',['--fidelity-guide',g]),('both',['--playable','--fidelity-guide',g])]:
+                  target=root/name
+                  sp.run(['target/release/piano','convert',src,'-o',target,'--export','midi',*opt],check=True)
+                  out[name]=midi(target/'piano.mid')
+                  if name=='raw': continue
+                  a,b=ev(out['raw']),ev(out[name])
+                  diff=Counter(tuple(row) for row in out[name])-Counter(tuple(row) for row in out['raw'])
+                  report=read(target/'fidelity-report.json') if 'guide' in name or name=='both' else {}
+                  emit(name,'count,del,add,anyChangedInclNew,restored,dropped',len(out[name]),sum((a-b).values()),sum((b-a).values()),sum(diff.values()),report.get('restored_before_reduction'),report.get('dropped'))
+              return out
+          def hits(q,x,pc=False,tol=.075):
+              result=[]
+              for n in q:
+                  i,j=np.searchsorted(x[:,1],[n[1]-tol,n[1]+tol])
+                  result.append(np.any((x[i:j,0]-n[0])%(12 if pc else 128)==0))
+              return np.array(result,dtype=bool)
+          def array(g,k):
+              x=np.array(g[k],float).reshape(-1,3)
+              return x[x[:,1].argsort()]
+          def evidence(g,m,src,a):
+              v,r,y,b,bs,voice,sung,played=[array(g,k) for k in ('game','rosvot','yourmt3','band','bass','voice','sung','played')]
+              z=v[hits(v,r)]
+              inst=b[hits(b,y)]
+              bass=bs[hits(bs,y,True)]
+              emit('consensus: size and exact/pc coverage multi/raw/A')
+              for k,q in [('voc',z),('inst',inst),('bass',bass),('played',played)]:
+                  emit(k,len(q),[(pct(hits(q,x)),pct(hits(q,x,True))) for x in (m,src,a)])
+              emit('game vs rosvot,voice,sung',*[pct(hits(v,x)) for x in [r,voice,sung]])
+          def audio(p):
+              rate=12000
+              y=np.frombuffer(sp.check_output(['ffmpeg','-nostdin','-v','error','-i',p,'-ar',str(rate),'-ac','1','-f','f32le','-']),np.float32)
+              # 50 ms hops. Pitch class projections of whitened peaks; these are proxies, not labels.
+              N=4096
+              w=np.lib.stride_tricks.sliding_window_view(np.pad(y,(N//2,N//2)),N)[::600]
+              f=np.fft.rfftfreq(N,1/rate)[:456]
+              pitch=69+12*np.log2(f.clip(1)/440)
+              D=np.empty((len(w),len(f)))
+              for j in range(0,len(w),300):
+                  D[j:j+300]=abs(np.fft.rfft(w[j:j+300]*np.hanning(N))[:,:len(f)])
+              peaks=(D>=np.roll(D,1,1))&(D>np.roll(D,-1,1))
+              def chrom(lo,hi):
+                  weights=((f>=lo)&(f<hi))[:,None]*np.eye(12)[np.round(pitch).astype(int)%12]
+                  return (peaks*D**.7)@weights
+              # Transient envelope from short windows.
+              W=np.lib.stride_tricks.sliding_window_view(np.pad(y,(300,300)),600)[::120]
+              X=abs(np.fft.rfft(W*np.hanning(600)))**.5
+              flux=np.maximum(0,np.diff(X,axis=0,prepend=X[:1])).sum(1)
+              return chrom(55,1250),chrom(40,158),flux
+          def cos(x,y):
+              return (x*y).sum(1)/np.maximum(1e-8,np.linalg.norm(x,axis=1)*np.linalg.norm(y,axis=1))
+          def metrics(ns):
+              p,t,d,v=ns.T
+              h=np.zeros_like(C)
+              low=np.zeros_like(C)
+              for k,u,l,w in ns:
+                  start=max(0,round(u*20))
+                  end=max(start+1,round((u+min(1.,l))*20))
+                  h[start:end,int(k)%12]+=1
+                  if k<48: low[start:end,int(k)%12]+=1
+              mask=(h.sum(1)>0)&(C.sum(1)>0)
+              bass=(low.sum(1)>0)&(L.sum(1)>np.quantile(L.sum(1),.25))
+              on=np.zeros_like(F)
+              ix=np.rint(t*100).astype(int).clip(0,len(F)-1)
+              on[ix]=1
+              corr=[float(np.corrcoef(np.roll(on,k),F)[0,1]) for k in range(-25,26)]
+              sims=cos(h,C)
+              active=(h>0)
+              clash=(active&np.roll(active,1,axis=1)).any(1)
+              short=t[1:]-t[:-1]
+              return dict(n=len(p),rate=round(len(p)*20/len(C),2),short=pct(d<.08),low=pct(p<48),range=[int(i) for i in np.percentile(p,[5,95])],gap=pct((short>.02)&(short<.08)),pc=pct(sims[mask]),bass=pct(cos(low,L)[bass]),clash=pct(clash[mask]),fluxLagMs=(int(np.argmax(corr))-25)*10,fluxR=round(max(corr),3),coverage=pct(mask),vel=[round(float(i),1) for i in np.percentile(v,[10,50,90])])
+          root=P('tests/assets')
+          results={}
+          for id,prefix,mp3 in [('see-you-again','','See You Again'),('what-makes-you-beautiful','','What Makes'),('rather-be','','Rather Be'),('world-execute-me','','world.execute'),('senbon','Senbonzakura','千本樱'),('kami','Kami-no','神のまにまに'),('choq','ChoQMay','貴方の恋人')]:
+              emit('SONG',id)
+              folder=P(id)
+              if prefix:
+                  base=root/'MIDI'
+                  src=next(base.glob(prefix+'*-source.mid'))
+                  multi=next(base.glob(prefix+'*-multitrack.mid'))
+                  folder.mkdir()
+                  g=next((root/'JSON').glob(prefix+'*-Fidelity-Guide.json'),None)
+                  final=next(base.glob(prefix+('*Full.mid' if id=='choq' else '*-A.mid')))
+              else:
+                  base=folder/'takes'
+                  src=base/'source.mid'
+                  multi=base/'multitrack.mid'
+                  g=base/'fidelity-guide.json'
+                  final=next((folder/'midi-check').rglob('render-lite/piano.mid'))
+                  run=read(base/'run.json')
+                  emit('PARAM',run['takes']['fidelity']['params'],run['inactive'])
+                  assert sha(src)==run['takes']['fidelity']['sha256']
+              m=midi(multi,True)
+              x=midi(src)
+              a=midi(final)
+              if g:
+                  out=replay(folder,g,src)
+                  emit('exact archived MIDI',sha(folder/'both/piano.mid')==sha(final),'event equality',ev(a)==ev(out['both']))
+                  evidence(read(g),m,x,a)
+              else:
+                  out={'raw':x}
+              emit('source attacks supported in multi, exact/pc',pct(hits(x,m)),pct(hits(x,m,True)))
+              C,L,F=audio(next((root/'MP3').glob(mp3+'*')))
+              results[id]={}
+              for tag,ns in [('multi',m),*out.items(),('archive',a)]:
+                  stats=metrics(ns)
+                  results[id][tag]=stats
+                  emit('METRIC',tag,json.dumps(stats))
+          P('metrics.json').write_text(json.dumps(results,indent=2))
+          
+          PY
+          python -u audit.py
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: audit-statistics
+          path: |
+            audit.py
+            metrics.json
+          if-no-files-found: error
