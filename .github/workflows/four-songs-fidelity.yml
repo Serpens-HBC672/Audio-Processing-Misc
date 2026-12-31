@@ -1,0 +1,213 @@
+name: Four songs Full-Fidelity sound comparison
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/four-songs-fidelity.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+env:
+  PIANO_GAME_LANGUAGE: auto
+  PIANO_TITLE_FONT: /tmp/title.otf
+  OMP_NUM_THREADS: '3'
+  MKL_NUM_THREADS: '3'
+  OPENBLAS_NUM_THREADS: '1'
+  PIP_DISABLE_PIP_VERSION_CHECK: '1'
+  PIP_NO_CACHE_DIR: '1'
+  HF_HUB_DISABLE_XET: '1'
+  PYTHONUNBUFFERED: '1'
+jobs:
+  analysis:
+    name: Analyze ${{ matrix.id }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    strategy:
+      fail-fast: false
+      max-parallel: 4
+      matrix:
+        include:
+          - id: see-you-again
+            title: "See You Again"
+            artist: "Wiz Khalifa & Charlie Puth"
+            input: "tests/assets/MP3/See You Again - Wiz Khalifa & Charlie Puth.mp3"
+            sha: ec67d182fd3505ee99bac61bc0fc6428c37cc545
+          - id: world-execute-me
+            title: "world.execute(me);"
+            artist: "Mili"
+            input: "tests/assets/MP3/world.execute(me); - Mili.mp3"
+            sha: 1350e395485416bf1d3ee57de5745904a8fe602c
+          - id: rather-be
+            title: "Rather Be"
+            artist: "Clean Bandit & Jess Glynne"
+            input: "tests/assets/MP3/Rather Be - Clean Bandit & Jess Glynne.mp3"
+            sha: 9bda720393b5211bf410d3830374ba669eb3df23
+          - id: what-makes-you-beautiful
+            title: "What Makes You Beautiful"
+            artist: "One Direction"
+            input: "tests/assets/MP3/What Makes You Beautiful - OneDirection.mp3"
+            sha: d2c5a8040e5dda1c90823144efe70a84c6698990
+    env:
+      INPUT: ${{ matrix.input }}
+      INPUT_SHA: ${{ matrix.sha }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          sparse-checkout: |
+            cli
+            src
+            tools
+            desktop
+            docs
+            samples
+            tests/assets/MP3
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: "24"
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: "3.12"
+      - name: Prepare Full-Fidelity and instrument reviewers
+        run: |
+          set -euo pipefail
+          test "$(git hash-object "$INPUT")" = "$INPUT_SHA"
+          if ! command -v ffmpeg; then
+            sudo apt-get -o Acquire::Retries=3 update -qq
+            sudo apt-get install -y ffmpeg
+          fi
+          df -h /; free -h
+          sudo rm -rf /usr/local/lib/android/sdk /usr/share/dotnet /opt/ghc
+          sudo fallocate -l 5G /tmp/apm-swap
+          sudo chmod 600 /tmp/apm-swap
+          sudo mkswap /tmp/apm-swap
+          sudo swapon /tmp/apm-swap
+          cargo build --release --locked
+          target/release/piano choose --preset full-fidelity --verify-with yourmt3,transkun --device cpu --install --export midi
+      - name: Analyze entire song once
+        run: |
+          set -euo pipefail
+          target/release/piano choose "$INPUT" --preset full-fidelity --verify-with yourmt3,transkun --device cpu --run --export midi -o takes
+          test -s takes/source.mid
+          test -s takes/fidelity-guide.json
+          git rev-parse HEAD > takes/revision.txt
+          sha256sum takes/source.mid takes/fidelity-guide.json > takes/analysis.sha256
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: analysis-${{ matrix.id }}
+          if-no-files-found: error
+          retention-days: 14
+          path: |
+            takes/revision.txt
+            takes/analysis.sha256
+            takes/*.json
+            takes/*.mid
+  export:
+    name: Render ${{ matrix.id }}
+    needs: analysis
+    if: ${{ always() && !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      max-parallel: 4
+      matrix:
+        include:
+          - id: see-you-again
+            title: "See You Again"
+            artist: "Wiz Khalifa & Charlie Puth"
+            input: "tests/assets/MP3/See You Again - Wiz Khalifa & Charlie Puth.mp3"
+            sha: ec67d182fd3505ee99bac61bc0fc6428c37cc545
+          - id: world-execute-me
+            title: "world.execute(me);"
+            artist: "Mili"
+            input: "tests/assets/MP3/world.execute(me); - Mili.mp3"
+            sha: 1350e395485416bf1d3ee57de5745904a8fe602c
+          - id: rather-be
+            title: "Rather Be"
+            artist: "Clean Bandit & Jess Glynne"
+            input: "tests/assets/MP3/Rather Be - Clean Bandit & Jess Glynne.mp3"
+            sha: 9bda720393b5211bf410d3830374ba669eb3df23
+          - id: what-makes-you-beautiful
+            title: "What Makes You Beautiful"
+            artist: "One Direction"
+            input: "tests/assets/MP3/What Makes You Beautiful - OneDirection.mp3"
+            sha: d2c5a8040e5dda1c90823144efe70a84c6698990
+    env:
+      TITLE: ${{ matrix.title }}
+      ARTIST: ${{ matrix.artist }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          sparse-checkout: |
+            cli
+            src
+            tools
+            desktop
+            docs
+            samples
+            tests/assets/MP3
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: "24"
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: "3.12"
+      - name: Restore saved transcriptions
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SONG_ID: ${{ matrix.id }}
+        run: |
+          set -euo pipefail
+          gh run download "$GITHUB_RUN_ID" -R "$GITHUB_REPOSITORY" -n "analysis-$SONG_ID" -D takes
+          test "$(cat takes/revision.txt)" = "$GITHUB_SHA"
+          sha256sum -c takes/analysis.sha256
+      - name: Prepare audio and video renderer
+        run: |
+          set -euo pipefail
+          sudo apt-get -o Acquire::Retries=3 update -qq
+          sudo apt-get install -y ffmpeg fonts-noto-cjk
+          pip install fonttools
+          pyftsubset /usr/share/fonts/opentype/noto/NotoSerifCJK-Regular.ttc --font-number=0 --text="$TITLE $ARTIST" --output-file="$PIANO_TITLE_FONT"
+          npm ci --ignore-scripts --no-audit --no-fund
+          cargo build --release --locked
+          target/release/piano install-samples
+      - name: Render identical arrangement with three sound profiles
+        run: |
+          set -euo pipefail
+          mkdir -p movies
+          for mode in lite full clarity; do
+            target/release/piano convert takes/source.mid --playable --fidelity-guide takes/fidelity-guide.json --sound "$mode" --lufs=-18 --title "$TITLE" --artist "$ARTIST" --height 1080 --fps 60 --export midi,mp4 -o "render-$mode"
+            cmp render-lite/piano.mid "render-$mode/piano.mid"
+            case "$mode" in
+              lite) label=Lite ;;
+              full) label=Full ;;
+              clarity) label=Clarity ;;
+            esac
+            v="movies/$TITLE - $ARTIST - Full-Fidelity A Playable - $label.mp4"
+            mv "render-$mode/piano.mp4" "$v"
+            test -s "$v"
+            ffprobe -v error -show_streams -of json "$v" > "streams-$mode.json"
+            jq -e '.streams | length==2 and .[0].width==1920 and .[0].height==1080 and .[0].avg_frame_rate=="60/1" and .[1].codec_name=="aac" and (((.[0].duration|tonumber)-(.[1].duration|tonumber))|fabs)<0.05' "streams-$mode.json"
+            ffmpeg -v error -xerror -i "$v" -f null -
+          done
+          test "$(find movies -maxdepth 1 -name '*.mp4' | wc -l)" -eq 3
+          (cd movies && sha256sum -- *.mp4 > SHA256SUMS.txt)
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: videos-${{ matrix.id }}
+          path: movies/
+          compression-level: 0
+          if-no-files-found: error
+          retention-days: 14
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: midi-check-${{ matrix.id }}
+          path: |
+            render-lite/piano.mid
+            render-full/piano.mid
+            render-clarity/piano.mid
+            streams-*.json
+          if-no-files-found: error
+          retention-days: 14
