@@ -7,3 +7,11 @@ https://sfzinstruments.github.io/pianos/salamander/
 https://tonejs.github.io/audio/salamander/ (A0.mp3 through C8.mp3)
 MP3 files copied without changes. The player trims leading silence, balances
 attack levels, resamples notes and applies filtering, envelopes and room effects.
+
+Optional full FLAC bank: Salamander Grand Piano v3 by Alexander Holm,
+SFZ remapping by kinwie. CC BY 3.0 (same license and attribution links above).
+https://github.com/sfzinstruments/SalamanderGrandPiano/tree/3382bf9496bba2486f5ab0de55a264d1dfc38404
+The complete upstream instrument is downloaded on request, outside Git.
+APM uses its own velocity and pedal response, resampling, envelope, release
+mix, gain and optional effects. Include attribution and note any further
+changes when distributing renders using these samples.

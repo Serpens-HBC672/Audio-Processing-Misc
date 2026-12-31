@@ -7,16 +7,20 @@ import score from '../src/score-kernel.js';
 
 const [file, dir, playable, xml, title, composer] = process.argv.slice(2);
 const write=(name, data)=>fs.writeFileSync(path.join(dir,name),data,{flag:'wx'});
-let notes, meta, sustain=[];
+let notes, meta, sustain=[], controls=[], trackNames=[];
 if (/\.midi?$/i.test(file)) {
   const bytes=fs.readFileSync(file);
   const midi=new Midi(bytes);
   meta=score.readMidiMeta(bytes);
-  notes=midiToNoteSeq(midi, [-1], {strictPiano:true});
+  notes=midiToNoteSeq(midi, [-1], {strictPiano:true,performance:true});
+  controls=midi.controls;
+  trackNames=midi.tracks.map(t=>t.name);
   sustain=midi.sustain;
 } else {
   const data=JSON.parse(fs.readFileSync(file,'utf8'));
   notes=data.notes;
+  controls=data.controls??[];
+  trackNames=data.trackNames??[];
   sustain=data.sustain??[];
   meta=score.normalizeMeta(data.scoreMeta);
 }
@@ -36,9 +40,17 @@ function validTempo({tick,bpm}, index) {
 if (meta.ppq>32767 || !meta.tempos.every(validTempo) ||
     [...meta.tempos,...meta.meters,...meta.keys].some(t=>t.tick>0xfffffff))
   throw Error('MIDI timebase, tempo or offset outside supported range');
+const uint=(x,max)=>Number.isInteger(x)&&x>=0&&x<=max;
+if (!Array.isArray(trackNames)||trackNames.length>1024||
+    trackNames.some(name=>typeof name!=='string'||Buffer.byteLength(name)>4096)) throw Error('Invalid track names');
+if (!Array.isArray(controls)||controls.length>200000||controls.some(c=>
+    !uint(c.track??0,1023)||!uint(c.channel,15)||!uint(c.controller,127)||!uint(c.value,127)||
+    !Number.isFinite(c.time)||c.time<0||c.time>601)) throw Error('Invalid control event');
+controls.sort((a,b)=>a.time-b.time);
 let seconds=0;
 for (const n of notes) {
-  if (!Number.isInteger(n.midi)||n.midi<21||n.midi>108||
+  if (!uint(n.track??0,1023)||!uint(n.channel??0,15)||!uint(n.releaseVelocity??0,127)||
+      !Number.isInteger(n.midi)||n.midi<21||n.midi>108||
       ![n.start,n.dur,n.vel].every(Number.isFinite)||n.start<0||n.dur<=0||
       n.start+n.dur>601||n.vel<=0||n.vel>1||
       (n.hand!=null&&!['left','right','raw'].includes(n.hand))) throw Error('Invalid piano note or time outside 10-minute limit');
@@ -73,9 +85,19 @@ if (playable==='native') {
 }
 const result=new Midi();
 result.scoreMeta=meta;
-const track=result.addTrack();
-track.sustain=sustain;
-for(const n of notes) track.addNote({midi:n.midi,time:n.start,duration:n.dur,velocity:n.vel});
+const trackAt=(index=0)=>{
+  while(result.tracks.length<=index) {
+    const t=result.addTrack();
+    t.name=trackNames[result.tracks.length-1]??'';
+  }
+  return result.tracks[index];
+};
+if (trackNames.length) trackAt(trackNames.length-1);
+for (const c of controls) trackAt(c.track??0);
+result.controls=controls;
+if (!controls.some(c=>c.controller===64)) trackAt().sustain=sustain;
+for(const n of notes) trackAt(n.track??0).addNote({midi:n.midi,time:n.start,duration:n.dur,
+  velocity:n.vel,channel:n.channel??0,releaseVelocity:n.releaseVelocity});
 write('piano.mid',result.toArray());
-write('piano.json',JSON.stringify({notes,sustain,scoreMeta:meta})+'\n');
+write('piano.json',JSON.stringify({notes,sustain,controls,trackNames,scoreMeta:meta})+'\n');
 if(xml==='true') write('piano.musicxml',score.exportMusicXml(notes,{meta,grandStaff:true,title,composer}));

@@ -1,0 +1,59 @@
+name: Full Salamander listening test
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/grand-piano.yml']
+permissions:
+  contents: read
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      PIANO_SALAMANDER: /tmp/grand-v3
+      PYTHONUNBUFFERED: '1'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            cli
+            src
+            tools
+            samples
+            docs
+            tests/assets/MIDI
+            desktop
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: '24'
+      - name: Check MIDI and existing CLI
+        run: |
+          if ! command -v ffmpeg; then
+            sudo apt-get -o Acquire::Retries=3 update -qq
+            sudo apt-get install -y ffmpeg
+          fi
+          npm ci --ignore-scripts --no-fund --no-audit
+          node --test tests/midi-import.test.cjs
+          cargo test --locked --release --bin piano
+          cargo build --locked --release
+          python tests/cli_smoke.py
+          node tests/cli-reduction.cjs
+      - name: Verify the pinned instrument and round-trip continuous pedal and release data
+        run: |
+          target/release/piano install-samples
+          test "$(find "$PIANO_SALAMANDER/Samples" -name '*.flac' | wc -l)" = 641
+          node tests/grand.cjs
+      - name: Render and level-match the supplied Senbonzakura MIDI
+        run: python tests/grand_listen.py
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: Senbonzakura-blind-FLAC
+          compression-level: 0
+          path: listening/*.flac
+          if-no-files-found: error
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: Senbonzakura-answer-key
+          path: key.json

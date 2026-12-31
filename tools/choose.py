@@ -46,6 +46,9 @@ def parse(argv):
     for key in profiles.KEYS:
         p.add_argument("--" + key.replace("_", "-"), type=int if key == "seed" else float)
     p.add_argument("--height", choices=("540","720","1080"))
+    p.add_argument("--sound", choices=("lite","full","dynamic","clarity","master","concert"))
+    for acoustic in ("hammer","pedal-noise","resonance","room"):
+        p.add_argument("--"+acoustic,type=int,metavar="0..100")
     p.add_argument("--fps", choices=("24","30","60"))
     p.add_argument("--source", choices=("auto", "release", "upstream"), default="auto",
                    help="选择模型权重来源，不影响代码和 Python 包来源")
@@ -54,6 +57,9 @@ def parse(argv):
     mode.add_argument("--install", action="store_true", help="另安装独立推理环境，推荐 Python 3.12")
     p.add_argument("--run", action="store_true", help="执行转换，否则只预览或准备环境")
     a = p.parse_args(argv)
+    for v in (a.hammer,a.pedal_noise,a.resonance,a.room):
+        if v is not None and (not 0<=v<=100 or a.sound in (None,"lite")):
+            p.error("声学参数需要多层音源 --sound，范围 0..100")
     if not 1 <= a.seconds <= 600:
         p.error("--seconds 须在 1 到 600 之间")
     if a.list and (a.run or a.install or a.fetch):
@@ -134,7 +140,7 @@ def command(a, route, score, python):
         args.append("--playable")
     elif route.model in profiles.COVER_MODELS:
         args.extend(["--playability", mode])
-    for key in (*profiles.KEYS, "style", "reuse_analysis", "height", "fps"):
+    for key in (*profiles.KEYS, "style", "reuse_analysis", "height", "fps", "sound", "hammer", "pedal_noise", "resonance", "room"):
         value = getattr(a, key)
         if value is not None:
             args.append("--" + key.replace("_", "-") + "=" + str(value))

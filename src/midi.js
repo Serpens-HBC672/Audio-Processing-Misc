@@ -4,12 +4,13 @@
   class MiniMidi {
     constructor(ab) {
       this.tracks = [];
+      this.controls = [];
       this.header = { ppq: 480, tempos: [], timeSignatures: [], name: '', setTempo(bpm) { this.tempos = [{ ticks: 0, bpm: bpm }]; } };
       if (ab) this._parse(ab instanceof Uint8Array ? ab : new Uint8Array(ab));
     }
     get duration() { let d = 0; for (const t of this.tracks) for (const n of t.notes) d = Math.max(d, n.time + n.duration); return d; }
     addTrack() {
-      const t = { name: '', channel: 0, notes: [], addNote(n) { this.notes.push({ channel: n.channel, midi: n.midi, time: n.time, duration: n.duration, velocity: n.velocity == null ? 0.8 : n.velocity }); return this; } };
+      const t = { name: '', channel: 0, notes: [], addNote(n) { this.notes.push({ releaseVelocity:n.releaseVelocity, channel: n.channel, midi: n.midi, time: n.time, duration: n.duration, velocity: n.velocity == null ? 0.8 : n.velocity }); return this; } };
       this.tracks.push(t); return t;
     }
     _parse(u) {
@@ -47,7 +48,7 @@
         const id = be32(), len = be32(), end = p + len;
         if (end > u.length) throw new RangeError('MIDI 轨道长度无效');
         if (id !== 0x4d54726b) { p = end; continue; }
-        const tr = { name: '', notes: [], piano: true };
+        const tr = { controls: [], name: '', notes: [], piano: true };
         const open = new Map(), programs = new Uint8Array(16);
         let tick = 0, rs = 0;
         while (p < end) {
@@ -81,6 +82,7 @@
           const hi = st & 0xf0, channel = st & 15, d1 = data(end);
           const d2 = hi === 0xc0 || hi === 0xd0 ? 0 : data(end);
           const key = channel * 128 + d1;
+          if (hi === 0xb0) tr.controls.push({tick, channel, controller:d1, value:d2});
           if (hi === 0xb0 && d1 === 64 && channel !== 9) pedal.push({channel,tick,down:d2>=64});
           if (hi === 0xc0) programs[channel] = d1;
           else if (hi === 0x90 && d2) {
@@ -92,7 +94,7 @@
           } else if (hi === 0x80 || hi === 0x90) {
             const q = open.get(key);
             if (!q) continue;
-            q.notes[q.head++].t1 = tick;
+            Object.assign(q.notes[q.head++], {t1:tick, releaseVelocity:hi === 0x80 ? d2 : 0});
             if (q.head === q.notes.length) open.delete(key);
           }
         }
@@ -128,7 +130,10 @@
         }
       }
       // 与 @tonejs/midi 一致：多轨文件里“没有音符的第一轨”是速度/拍号总控轨，不作为音乐轨道列出
-      for (const r of (raw.length && raw[0].notes.length === 0 ? raw.slice(1) : raw)) {
+      const skip = raw.length && !raw[0].notes.length && !raw[0].controls.length ? 1 : 0;
+      for (const r of raw.slice(skip)) {
+        const track = this.tracks.length;
+        for (const {tick,...cc} of r.controls) this.controls.push({...cc,track,time:sec(tick)});
         const t = this.addTrack();
         t.name = r.name;
         t.piano = r.piano;
@@ -141,7 +146,7 @@
             duration = 2;
             t.shortened++;
           }
-          t.notes.push({channel:n.channel, midi:n.midi, time, duration, velocity:n.vel / 127});
+          t.notes.push({channel:n.channel, midi:n.midi, time, duration, velocity:n.vel / 127, releaseVelocity:n.releaseVelocity});
         }
         const channels = new Set(t.notes.map(n => n.channel));
         t.channel = channels.size === 1 ? t.notes[0].channel : null;
@@ -178,14 +183,20 @@
       for(const e of meters)metaEvents.push({tick:e.tick,ord:0,bytes:[0xff,0x58,4,e.beats,Math.log2(e.unit),24,8]});
       for(const e of scoreMeta?.keys||[])metaEvents.push({tick:e.tick,ord:0,bytes:[0xff,0x59,2,e.fifths&255,e.mode==='minor'?1:0]});
       chunk(metaEvents);
-      for (const t of this.tracks) {
-        const ev = [];
+      const ccTracks = new Map();
+      for (const cc of this.controls) {
+        const id=cc.track??0;
+        if (!ccTracks.has(id)) ccTracks.set(id,[]);
+        ccTracks.get(id).push({tick:ticks(cc.time),ord:-1,bytes:[0xb0|cc.channel,cc.controller,cc.value]});
+      }
+      for (const [i,t] of this.tracks.entries()) {
+        const ev = ccTracks.get(i) || [];
         if (t.name) { const nb = Array.from(new TextEncoder().encode(t.name)); ev.push({ tick: 0, ord: 0, bytes: [0xFF, 0x03, ...vl(nb.length), ...nb] }); }
         for (const n of t.notes) {
           const m = Math.max(0, Math.min(127, Math.round(n.midi))), v = Math.max(1, Math.min(127, Math.round((n.velocity == null ? 0.8 : n.velocity) * 127)));
           const a = Math.max(0, ticks(n.time)), b = Math.max(a + 1, ticks(n.time+n.duration));
           const channel = (n.channel ?? t.channel) & 15;
-          ev.push({ tick: a, ord: 1, bytes: [0x90 | channel, m, v] }, { tick: b, ord: 0, bytes: [0x80 | channel, m, 0] });
+          ev.push({ tick: a, ord: 1, bytes: [0x90 | channel, m, v] }, { tick: b, ord: 0, bytes: [0x80 | channel, m, n.releaseVelocity ?? 0] });
         }
         // Only the offline solo piano CLI sets sustain; keep physical key-ups intact.
         for (const s of t.sustain || []) {
@@ -238,6 +249,10 @@
         const dur = options.strictPiano ? n.duration : Math.max(0.03, Number.isFinite(n.duration) ? n.duration : 0.12);
         const vel = options.strictPiano ? n.velocity : clamp(Number(n.velocity ?? 0.8), 0.05, 1);
         const note = {midi:m, start, dur, vel, channel:n.channel};
+        if (options.performance) {
+          note.track=midi.tracks.indexOf(t);
+          if (n.releaseVelocity!=null) note.releaseVelocity=n.releaseVelocity;
+        }
         if (n.channel !== 9 && hands.has(t)) note.hand = hands.get(t);
         seq.push(note);
       }

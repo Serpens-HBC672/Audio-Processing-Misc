@@ -9,6 +9,7 @@ mod pdf;
 mod reduce;
 mod roll;
 mod samples;
+mod grand;
 use anyhow::{ensure, Context, Result};
 use clap::{Parser, Subcommand, ValueEnum};
 use serde::Deserialize;
@@ -33,6 +34,8 @@ struct Cli {
 }
 #[derive(Subcommand)]
 enum Action {
+    /// Download or verify the full 16-layer Salamander v3 FLAC bank.
+    InstallSamples,
     /// Render a dense piano MIDI directly, with track colors and no particles.
     BlackMidi(black::Options),
     /// Manage the portable MuseScore Studio cache.
@@ -63,6 +66,8 @@ enum Action {
 }
 #[derive(clap::Args)]
 struct Job {
+    #[command(flatten)]
+    audio: grand::Options,
     input: PathBuf,
     #[arg(short, long)]
     out: PathBuf,
@@ -153,6 +158,12 @@ struct Note {
     start: f64,
     dur: f64,
     vel: f32,
+    #[serde(default)]
+    channel: u8,
+    #[serde(rename="releaseVelocity")]
+    release_velocity: Option<u8>,
+    #[serde(default, rename="track")]
+    _track: usize,
     hand: Option<String>,
 }
 impl Note {
@@ -171,6 +182,8 @@ struct Song {
     notes: Vec<Note>,
     #[serde(default)]
     sustain: Vec<Pedal>,
+    #[serde(default)]
+    controls: Vec<grand::Control>,
 }
 
 fn run(c: &mut Command) -> Result<()> {
@@ -199,6 +212,7 @@ fn main() -> Result<()> {
         );
     }
     match cli.command {
+        Action::InstallSamples => grand::bank::install(),
         Action::BlackMidi(options) => black::render(options),
         Action::Engines { command } => engines::manage(command),
         Action::Doctor => engines::doctor(),
@@ -233,6 +247,7 @@ impl Job {
     }
     fn convert(&self, python: &str) -> Result<()> {
         let start = Instant::now();
+        if self.has(Format::Wav) || self.has(Format::Mp4) { self.audio.check()?; }
         let cover = matches!(self.model, Model::TsumugiCover | Model::TsumugiVocal);
         ensure!(cover || self.cover == arrangement::Cover::default(), "Cover options need a Cover V2 model");
         ensure!(self.melody_mode.is_none() || self.protect_vocals || self.vocal_guide.is_some() || self.fidelity_guide.is_some(),
@@ -434,7 +449,12 @@ impl Job {
             let frames = ((end + shift + 0.68) * fps as f64).ceil() as u32;
             let wav = out.join("piano.wav");
             let start = Instant::now();
-            samples::mix(&song, shift, frames as usize * 44100 / fps as usize, &wav)?;
+            let length = frames as usize * 44100 / fps as usize;
+            if self.audio.lite() {
+                samples::mix(&song, shift, length, &wav)?;
+            } else {
+                self.audio.mix(&song, shift, length, &wav)?;
+            }
             eprintln!("Sample mix {:.2}s", start.elapsed().as_secs_f64());
             if movie {
                 self.movie(out, &song, shift, frames, fps)?;
