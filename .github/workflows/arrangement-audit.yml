@@ -145,6 +145,63 @@ jobs:
               clash=(active&np.roll(active,1,axis=1)).any(1)
               short=t[1:]-t[:-1]
               return dict(n=len(p),rate=round(len(p)*20/len(C),2),short=pct(d<.08),low=pct(p<48),range=[int(i) for i in np.percentile(p,[5,95])],gap=pct((short>.02)&(short<.08)),pc=pct(sims[mask]),bass=pct(cos(low,L)[bass]),clash=pct(clash[mask]),fluxLagMs=(int(np.argmax(corr))-25)*10,fluxR=round(max(corr),3),coverage=pct(mask),vel=[round(float(i),1) for i in np.percentile(v,[10,50,90])])
+          def sustained(ns,path):
+              song=Score(str(path)).to("second")
+              ped=sorted((float(e.time),float(e.time+e.duration)) for tr in song.tracks for e in tr.pedals)
+              result=ns.copy()
+              nxt={}
+              for i in reversed(range(len(ns))):
+                  pitch,t,d,v=ns[i]
+                  stop=max([t+d]+[end for start,end in ped if start<=t+d<end])
+                  result[i,2]=max(.001,min(stop,nxt.get(pitch,1e6))-t)
+                  nxt[pitch]=t
+              return result,round(sum(end-start for start,end in ped),2)
+          def lane(path,fn):
+              return np.array(sorted([(n.pitch,n.time,n.duration,n.velocity) for t in Score(str(path)).to('second').tracks if not t.is_drum and fn(t.name.lower().strip()) for n in t.notes if n.duration>0 and 21<=n.pitch<=108],key=lambda x:x[1]),float).reshape(-1,4)
+          def search(q,x):
+              delta=[]
+              for n in q:
+                  notes=x[np.abs(x[:,1]-n[1])<=.075,0]
+                  delta.append(max(notes)-n[0] if len(notes) else -200)
+              z=np.array(delta)
+              match=z%12==0
+              return [len(q),pct(match),pct(z==0),pct(z==12),pct(z==24),pct(z==-12),pct(z==-200)]
+          def accompaniment(path,m,mel):
+              inst=lane(path,lambda name:name not in ['melody','choir','vocal_harmony','sound_fx','percussive_fx'])
+              return inst
+          def breakage(mel,arr):
+              m=mel[mel[:,2]>.1]
+              if not len(m):return []
+              good=hits(m,arr,True)
+              windows=[]
+              for start in range(0,int(len(C)/20),10):
+                  z=(m[:,1]>=start)&(m[:,1]<start+10)
+                  if z.sum()>=6: windows.append([pct(good[z]),start,int(z.sum())])
+              return sorted(windows)[:3]
+          def extra(ns,arr,mel,inst,bass):
+              # Do not count a melody pitch class twice as harmony.
+              def split_harmony(x):
+                  return x[~hits(x,mel,True)]
+              ah=split_harmony(ns)
+              source=split_harmony(inst)
+              lo=ns[ns[:,0]<48]
+              atk=ns[:,1]
+              src=inst[:,1]
+              def grid(ts,fine=.04):
+                  return np.unique(np.rint(ts/fine).astype(int))
+              def capture(q,w):
+                  return pct([np.any(np.abs(w-t*.04)<.06) for t in grid(q)])
+              return dict(harmN=len(ah),harmSupported=pct(hits(ah,inst,True)),harmRetained=pct(hits(source,ns,True)),lowSupported=pct(hits(lo,bass,True)),bassHits=pct(hits(bass,lo,True)),upper=pct(ns[:,0]>84),bottom=pct(ns[:,0]<36),extremeTop=pct(ns[:,0]>=96),medKeyMs=int(np.median(ns[:,2])*1000),medHeldMs=int(np.median(arr[:,2])*1000),overlap=pct(arr[:,2]<.08),gridRecall=capture(src,atk),gridPrecision=capture(atk,src),noSupport=pct(~hits(ns,m,True,.15)))
+          def timecheck(ns):
+              on=np.zeros_like(F)
+              on[np.rint(ns[:,1]*100).astype(int).clip(0,len(F)-1)]=1
+              peaks=[]
+              for start in range(0,len(F)-999,1000):
+                  a,b=on[start:start+1000],F[start:start+1000]
+                  if a.sum()<10:continue
+                  corr=np.array([np.corrcoef(np.roll(a,k),b)[0,1] for k in range(-25,26)])
+                  peaks.append(abs(np.argmax(corr)-25)*10)
+              return pct(np.array(peaks)<=30)
           root=P('tests/assets')
           results={}
           for id,prefix,mp3 in [('see-you-again','','See You Again'),('what-makes-you-beautiful','','What Makes'),('rather-be','','Rather Be'),('world-execute-me','','world.execute'),('senbon','Senbonzakura','千本樱'),('kami','Kami-no','神のまにまに'),('choq','ChoQMay','貴方の恋人')]:
@@ -177,6 +234,20 @@ jobs:
                   out={'raw':x}
               emit('source attacks supported in multi, exact/pc',pct(hits(x,m)),pct(hits(x,m,True)))
               C,L,F=audio(next((root/'MP3').glob(mp3+'*')))
+              mel=lane(multi,lambda name:name=="melody")
+              inst=accompaniment(multi,m,mel)
+              bass=lane(multi,lambda name:"bass" in name)
+              adjusted,ped=sustained(x,src)
+              emit('TOP n,pc,same,+12,+24,-12,none',search(mel,x),search(mel,a))
+              emit('HARM',json.dumps(extra(x,adjusted,mel,inst,bass)))
+              emit('TEMPO multi/raw/A window lag',timecheck(m),timecheck(x),timecheck(a),'pedal s',ped,'windows',breakage(mel,x))
+              emit('held',json.dumps(metrics(adjusted)))
+              if g:
+                  v=array(read(g),'game')
+                  z=v[hits(v,array(read(g),'rosvot'))]
+                  emit('VOCAL vote support in melody,raw,A (75/150ms)',[(pct(hits(z,t,True)),pct(hits(z,t,True,.15))) for t in [mel,x,a]],'top',search(z,x))
+                  report=read(folder/'both/fidelity-report.json')
+                  emit('DECISIONS',dict(Counter(d['role']+'_'+d['action'] for d in report['decisions'])))
               results[id]={}
               for tag,ns in [('multi',m),*out.items(),('archive',a)]:
                   stats=metrics(ns)
