@@ -16,6 +16,10 @@ piano=./target/release/piano
 
 默认视频由 Rust 逐帧渲染，保留旧样式可加 `--renderer canvas`。两种样式都支持 `--no-effects`。用 `--height 1080 --fps 60` 输出 1080p60。需要限制 Basic Pitch 内存时可用 `PIANO_THREADS=1`。[性能数据及复测](cli-performance.md)。
 
+## 更换钢琴音源
+
+默认沿用轻量 MP3 音源。执行 `"$piano" install-samples` 后，给 `convert` 或 `choose` 添加 `--sound full` 启用 16 层 Salamander，`--sound clarity` 控制低音延音，`--sound concert` 叠加强拍和空间感。已有 MIDI 可直接换音源。[安装、踏板和力度控制、响度匹配与本地 SFZ](piano-audio.md)。
+
 ## 怎样选模型
 
 需要按目标搭配时运行 `"$piano" choose input.mp4`。可先用 `"$piano" choose --list` 查看本地文件与各方案的适用范围。[终端选择器](model-selector.md)支持准备权重、隔离运行环境并调用下列真实参数。
