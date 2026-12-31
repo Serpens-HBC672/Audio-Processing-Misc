@@ -261,6 +261,41 @@ jobs:
                   info['priorVoiceOnly']=int((hits(agree,array(gg,'voice'),True)&~hits(agree,mel,True)).sum())
                   info['fusedOnly']=int((~hits(agree,array(gg,'voice'),True)&hits(agree,mel,True)).sum())
                   info['verifyFused']=len(mel)
+                  harmony=lane(multi,lambda name:name=='vocal_harmony')
+                  info['lossTests']={}
+                  for tol in [.05,.075,.125]:
+                      yes=hits(agree,array(gg,'voice'),True,tol)
+                      after=hits(agree,mel,True,tol)
+                      missing=agree[yes&~after]
+                      report=dict(before=int(yes.sum()),after=int(after.sum()),lost=len(missing),back=int((after&~yes).sum()))
+                      for label,ref in [('harmony',harmony),('instrument',inst),('all',m),('sung',array(gg,'sung')),('cover',x),('final',a)]:
+                          report[label]=int(hits(missing,ref,True,tol).sum())
+                      report['laterMatch150']=int(hits(missing,mel,True,.15).sum())
+                      report['otherPitch']=int(sum(np.any(abs(mel[:,1]-n[1])<=tol) for n in missing))
+                      report['absentFinalAfter150']=int((~hits(missing,a,True,.15)).sum())
+                      info['lossTests'][str(tol)]=report
+                  info['fusionReport']={}
+                  if (base/'vocal-fusion.json').exists():
+                      info['fusionReport']={k:v for k,v in read(base/'vocal-fusion.json').items() if isinstance(v,(float,int))}
+                  emit('LOSS',id,json.dumps(info['lossTests']),json.dumps(info['fusionReport']))
+                  # Matched melody anchors in BOTH performances. Avoid Simpson effects from different denominators.
+                  shared=[]
+                  for pitch,t,d,v in mel:
+                      steps=[ns[abs(ns[:,1]-t)<=.065,0] for ns in [x,a]]
+                      if all(len(s) and (max(s)-pitch)%12==0 for s in steps):
+                          shared.append([t,pitch,max(steps[0]),max(steps[1])])
+                  if len(shared)>1:
+                      mat=np.array(shared)
+                      delta=np.diff(mat,axis=0)
+                      ok=(delta[:,0]>.07)&(delta[:,0]<.8)
+                      leap=abs(delta[ok,1:])>=10
+                      info['jumps']=[int(ok.sum()),*[int(z) for z in leap.sum(axis=0)],int((~leap[:,1]&leap[:,2]).sum()),int((leap[:,1]&~leap[:,2]).sum()),int((mat[:,2]!=mat[:,3]).sum())]
+                      emit('JUMPS',id,info['jumps'])
+                  info['highStack']={}
+                  for name,ns in [('multi',m),('raw',x),('hands',out['hands']),('guide',out['guide']),('final',a)]:
+                      hi=ns[ns[:,0]>84]
+                      info['highStack'][name]=[len(hi),pct([np.any((abs(ns[:,1]-t)<.05)&(ns[:,0]==p-12)) for p,t,d,v in hi]),pct([np.any((abs(ns[:,1]-t)<.05)&(ns[:,0]==p-24)) for p,t,d,v in hi]),octshift(mel,ns)]
+                  emit('STACK',id,json.dumps(info['highStack']))
                   info['decisionCounts']=dict(Counter(d['role']+'_'+d['action'] for d in read(folder/'both/fidelity-report.json')['decisions']))
                   info['byteEqual']=sha(folder/'both/piano.mid')==sha(final)
               emit('EXTRA',id,json.dumps(info))
