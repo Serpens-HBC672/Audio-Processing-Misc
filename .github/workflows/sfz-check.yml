@@ -9,7 +9,7 @@ permissions:
 jobs:
   sfizz:
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 35
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -28,7 +28,7 @@ jobs:
           path: sfizz
           persist-credentials: false
           submodules: true
-      - name: Build piano CLI and sfizz_render 1.2.3
+      - name: Build and check the piano CLI
         run: |
           if ! command -v ffmpeg; then
             sudo apt-get -o Acquire::Retries=3 update -qq
@@ -36,10 +36,17 @@ jobs:
           fi
           cargo test --locked --bin piano
           cargo build --locked
-          cmake -S sfizz -B build -DSFIZZ_JACK=OFF -DSFIZZ_SHARED=OFF -DENABLE_LTO=OFF -DCMAKE_BUILD_TYPE=Release
-          cmake --build build -j 3 --target sfizz_render > build.log || { tail -20 build.log; exit 1; }
+      - name: Configure sfizz 1.2.3 for the integration test
+        run: |
+          CC=clang CXX=clang++ cmake -S sfizz -B build -G Ninja \
+            -DSFIZZ_JACK=OFF -DSFIZZ_SHARED=OFF -DENABLE_LTO=OFF \
+            -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_FLAGS_RELEASE="-O0 -DNDEBUG" \
+            -DCMAKE_CXX_FLAGS_RELEASE="-O0 -DNDEBUG"
+      - name: Build only sfizz_render
+        run: cmake --build build -j 4 --target sfizz_render
       - name: Render a local SFZ test piano through choose and verify its WAV
         run: |
+          python3 --version
           ffmpeg -v error -i samples/salamander/C4.mp3 single.wav
           echo '<region> sample=single.wav key=60' > single.sfz
           echo '{"notes":[{"midi":60,"start":0.25,"dur":1.2,"vel":0.8},{"midi":60,"start":2,"dur":1,"vel":0.5}]}' > sample.json
