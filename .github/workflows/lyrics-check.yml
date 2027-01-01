@@ -1,0 +1,47 @@
+name: Lyrics Fidelity smoke
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/lyrics-check.yml']
+permissions:
+  contents: read
+jobs:
+  smoke:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            cli
+            tools
+            tests/assets/JSON
+            desktop
+            src
+            docs
+            samples
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: "3.12"
+      - name: Check published checkpoint manifest and CPU model state
+        run: |
+          curl -fsSL --retry 3 https://huggingface.co/api/models/verstar/STARS > /tmp/v
+          python -c "import json;m=json.load(open('/tmp/v'));print(m['sha'],m.get('cardData'),m['siblings'])"
+          pip -q install torch==2.8.0 --index-url https://download.pytorch.org/whl/cpu
+          python - <<'PY'
+          import json, subprocess, hashlib,torch,pathlib
+          m=json.load(open('/tmp/v'))
+          for f in m['siblings']:
+              n=f['rfilename']
+              if 'chinese' in n or n.startswith('.') or '..' in n:continue
+              p=pathlib.Path(n).name
+              subprocess.run(['curl','-fsSL','--retry','2','https://huggingface.co/verstar/STARS/resolve/'+m['sha']+'/'+n,'-o','/tmp/'+p],check=True)
+              b=open('/tmp/'+p,'rb').read()
+              print('SHA',n,len(b),hashlib.sha256(b).hexdigest())
+              if len(b)>1000000:
+                  d=torch.load('/tmp/'+p,weights_only=True,map_location='meta')
+                  print('KEYS',list(d)[:6],list(d.get('state_dict',{}))[:5])
+              elif 'json' in n or 'yaml' in n: print(b[:650])
+          PY
