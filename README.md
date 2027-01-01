@@ -2,6 +2,8 @@
 
 从音频、视频或已有 MIDI 生成钢琴 MIDI、MusicXML、PDF、WAV 和落音 MP4。主入口是本地命令行，一次转换可输出多种格式。默认包含 Basic Pitch，导出视频无需安装桌面应用或启动网页。
 
+本分支提供 [Audio-Fidelity 实验 1](docs/audio-fidelity.md)。显式使用 `--preset audio-fidelity`，由 GAME、ROSVOT 与 RMVPE 在 Cover V2 之前重建人声参考轨，无需歌词。
+
 ## 已有 MusicXML 时直接打印
 
 从 [Standalone piano CLI](https://github.com/Serpens-HBC672/Audio-Processing-Misc/actions/workflows/portable-score.yml) 下载对应系统的构建产物并解压，或用 `cargo build --release --locked` 编译。默认打印可以脱离仓库运行，不需要 Python 或 Node.js。首次缺少引擎时自动下载校验官方 MuseScore Studio。系统库、字体、缓存和离线选项见[打印指南](docs/engraving.md)。
