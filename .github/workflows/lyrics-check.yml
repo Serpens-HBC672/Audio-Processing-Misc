@@ -35,7 +35,7 @@ jobs:
           m=json.load(open('/tmp/v'))
           for f in m['siblings']:
               n=f['rfilename']
-              if 'chinese' in n or n.startswith('.') or '..' in n:continue
+              if 'bilingual' not in n or n.startswith('.') or '..' in n:continue
               p=pathlib.Path(n).name
               subprocess.run(['curl','-fsSL','--retry','2','https://huggingface.co/verstar/STARS/resolve/'+m['sha']+'/'+n,'-o','/tmp/'+p],check=True)
               b=open('/tmp/'+p,'rb').read()
