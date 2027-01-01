@@ -1,5 +1,6 @@
 """Terminal model selector. Print a plan by default, and use the normal Rust converter."""
 import argparse
+import json
 import os
 from pathlib import Path
 import shlex
@@ -7,9 +8,11 @@ import subprocess
 import sys
 
 if __package__:
+    from . import lyrics_plan
     from . import model_setup as setup, cover_profiles as profiles
     from .model_presets import GOALS, PRESETS, MANUAL, SYMBOLIC, options, pipeline, stages
 else:
+    import lyrics_plan
     import model_setup as setup, cover_profiles as profiles
     from model_presets import GOALS, PRESETS, MANUAL, SYMBOLIC, options, pipeline, stages
 
@@ -21,9 +24,12 @@ def parse(argv):
     p.add_argument("--list", action="store_true", help="离线列出可选组合")
     p.add_argument("--goal", choices=GOALS)
     p.add_argument("--preset", choices=PRESETS)
+    p.add_argument("--lyrics", type=Path, help="lyrics-fidelity 本地歌词，优先使用 UTF-8 LRC")
+    p.add_argument("--language", choices=("auto", "zh", "en", "ja", "yue", "instrumental"),
+                   help="lyrics-fidelity 歌唱语言，中文/英文计时歌词支持 STARS")
     p.add_argument("--score", choices=("kernel", "perf2score"), help="覆盖方案的制谱器")
     p.add_argument("--gpu-info", action="store_true", help="列出可见显卡、驱动和 CUDA 安装候选")
-    p.add_argument("--device-map", default="", help="仅 Full-Fidelity，如 tsumugi=cuda,sheetsage2=cpu,cover=cpu")
+    p.add_argument("--device-map", default="", help="Full-Fidelity / Lyrics-Fidelity，如 tsumugi=cuda,sheetsage2=cpu,cover=cpu")
     p.add_argument("--device", choices=("cpu", "cuda", "auto"), default="auto")
     p.add_argument("--seconds", type=int, default=600, help="处理开头 1 到 600 秒")
     p.add_argument("--export", help="逗号分隔 midi,xml,pdf,wav,mp4")
@@ -40,7 +46,7 @@ def parse(argv):
     style.add_argument("--style", choices=profiles.STYLES)
     style.add_argument("--compare-styles", type=lambda s:s.split(","), metavar="legacy,fidelity")
     p.add_argument("--verify-with", type=lambda s:s.split(","), metavar="yourmt3,transkun",
-                   help="可选的器乐交叉验证，仅用于 full-fidelity")
+                   help="双线复核可选器乐检查，lyrics-fidelity 另可加 rosvot")
     p.add_argument("--resume-stages", type=Path, help="Full-Fidelity 从中断目录校验、恢复各阶段到新目录")
     p.add_argument("--reuse-analysis", type=Path, help="从上次输出目录复用相同录音的分析")
     for key in profiles.KEYS:
@@ -86,7 +92,8 @@ def prompt(items, label):
 
 def describe(key, route, override):
     score = override or route.score
-    status = setup.weight_state(stages(route, score))
+    names = stages(route, score)
+    status = ("无歌词时 " + setup.weight_state(names + ("lyrics",))) if key == "lyrics-fidelity" else setup.weight_state(names)
     return f"{key}  {pipeline(route, score)}\n      {route.note} · {status}"
 
 
@@ -139,6 +146,8 @@ def command(a, route, score, python):
         args.append("--protect-vocals")
         if a.melody_mode:
             args.extend(["--melody-mode", a.melody_mode])
+    if getattr(a, "lyrics_config", None):
+        args.extend(["--lyrics-config", json.dumps(a.lyrics_config, separators=(",", ":"))])
     if a.verify_with:
         args.extend(["--verify-with", ",".join(a.verify_with)])
     mode = performance(a, route)
@@ -170,11 +179,17 @@ def main(argv=None):
     if not selected:
         return
     route = PRESETS[selected]
+    a.lyrics_config = None
+    if selected == "lyrics-fidelity":
+        route, a.lyrics_config = lyrics_plan.resolve(a, PRESETS)
+    elif a.lyrics or a.language:
+        raise ValueError("--lyrics 和 --language 仅适用于 lyrics-fidelity")
+    dual = selected == "full-fidelity" or bool(a.lyrics_config)
     if a.resume_stages and (a.reuse_analysis or selected != "full-fidelity" or not a.run
                             or not (a.resume_stages / "stages.json").is_file()):
         raise ValueError("--resume-stages needs full-fidelity --run, an existing stages.json and no --reuse-analysis")
-    if a.device_map and selected != "full-fidelity":
-        raise ValueError("--device-map requires full-fidelity")
+    if a.device_map and not dual:
+        raise ValueError("--device-map requires full-fidelity or lyrics-fidelity with vocals")
     score = a.score or route.score
     mode = performance(a, route)
     if selected == "full-fidelity":
@@ -184,9 +199,9 @@ def main(argv=None):
     if "fidelity" in (a.compare_styles or [a.style]) and (not route.protect_vocals or a.melody_mode == "off"):
         raise ValueError("fidelity 需要 full-fidelity 或启用人声复核的 full-lead")
     extra = tuple(a.verify_with or ())
-    if extra and (selected != "full-fidelity" or len(set(extra)) != len(extra)
+    if extra and (not dual or len(set(extra)) != len(extra)
                   or set(extra) - {"yourmt3", "transkun"}):
-        raise ValueError("仅 full-fidelity 支持 --verify-with yourmt3,transkun，Transkun 需要 CPU")
+        raise ValueError("双线复核支持 --verify-with yourmt3,transkun，Transkun 需要 CPU")
     if extra:
         print("器乐复核", ", ".join(extra))
     cover = route.model in profiles.COVER_MODELS
@@ -204,7 +219,7 @@ def main(argv=None):
     if route.protect_vocals and a.source == "release" and (a.install or a.fetch):
         raise ValueError("GAME 和 ROSVOT 权重来自上游，请使用 --source auto")
     names = stages(route, score) + extra
-    if "game" in names and os.getenv("PIANO_GAME_LANGUAGE", "auto") not in {"auto", "ja", "zh", "en", "yue"}:
+    if not a.lyrics_config and "game" in names and os.getenv("PIANO_GAME_LANGUAGE", "auto") not in {"auto", "ja", "zh", "en", "yue"}:
         raise ValueError("PIANO_GAME_LANGUAGE 必须为 auto、ja、zh、en 或 yue")
     if a.input and not a.input.name:
         raise ValueError('请选择文件')
@@ -222,6 +237,7 @@ def main(argv=None):
     if cover and not notation and a.score is None:
         score = "kernel"
         names = stages(route, score) + extra
+    names = lyrics_plan.stages(names, a.lyrics_config)
     if score == "perf2score" and not notation:
         raise ValueError("Perf2Score 需要导出 xml 或 pdf，请调整 --export 或改用 --score kernel")
     print(f"[{selected}] {pipeline(route, score, a.raw, notation, mode, a.melody_mode)}")
@@ -231,7 +247,7 @@ def main(argv=None):
         actions = {"run": "用本地环境转换", "plan": "仅预览命令"}
         if not set(names) & MANUAL and (set(names) - {"basic-pitch"} or "pdf" in formats):
             actions["fetch"] = "准备源码和权重后转换（自备环境）"
-            if a.device != "cuda" or selected == "full-fidelity":
+            if a.device != "cuda" or dual:
                 actions["install"] = "准备源码、权重和隔离环境后转换（可能下载数 GB）"
         action = prompt(actions, "下一步")
         a.run, a.fetch, a.install = action != "plan", action == "fetch", action == "install"
@@ -246,14 +262,14 @@ def main(argv=None):
     # routes keep their PDF environments for the legacy verification scripts.
     pdf_runtime = "pdf" in formats and (a.pdf_engine == "verovio" or not route.protect_vocals)
     policy = None
-    if selected == "full-fidelity" and (a.install or a.run or a.device_map or not a.fetch):
+    if dual and (a.install or a.run or a.device_map or not a.fetch):
         policy = setup.gpu_plan.plan(names, a.device, a.device_map)
         if a.resume_stages:
             if not policy:
                 policy = setup.gpu_plan.plan(names,"cpu","sheetsage2=cpu")
             policy["resume"] = str(a.resume_stages.resolve())
         if policy:
-            print("Full-Fidelity", policy["build"], policy["targets"], "strict:", policy["strict"])
+            print(selected, policy["build"], policy["targets"], "strict:", policy["strict"])
     if a.install or a.run:
         setup.validate(names, "auto" if policy else a.device, a.install, pdf_runtime)
     if a.install and "pdf" in formats and a.pdf_engine == "musescore":
@@ -288,7 +304,7 @@ def main(argv=None):
         print(subprocess.list2cmdline(cmd) if os.name == "nt" else shlex.join(cmd), flush=True)
     if a.run:
         for name in names:
-            missing = next((p for p in setup.models.MODELS[name] if not p.is_file()), None)
+            missing = next((p for p in setup.required_files(name) if not p.is_file()), None)
             if missing:
                 raise ValueError(f"缺少 {missing}，请使用 --fetch 或 --install，详见 docs/headless.md")
         for cmd in commands:

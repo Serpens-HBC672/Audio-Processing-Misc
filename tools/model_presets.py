@@ -48,6 +48,10 @@ PRESETS = {
                         "Tsumugi + SheetSage2 → Piano Cover V2 → GAME / ROSVOT 复核",
                         "单主唱混音，复用分离人声，共识旋律复核与力度增强。仅非商用，使用 --source auto",
                         "perf2score", protect_vocals=True),
+    "lyrics-fidelity": Preset("cover", "tsumugi-vocal",
+                              "Tsumugi + SheetSage2 + GAME / RMVPE + 按需 STARS 或 ROSVOT → Cover V2",
+                              "实验性，按歌词和语种选择复核器，默认完整编曲，仅限研究。使用 --source auto",
+                              "perf2score", protect_vocals=True),
     "full-fidelity": Preset("cover", "tsumugi-vocal",
                             "Tsumugi + SheetSage2 + GAME / ROSVOT → Cover V2 → 人声与器乐双线复核",
                             "保留两条旋律并检查局部漏音，默认不简化。仅非商用，使用 --source auto",
@@ -60,6 +64,7 @@ PRESETS = {
 # Each entry represents one inference stage, not necessarily one file.
 # Tuple order matters: install source checkouts before writing checkpoints into them.
 SOURCES = {
+    "lyrics": ("STARS",),
     "rosvot": ("ROSVOT",),
     "vocalparse": ("VocalParse",),
     "mr-mt3": ("MR-MT3",),
@@ -70,6 +75,8 @@ SOURCES = {
 WEIGHTS = {
     name: (name,) for name in ("game", "rosvot", "vocalparse", "mr-mt3", "yourmt3", "tsumugi", "perf2score", "pop2piano")
 }
+WEIGHTS["lyrics"] = ("rmvpe",)
+WEIGHTS["stars"] = ("stars",)
 WEIGHTS["tsumugi-cover"] = ("tsumugi", "sheet", "cover")
 SOURCES["tsumugi-vocal"] = SOURCES["tsumugi-cover"]
 WEIGHTS["tsumugi-vocal"] = WEIGHTS["tsumugi-cover"]

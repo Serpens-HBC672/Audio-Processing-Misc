@@ -17,7 +17,7 @@ else:
 
 # Conservative initial admission thresholds, not claims of measured peak usage.
 FREE_MIB = {"tsumugi": 3000, "sheetsage2": 5600, "cover": 5100,
-            "game": 1400, "rosvot": 2200, "yourmt3": 3000, "perf2score": 3000}
+            "game": 1400, "rosvot": 2200, "lyrics": 2400, "yourmt3": 3000, "perf2score": 3000}
 STAGE = {"tsumugi-vocal": "cover"}
 PLAN = "PIANO_FIDELITY_SCHEDULE"
 

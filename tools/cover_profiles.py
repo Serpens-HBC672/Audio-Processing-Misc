@@ -94,6 +94,21 @@ def generate(model, out, device, opts, run, home, repo):
     review = bool(opts.get("review"))
     key = identity(out / "input.wav", model, device, review)
     paths = artifacts(model, review)
+    lyrics = json.loads(opts["lyrics_config"]) if opts.get("lyrics_config") else None
+    if lyrics:
+        if not review or list(settings) != ["fidelity"] or opts.get("reuse_analysis"):
+            raise ValueError("Lyric review requires a fresh fidelity run")
+        key["lyrics"] = {k: v for k,v in lyrics.items() if k != "path"}
+        key["language"] = lyrics["language"]
+        key["commits"]["STARS"] = COMMITS["STARS"]
+        if not lyrics["rosvot"]:
+            key["commits"].pop("ROSVOT")
+            key["weights"].pop("rosvot")
+        for group in (["rmvpe", "stars"] if lyrics["stars"] else ["rmvpe"]):
+            key["weights"][group] = SOURCES[group][2]
+        for script in ("lyrics_worker.py", "lyrics_review.py", "lyrics_plan.py", "cover_generate.py"):
+            key["adapters"][script] = digest(Path(__file__).with_name(script))
+        paths.extend(["lyrics-observations.json", "multitrack-original.mid"])
     checks = opts.get("verify_with") or []
     if "fidelity" in settings and (model != "tsumugi-vocal" or not review):
         raise ValueError("Fidelity requires both voice and instrument observations")
@@ -136,7 +151,15 @@ def generate(model, out, device, opts, run, home, repo):
         import subprocess
         import sys
         start = time.monotonic()
-        subprocess.run([sys.executable, Path(__file__).with_name("lead.py"), out, "--infer", device], check=True)
+        if lyrics:
+            if __package__:
+                from .lyrics_review import review as review_lyrics
+            else:
+                from lyrics_review import review as review_lyrics
+            os.environ["PIANO_GAME_LANGUAGE"] = lyrics["language"]
+            review_lyrics(out, lyrics, device)
+        else:
+            subprocess.run([sys.executable, Path(__file__).with_name("lead.py"), out, "--infer", device], check=True)
         if checks:
             subprocess.run([sys.executable, Path(__file__).with_name("fidelity.py"), out, device, *checks], check=True)
         timings["review"] = time.monotonic()-start

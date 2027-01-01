@@ -6,6 +6,10 @@ pub struct Cover {
     /// V2 generation profile. Default: legacy. Fidelity requires vocal review.
     #[arg(long, value_parser=["legacy","fidelity"], conflicts_with="compare_styles")]
     pub style: Option<String>,
+    /// Internal, opt-in lyric review configuration from the preset selector.
+    #[arg(long, hide=true)]
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub lyrics_config: Option<String>,
     /// Additional instrument checks on a fidelity run.
     #[arg(long, value_delimiter=',', value_parser=["yourmt3","transkun"])]
     pub verify_with: Vec<String>,

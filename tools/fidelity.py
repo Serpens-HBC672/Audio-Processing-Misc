@@ -6,7 +6,7 @@ import subprocess
 import sys
 
 
-def evidence(out, annotation, score, checks):
+def evidence(out, annotation, score, checks, lyrics=None):
     from symusic import Score
     from piano_cover.source import INSTRUMENTS, track_instrument
 
@@ -22,8 +22,14 @@ def evidence(out, annotation, score, checks):
         for n in json.loads((out/name/"piano.json").read_text(encoding="utf8"))["notes"]:
             add(name, n["midi"], n["start"], n["dur"])
 
-    for name in ("game", "rosvot"):
-        read(name)
+    read("game")
+    if not lyrics or lyrics["rosvot"]:
+        read("rosvot")
+    if lyrics and lyrics["stars"]:
+        lanes["stars"] = []
+        report = json.loads((out / "vocal-review.json").read_text(encoding="utf8"))
+        for p,t,d in report["stars_verified"]:
+            add("stars", p, t, d)
     for n in annotation["melody"]:
         add("sung" if n["track"] == 0 else "played", n["pitch"], n["start"], n["end"]-n["start"])
 

@@ -257,6 +257,8 @@ impl Job {
         let dual = self.cover.style.as_deref() == Some("fidelity");
         let uses_dual = dual || self.cover.compare_styles.iter().any(|s| s == "fidelity");
         ensure!(!uses_dual || (self.protect_vocals && self.review()), "Fidelity requires --protect-vocals");
+        ensure!(self.cover.lyrics_config.is_none() || (dual && self.model == Model::TsumugiVocal),
+                "Lyrics review requires the vocal fidelity pipeline");
         ensure!(self.cover.verify_with.is_empty() || uses_dual, "--verify-with requires fidelity");
         ensure!(self.device != "cuda" || !self.cover.verify_with.iter().any(|s| s == "transkun"),
                 "Transkun requires a CPU environment");

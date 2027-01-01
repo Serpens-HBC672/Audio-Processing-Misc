@@ -17,11 +17,18 @@ else:
 ROOT = Path(__file__).resolve().parents[1]
 HOME = model_fetch.HOME
 PACKAGES = {
+    "lyrics": "lyrics",
     "game": "game", "rosvot": "rosvot", "vocalparse": "vocalparse",
     "mr-mt3": "mr-mt3", "yourmt3": "yourmt3", "pop2piano": "pop",
     "transkun": "transkun", "tsumugi": "inference", "perf2score": "inference",
     "tsumugi-cover": "cover", "tsumugi-vocal": "cover",
 }
+
+
+def required_files(name):
+    if name in {"lyrics", "stars"}:
+        return [HOME / "STARS/modules/stars/stars.py", *models.weights(*WEIGHTS[name])]
+    return models.MODELS[name]
 
 
 def weight_state(names):
@@ -187,7 +194,7 @@ def scheduled_runtimes(names, policy, install, pdf):
                 done.add(family)
             if not install and (not managed.is_file() or not (managed.parent.parent/".piano-ready").is_file()):
                 other = "cpu" if build!="cpu" else policy["build"]
-                if other and family in ("cover","inference","game","rosvot","yourmt3") and stage not in policy["strict"]:
+                if other and family in ("cover","inference","game","rosvot","yourmt3","lyrics") and stage not in policy["strict"]:
                     alternate = environment_path(family,other)
                     if alternate.is_file() and (alternate.parent.parent/".piano-ready").is_file():
                         managed = alternate

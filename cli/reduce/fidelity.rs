@@ -15,6 +15,8 @@ struct Evidence {
     schema: u8,
     game: Track,
     rosvot: Track,
+    #[serde(default)]
+    stars: Track,
     voice: Track,
     sung: Track,
     played: Track,
@@ -29,7 +31,7 @@ struct Evidence {
 impl Evidence {
     fn validate(&mut self) -> Result<()> {
         ensure!(self.schema == 3, "Expected fidelity-guide.json schema 3");
-        for track in [&mut self.game, &mut self.rosvot, &mut self.voice, &mut self.sung,
+        for track in [&mut self.game, &mut self.rosvot, &mut self.stars, &mut self.voice, &mut self.sung,
                       &mut self.played, &mut self.band, &mut self.bass, &mut self.yourmt3, &mut self.transkun] {
             ensure!(track.len() <= 60000 && track.iter().all(|&Event(p,t,d)|
                 (21..=108).contains(&p) && t >= 0. && d >= 0.02 && t+d <= 601.00001),
@@ -94,7 +96,7 @@ fn path(tracks: &[(&'static str, &[Event])], vocal: bool) -> Vec<Anchor> {
             // Accompaniment agreement alone is not evidence of a foreground line.
             if !vocal && !votes.contains(&"played") && !votes.contains(&"played_octave") && !votes.contains(&"transkun") { continue; }
             let strong = tight.len() >= 3 && if vocal {
-                tight.contains(&"game") && tight.contains(&"rosvot")
+                tight.contains(&"game") && (tight.contains(&"rosvot") || tight.contains(&"stars"))
             } else {
                 tight.contains(&"played") && tight.contains(&"band")
             };
@@ -263,7 +265,7 @@ pub(super) fn process(notes: &[Attack], file: &Path, out: &Path, playable: bool,
     ensure!(fs::metadata(file)?.len() <= 16*1024*1024, "Oversized fidelity guide");
     let mut g: Evidence = serde_json::from_slice(&fs::read(file)?)?;
     g.validate()?;
-    let vocals = path(&[("game",&g.game),("rosvot",&g.rosvot),("voice",&g.voice),("sung",&g.sung)],true);
+    let vocals = path(&[("game",&g.game),("rosvot",&g.rosvot),("stars",&g.stars),("voice",&g.voice),("sung",&g.sung)],true);
     let instruments = path(&[("played",&g.played),("band",&g.band),("yourmt3",&g.yourmt3),("transkun",&g.transkun)],false);
     let bass: Vec<_> = g.bass.iter().map(|&event|Anchor{event,votes:vec!["bass"],tight:false}).collect();
     let lanes = [("vocal",&vocals),("instrument",&instruments)];

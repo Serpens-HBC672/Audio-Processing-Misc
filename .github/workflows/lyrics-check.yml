@@ -45,3 +45,33 @@ jobs:
           print(d['lines'])
           assert any(d['f0_hz']) and len(d['lines'][0]['words'])==8 and d['lines'][0]['notes']
           PY
+      - name: Compile CLI and check selector regressions
+        run: |
+          cargo build --locked
+          cargo test --locked
+          python -m unittest discover -s tests -p test_model_selector.py
+          python -m unittest discover -s tests -p test_cover_profiles.py
+          python -m unittest discover -s tests -p test_gpu_plan.py
+      - name: Exercise full lyrics-fidelity route on local speech only
+        env:
+          OMP_NUM_THREADS: "3"
+        run: |
+          if ! command -v ffmpeg; then sudo apt-get install -qy ffmpeg; fi
+          ffmpeg -loglevel error -stream_loop 5 -i /tmp/test.wav -ar 44100 -ac 2 mixed.wav
+          python - <<'PY'
+          import wave
+          w=wave.open('/tmp/test.wav')
+          with open('speech.lrc','w') as f:
+              for i in range(6):
+                  f.write(f'[00:{i*w.getnframes()/w.getframerate():05.2f}]this is a simple test of the sound\n')
+          PY
+          target/debug/piano --python "$(command -v python)" choose mixed.wav --preset lyrics-fidelity --lyrics speech.lrc --language en --device cpu --install --run --export midi --playable -o result
+          python - <<'PY'
+          import pathlib, json
+          d=pathlib.Path('result')
+          print(sorted(p.name for p in d.iterdir()))
+          data=json.loads((d/'vocal-review.json').read_text())
+          print({k:v for k,v in data.items() if not isinstance(v,list)})
+          assert (d/'multitrack-original.mid').is_file() and not (d/'rosvot').exists()
+          print(json.loads((d/'run.json').read_text())['takes']['fidelity']['lyrics_audit'])
+          PY

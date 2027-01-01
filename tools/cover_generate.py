@@ -40,13 +40,17 @@ def main(home, out):
     midi = out / "multitrack.mid"
     sheet = folder / "input.sheetsage.json"
     frames = folder / "input.frames.npy"
+    lyrics = job["key"].get("lyrics")
+    if lyrics and not job["cached"]:
+        from lyrics_review import promote
+        promote(out)
     source = prepare_source(midi, model.tokenizer, model.config, sheet, frames)
     annotation = json.loads(sheet.read_text(encoding="utf-8"))
     score = Score(str(midi)).to("second")
     timings["prepare"] = time.monotonic()-start
     if job.get("review") and not job["cached"]:
         from fidelity import evidence
-        write_json(out / "fidelity-guide.json", evidence(out, annotation, score, job["checks"]))
+        write_json(out / "fidelity-guide.json", evidence(out, annotation, score, job["checks"], lyrics))
     analysis = dict(key=job["key"], files={p:digest(out / p) for p in job["paths"]})
     write_json(out / "analysis.json", analysis)
     report = dict(schema=1, analysis=analysis, cache_hit=job["cached"], seconds=timings,
@@ -74,6 +78,9 @@ def main(home, out):
         timings[style] = time.monotonic()-start
         report["takes"][style] = dict(params=vars(params), seed=seed, metrics=metrics,
                                        sha256=digest(target / "source.mid"))
+        if lyrics:
+            from lyrics_review import audit
+            report["takes"][style]["lyrics_audit"] = audit(out, result)
         print("Cover metrics", style, metrics, flush=True)
         write_json(out / "run.json", report)
 
