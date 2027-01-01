@@ -109,6 +109,13 @@ def generate(model, out, device, opts, run, home, repo):
         for script in ("lyrics_worker.py", "lyrics_review.py", "lyrics_plan.py", "cover_generate.py"):
             key["adapters"][script] = digest(Path(__file__).with_name(script))
         paths.extend(["lyrics-observations.json", "multitrack-original.mid"])
+        if lyrics.get("audio"):
+            if not lyrics["rosvot"] or lyrics["stars"] or lyrics["path"]:
+                raise ValueError("Audio-Fidelity requires GAME, ROSVOT and F0 only")
+            key["adapters"]["audio_fidelity.py"] = digest(Path(__file__).with_name("audio_fidelity.py"))
+            key["adapters"]["consensus_binary"] = digest(Path(os.environ["PIANO_CLI"]))
+            paths.extend(["game/raw-notes.json", "rosvot/raw-notes.json",
+                          "vocal-reference.json", "vocal-reference.mid"])
     checks = opts.get("verify_with") or []
     if "fidelity" in settings and (model != "tsumugi-vocal" or not review):
         raise ValueError("Fidelity requires both voice and instrument observations")

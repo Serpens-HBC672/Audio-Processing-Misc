@@ -25,6 +25,11 @@ def evidence(out, annotation, score, checks, lyrics=None):
     read("game")
     if not lyrics or lyrics["rosvot"]:
         read("rosvot")
+    if lyrics and lyrics.get("audio"):
+        # Audit separately. A derivative of GAME/ROSVOT must not vote again.
+        lanes["reference"] = []
+        for n in json.loads((out / "vocal-reference.json").read_text(encoding="utf8"))["notes"]:
+            add("reference", n["midi"], n["start"], n["dur"])
     if lyrics and lyrics["stars"]:
         lanes["stars"] = []
         report = json.loads((out / "vocal-review.json").read_text(encoding="utf8"))

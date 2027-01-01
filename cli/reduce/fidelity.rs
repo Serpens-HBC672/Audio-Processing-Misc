@@ -17,6 +17,8 @@ struct Evidence {
     rosvot: Track,
     #[serde(default)]
     stars: Track,
+    #[serde(default)]
+    reference: Track,
     voice: Track,
     sung: Track,
     played: Track,
@@ -31,7 +33,7 @@ struct Evidence {
 impl Evidence {
     fn validate(&mut self) -> Result<()> {
         ensure!(self.schema == 3, "Expected fidelity-guide.json schema 3");
-        for track in [&mut self.game, &mut self.rosvot, &mut self.stars, &mut self.voice, &mut self.sung,
+        for track in [&mut self.game, &mut self.rosvot, &mut self.stars, &mut self.reference, &mut self.voice, &mut self.sung,
                       &mut self.played, &mut self.band, &mut self.bass, &mut self.yourmt3, &mut self.transkun] {
             ensure!(track.len() <= 60000 && track.iter().all(|&Event(p,t,d)|
                 (21..=108).contains(&p) && t >= 0. && d >= 0.02 && t+d <= 601.00001),
@@ -343,9 +345,18 @@ pub(super) fn process(notes: &[Attack], file: &Path, out: &Path, playable: bool,
     }
     let audit = |ns: &[Attack]| json!({"vocal":coverage(ns,&vocals,true),"instrument":coverage(ns,&instruments,false),
                                       "bass":coverage(ns,&bass,false),"notes":ns.len()});
-    let report = json!({"schema":3,"report_only":report_only,"playable":playable,
+    let mut report = json!({"schema":3,"report_only":report_only,"playable":playable,
         "before":audit(notes),"after":audit(&final_notes),"restored_before_reduction":added.len(),
         "dropped":records.len()-final_notes.len(),"decisions":decisions});
+    if !g.reference.is_empty() || out.join("vocal-reference.json").exists() {
+        let track: Vec<_> = g.reference.iter().map(|&event| Anchor {
+            event, votes: vec![], tight: false
+        }).collect();
+        report["audio_reference"] = json!({
+            "before": coverage(notes, &track, true),
+            "after": coverage(&final_notes, &track, true),
+        });
+    }
     fs::write(out.join("fidelity-report.json"),serde_json::to_vec_pretty(&report)?)?;
     Ok(Value::Array(result))
 }

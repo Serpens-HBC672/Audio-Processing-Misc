@@ -42,8 +42,12 @@ def main(home, out):
     frames = folder / "input.frames.npy"
     lyrics = job["key"].get("lyrics")
     if lyrics and not job["cached"]:
-        from lyrics_review import promote
-        promote(out)
+        if lyrics.get("audio"):
+            from audio_fidelity import rebuild
+            rebuild(out)
+        else:
+            from lyrics_review import promote
+            promote(out)
     source = prepare_source(midi, model.tokenizer, model.config, sheet, frames)
     annotation = json.loads(sheet.read_text(encoding="utf-8"))
     score = Score(str(midi)).to("second")
@@ -80,7 +84,8 @@ def main(home, out):
                                        sha256=digest(target / "source.mid"))
         if lyrics:
             from lyrics_review import audit
-            report["takes"][style]["lyrics_audit"] = audit(out, result)
+            name = "audio_audit" if lyrics.get("audio") else "lyrics_audit"
+            report["takes"][style][name] = audit(out, result)
         print("Cover metrics", style, metrics, flush=True)
         write_json(out / "run.json", report)
 

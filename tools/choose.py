@@ -24,9 +24,12 @@ def parse(argv):
     p.add_argument("--list", action="store_true", help="离线列出可选组合")
     p.add_argument("--goal", choices=GOALS)
     p.add_argument("--preset", choices=PRESETS)
+    p.add_argument("--game-steps", type=int, choices=(8,16,32), help="audio-fidelity 的 GAME 迭代次数，默认 8")
+    for flag in ("boundary", "voicing"):
+        p.add_argument("--game-" + flag, type=float, help="audio-fidelity 的 GAME 阈值，默认 0.2")
     p.add_argument("--lyrics", type=Path, help="lyrics-fidelity 本地歌词，优先使用 UTF-8 LRC")
     p.add_argument("--language", choices=("auto", "zh", "en", "ja", "yue", "instrumental"),
-                   help="lyrics-fidelity 歌唱语言，中文/英文计时歌词支持 STARS")
+                   help="audio-fidelity / lyrics-fidelity 歌唱语言，中文/英文计时歌词支持 STARS")
     p.add_argument("--score", choices=("kernel", "perf2score"), help="覆盖方案的制谱器")
     p.add_argument("--gpu-info", action="store_true", help="列出可见显卡、驱动和 CUDA 安装候选")
     p.add_argument("--device-map", default="", help="Full-Fidelity / Lyrics-Fidelity，如 tsumugi=cuda,sheetsage2=cpu,cover=cpu")
@@ -93,7 +96,7 @@ def prompt(items, label):
 def describe(key, route, override):
     score = override or route.score
     names = stages(route, score)
-    status = ("无歌词时 " + setup.weight_state(names + ("lyrics",))) if key == "lyrics-fidelity" else setup.weight_state(names)
+    status = ("无歌词时 " + setup.weight_state(names + ("lyrics",))) if key in ("lyrics-fidelity", "audio-fidelity") else setup.weight_state(names)
     return f"{key}  {pipeline(route, score)}\n      {route.note} · {status}"
 
 
@@ -180,16 +183,33 @@ def main(argv=None):
         return
     route = PRESETS[selected]
     a.lyrics_config = None
-    if selected == "lyrics-fidelity":
+    if selected != "audio-fidelity" and any(x is not None for x in (a.game_steps,a.game_boundary,a.game_voicing)):
+        raise ValueError("--game-* 仅适用于 audio-fidelity")
+    if selected == "audio-fidelity":
+        if a.lyrics or a.language == "instrumental" or "rosvot" in (a.verify_with or []):
+            raise ValueError("audio-fidelity 只接受人声音频方案，已包含 ROSVOT，无须歌词")
+        if a.reuse_analysis or a.compare_styles or a.melody_mode == "off" or a.style == "legacy":
+            raise ValueError("audio-fidelity 需要新分析和 fidelity 风格，不能关闭复核")
+        a.style = "fidelity"
+        opts = dict(steps=a.game_steps or 8,
+                    boundary=.2 if a.game_boundary is None else a.game_boundary,
+                    voicing=.2 if a.game_voicing is None else a.game_voicing)
+        if not (0 < opts["boundary"] < 1 and 0 < opts["voicing"] < 1):
+            raise ValueError("GAME 阈值必须在 0 和 1 之间")
+        print("GAME", opts)
+        a.lyrics_config = dict(audio=True, game=opts, language=a.language or "auto",
+                               rosvot=True, stars=False, path=None, timed=False,
+                               report_only=a.raw or a.playability == "raw" or a.melody_mode == "report")
+    elif selected == "lyrics-fidelity":
         route, a.lyrics_config = lyrics_plan.resolve(a, PRESETS)
     elif a.lyrics or a.language:
-        raise ValueError("--lyrics 和 --language 仅适用于 lyrics-fidelity")
+        raise ValueError("--lyrics 仅适用于 lyrics-fidelity，--language 也支持 audio-fidelity")
     dual = selected == "full-fidelity" or bool(a.lyrics_config)
     if a.resume_stages and (a.reuse_analysis or selected != "full-fidelity" or not a.run
                             or not (a.resume_stages / "stages.json").is_file()):
         raise ValueError("--resume-stages needs full-fidelity --run, an existing stages.json and no --reuse-analysis")
     if a.device_map and not dual:
-        raise ValueError("--device-map requires full-fidelity or lyrics-fidelity with vocals")
+        raise ValueError("--device-map requires a vocal fidelity preset")
     score = a.score or route.score
     mode = performance(a, route)
     if selected == "full-fidelity":

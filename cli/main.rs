@@ -1,5 +1,6 @@
 //! Repository-local command. Engines run as separate processes and exchange files.
 mod arrangement;
+mod vocal;
 mod black;
 mod download;
 mod engines;
@@ -34,6 +35,8 @@ struct Cli {
 }
 #[derive(Subcommand)]
 enum Action {
+    /// Replay Audio-Fidelity from a local run folder without loading models.
+    VocalConsensus { folder: PathBuf },
     /// Download or verify the full 16-layer Salamander v3 FLAC bank.
     InstallSamples,
     /// Render a dense piano MIDI directly, with track colors and no particles.
@@ -212,6 +215,7 @@ fn main() -> Result<()> {
         );
     }
     match cli.command {
+        Action::VocalConsensus { folder } => vocal::run(&folder),
         Action::InstallSamples => grand::bank::install(),
         Action::BlackMidi(options) => black::render(options),
         Action::Engines { command } => engines::manage(command),
@@ -351,6 +355,7 @@ impl Job {
                 let mut worker = Command::new(python);
                 worker.args(["tools/models.py", name]).arg(&out).arg(&self.device);
                 if cover {
+                    worker.env("PIANO_CLI", std::env::current_exe()?);
                     worker.arg(self.cover.request(self.review())?);
                 }
                 run(&mut worker)?;

@@ -50,25 +50,30 @@ def game(home, pieces, sr, device):
         return s
 
     encoder, segment, duration, estimate = map(session, ("encoder", "segmenter", "bd2dur", "estimator"))
+    opts = json.loads(os.environ.get("PIANO_AUDIO_EXPERIMENT", "{}"))
+    steps = opts.get("steps", 8)
+    if steps not in (8, 16, 32):
+        raise ValueError("Invalid GAME steps")
     for offset, part in pieces:
         seconds = len(part) / sr
         wave = np.pad(part, (0, max(0, sr - len(part))))
         seg, est, mask = encoder.run(None, {"waveform": wave[None],
                                             "duration": np.array([len(wave) / sr], np.float32)})
         known = bd = np.zeros_like(mask)
-        threshold = np.array(0.2, np.float32)
-        for step in range(8):
+        threshold = np.array(opts.get("boundary", .2), np.float32)
+        voiced_threshold = np.array(opts.get("voicing", .2), np.float32)
+        for step in range(steps):
             bd, = segment.run(None, dict(x_seg=seg, language=np.array([language], np.int64),
-                known_boundaries=known, prev_boundaries=bd, t=np.array([step / 8], np.float32),
+                known_boundaries=known, prev_boundaries=bd, t=np.array([step / steps], np.float32),
                 maskT=mask, threshold=threshold, radius=np.array(2, np.int64)))
         lengths, valid = duration.run(None, dict(boundaries=bd, maskT=mask))
         voiced, pitch = estimate.run(None, dict(x_est=est, boundaries=bd, maskT=mask,
-                                                maskN=valid, threshold=threshold))
+                                                maskN=valid, threshold=voiced_threshold))
         pos = 0.
         for dt, ok, active, score in zip(lengths[0], valid[0], voiced[0], pitch[0], strict=True):
             end = min(seconds, pos + float(dt))
             if ok and active and end > pos:
-                yield offset + pos, offset + end, round(float(score))
+                yield offset + pos, offset + end, float(score) if opts else round(float(score))
             pos = end
 
 
@@ -212,7 +217,14 @@ def main(name, home, wav, midi, device, evidence=None):
                                    "-ar", str(sr), "-f", "f32le", "-"])
     audio = np.frombuffer(pcm, dtype="<f4")
     transcribe = {"game": game, "rosvot": rosvot, "vocalparse": vocalparse}[name]
-    save(transcribe(Path(home), chunks(audio, sr), sr, device), midi, evidence)
+    events = transcribe(Path(home), chunks(audio, sr), sr, device)
+    if evidence and os.getenv("PIANO_AUDIO_EXPERIMENT"):
+        raw = sorted(events)
+        data = [dict(start=float(a), end=float(b), pitch=float(p)) for a,b,p in raw]
+        Path(evidence).with_name("raw-notes.json").write_text(
+            json.dumps(data, allow_nan=False), encoding="utf8")
+        events = ((a, b, round(p)) for a,b,p in raw)
+    save(events, midi, evidence)
 
 
 if __name__ == "__main__":

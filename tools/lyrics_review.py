@@ -92,11 +92,17 @@ def review(out, config, device):
     def infer(name):
         folder = out / name
         folder.mkdir()
-        models.execute(name, folder, device, vocal_stem=stem)
+        models.execute(name, folder, device, vocal_stem=stem, options=config if config.get("audio") else None)
         return [[n["midi"], n["start"], n["dur"]] for n in read(folder / "piano.json")["notes"]]
     game = infer("game")
     rosvot = infer("rosvot") if config["rosvot"] else []
-    aligned, eligible = select(game, rosvot, obs, plan["cues"], config["stars"])
+    if config.get("audio"):
+        reference = json.loads(subprocess.check_output([os.environ["PIANO_CLI"], "vocal-consensus", out]))
+        write(out / "vocal-reference.json", reference)
+        eligible = [[n["midi"], n["start"], n["dur"]] for n in reference["notes"]]
+        aligned = []
+    else:
+        aligned, eligible = select(game, rosvot, obs, plan["cues"], config["stars"])
     guide = [dict(midi=p, start=t, dur=d) for p, t, d in eligible]
     write(out / "lead-guide.json", dict(schema=1, notes=guide))
     report = {k: v for k, v in config.items() if k != "path"}
@@ -106,7 +112,7 @@ def review(out, config, device):
                   voiced_seconds=sum(x > 0 for x in obs["f0_hz"]) / 100,
                   game_f0_supported=sum(supported(note, obs["f0_hz"]) for note in game))
     write(out / "vocal-review.json", report)
-    print("Lyric review", len(guide), "eligible,", report["stars_lines"], "aligned lines", flush=True)
+    print("Audio review" if config.get("audio") else "Lyric review", len(guide), "eligible,", report["stars_lines"], "aligned lines", flush=True)
 
 
 def promote(out):

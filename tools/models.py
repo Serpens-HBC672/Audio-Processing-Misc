@@ -129,6 +129,10 @@ def execute(name, out, device, *, vocal_stem=None, options=None):
 
     if name in ("game", "rosvot", "vocalparse"):
         env.update(HF_HUB_OFFLINE="1", TRANSFORMERS_OFFLINE="1", PYTHONUTF8="1")
+        if name in ("game", "rosvot") and (options or {}).get("audio"):
+            env["PIANO_AUDIO_EXPERIMENT"] = json.dumps(options["game"])
+        else:
+            env.pop("PIANO_AUDIO_EXPERIMENT", None)
         extra = [out / "piano.json"] if vocal_stem is not None else []
         run("-I", ROOT / "tools/vocal_worker.py", name, HOME, vocal_stem or wav, midi, device, *extra)
     elif name == "mr-mt3":

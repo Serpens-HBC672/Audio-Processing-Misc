@@ -1,0 +1,86 @@
+name: Audio Fidelity experiment
+on:
+  workflow_dispatch:
+  push:
+    branches: ['Experiment/TestNew-#1']
+    paths: ['.github/workflows/audio-fidelity.yml', 'cli/vocal.rs', 'tools/audio_fidelity.py', 'tests/test_audio_fidelity.py']
+permissions:
+  contents: read
+jobs:
+  regression:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            cli
+            tools
+            tests/assets/JSON
+            desktop
+            src
+            docs
+            samples
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: "3.12"
+      - name: Offline and routing tests
+        run: |
+          pip install symusic==0.6.0
+          cargo build --locked
+          cargo test --locked
+          for name in audio_fidelity lyrics model_selector cover_profiles gpu_plan lead; do
+            python -m unittest discover -v -s tests -p "test_${name}.py"
+          done
+  integration:
+    if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[voice-smoke]')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            cli
+            tools
+            tests/assets/JSON
+            desktop
+            src
+            docs
+            samples
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: "3.12"
+      - name: Build CLI and generate a local spoken fixture
+        run: |
+          cargo build --locked
+          sudo apt-get -o Acquire::Retries=3 update -qq
+          sudo apt-get install -qy espeak-ng ffmpeg
+          espeak-ng -v en -s 130 -w /tmp/test.wav 'This is a simple test of the sound.'
+          ffmpeg -loglevel error -stream_loop 5 -i /tmp/test.wav -ar 44100 -ac 2 mixed.wav
+      - name: Resolve and install CPU models
+        run: |
+          target/debug/piano choose --preset audio-fidelity --language en --device cpu --install --export midi
+      - name: Process speech and verify reference replay
+        env:
+          OMP_NUM_THREADS: "3"
+        run: |
+          target/debug/piano choose mixed.wav --preset audio-fidelity --language en --device cpu --playable --run --export midi -o result
+          target/debug/piano vocal-consensus result > /tmp/replay.json
+          python - <<'PY'
+          import json, pathlib
+          d=pathlib.Path('result')
+          read=lambda f: json.loads((d/f).read_text())
+          ref=read('vocal-reference.json')
+          assert json.load(open('/tmp/replay.json')) == ref
+          assert ref['game_events'] and ref['rosvot_events']
+          assert any(n['pitch']%1 for n in read('game/raw-notes.json'))
+          assert read('vocal-review.json')['stars'] is False
+          for f in ['piano.mid','multitrack-original.mid','multitrack.mid','vocal-reference.mid']:
+              assert (d/f).stat().st_size > 10
+          print('Reference', {k:v for k,v in ref.items() if k != 'notes'})
+          print('Changes',read('vocal-review.json')['counts'])
+          print('Cover',read('run.json')['takes']['fidelity']['audio_audit'])
+          print('Review',read('fidelity-report.json')['audio_reference'])
+          PY
