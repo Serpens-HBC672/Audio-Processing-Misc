@@ -20,6 +20,13 @@ YOURMT3 = "mc13_256_g4_all_v7_mt3f_sqr_rms_moe_wf4_n8k2_silu_rope_rp_b36_nops"
 V2 = "anime-song/tsumugi-piano-cover-v2/resolve/bd9ad18e8ce6fa0c4f2f7c29715a039359e19db0"
 SOURCES = {
     **vocal_weights.SOURCES,
+    "rmvpe": ("verstar/STARS/resolve/744a7ad02e1d788452293cd903ea6a933f7862c4", "lyrics", {
+        "rmvpe/model.pt": "19dc1809cf4cdb0a18db93441816bc327e14e5644b72eeaae5220560c6736fe2",
+    }),
+    "stars": ("verstar/STARS/resolve/744a7ad02e1d788452293cd903ea6a933f7862c4", "lyrics", {
+        "stars_chinese_english_bilingual/model_ckpt_steps_300000.ckpt":
+            "ebb40ceb71661a03a7d85e81a4f8ce5065dbb65a607a6e0723e0d28f720f32e6",
+    }),
     "mr-mt3": ("gudgud1014/MR-MT3/resolve/4605c926496b29391a22913f5afc6f49b0f66067", "mr-weights", {
         "scratch/exp_segmemV2_prev_context=64_prevaug_frame=3.ckpt":
             "d477dfb1f8bb7eecee54d996f68c7b9008d6ee2e84f62312d1826c60c8992f18",

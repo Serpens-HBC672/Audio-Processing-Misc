@@ -25,23 +25,23 @@ jobs:
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
         with:
           python-version: "3.12"
-      - name: Check published checkpoint manifest and CPU model state
+      - name: Install pinned STARS and RMVPE on CPU
         run: |
-          curl -fsSL --retry 3 https://huggingface.co/api/models/verstar/STARS > /tmp/v
-          python -c "import json;m=json.load(open('/tmp/v'));print(m['sha'],m.get('cardData'),m['siblings'])"
-          pip -q install torch==2.8.0 --index-url https://download.pytorch.org/whl/cpu
+          python tools/model_code.py STARS
+          python tools/model_fetch.py rmvpe stars --source upstream
+          PYTHONPATH=tools python -c 'import model_setup as m; m.install_runtime("lyrics")'
+      - name: Exercise real checkpoints on synthetic speech
+        env:
+          OMP_NUM_THREADS: "3"
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -qy espeak-ng
+          espeak-ng -v en -s 130 -w /tmp/test.wav "This is a simple test of the sound."
+          echo '{"stars":true,"language":"en","cues":[{"start":0,"end":5,"text":"this is a simple test of the sound"}]}' >/tmp/plan.json
+          models/runtimes/lyrics-cpu/bin/python tools/lyrics_worker.py /tmp/test.wav /tmp/plan.json /tmp/out.json
           python - <<'PY'
-          import json, subprocess, hashlib,torch,pathlib
-          m=json.load(open('/tmp/v'))
-          for f in m['siblings']:
-              n=f['rfilename']
-              if 'bilingual' not in n or n.startswith('.') or '..' in n:continue
-              p=pathlib.Path(n).name
-              subprocess.run(['curl','-fsSL','--retry','2','https://huggingface.co/verstar/STARS/resolve/'+m['sha']+'/'+n,'-o','/tmp/'+p],check=True)
-              b=open('/tmp/'+p,'rb').read()
-              print('SHA',n,len(b),hashlib.sha256(b).hexdigest())
-              if len(b)>1000000:
-                  d=torch.load('/tmp/'+p,weights_only=True,map_location='meta')
-                  print('KEYS',list(d)[:6],list(d.get('state_dict',{}))[:5])
-              elif 'json' in n or 'yaml' in n: print(b[:650])
+          import json
+          d=json.load(open('/tmp/out.json'))
+          print(d['lines'])
+          assert any(d['f0_hz']) and len(d['lines'][0]['words'])==8 and d['lines'][0]['notes']
           PY
