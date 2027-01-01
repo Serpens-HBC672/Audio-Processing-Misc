@@ -37,6 +37,8 @@ cargo build --release --locked
 
 [模型权重 Release](https://github.com/Serpens-HBC672/Audio-Processing-Misc/releases/tag/models-v1) 提供 MR-MT3、Tsumugi、Piano Cover V2、SheetSage2 和 Perf2Score 的固定权重与配置。Basic Pitch 随仓库提供。选择器按需取文件，可使用 [模型组合、依赖和使用条件](docs/model-selector.md) 中的命令直接运行。完整改编还需独立的分轨等资源。
 
+[Lyrics-Fidelity 实验预设](docs/lyrics-fidelity.md)支持本地计时歌词。中文和英文可用 STARS 检查词边界与音高，日语使用行时间和 RMVPE 基频。只在显式选择该预设时启用。
+
 [人声转录与校对](docs/model-selector.md#单独检查人声)可使用 GAME Large、ROSVOT 和 VocalParse，首次按需从上游取权重。已有独唱文件可直接试下面的命令。只有混音时可用 `full-vocal` 导出人声轨，Full 系列默认保留原始复音。单主唱混音可用 [full-lead](docs/model-selector.md#单主唱混音的旋律保护) 复核同一条分离人声，在伴奏较强时轻微提升唯一匹配的旋律音。主唱和器乐都重要时，试用 [Full-Fidelity](docs/model-selector.md#编曲风格与演奏方式)。它分别检查人声和器乐旋律，默认保留完整演奏。首次安装需要下载模型，仅限非商用。
 
 ~~~sh

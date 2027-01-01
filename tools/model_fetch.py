@@ -114,6 +114,25 @@ def fetch(name, offline=False, source="auto"):
         if dest.exists() or offline:
             verify(dest, digest)
             continue
+        if name == "rmvpe" and source != "release":
+            existing = HOME / "ROSVOT/checkpoints/rmvpe/model.pt"
+            if existing.is_file() and not existing.is_symlink():
+                verify(existing, digest)
+                dest.parent.mkdir(parents=True, exist_ok=True)
+                # The upstream bundles publish byte-identical files. Never
+                # overwrite a cache that appeared during a concurrent install.
+                try:
+                    os.link(existing, dest)
+                except FileExistsError:
+                    verify(dest, digest)
+                except OSError:
+                    with tempfile.TemporaryDirectory(dir=dest.parent) as tmp:
+                        part = Path(tmp) / "copy"
+                        shutil.copyfile(existing, part)
+                        verify(part, digest)
+                        os.link(part, dest)
+                print("Reused verified ROSVOT RMVPE", flush=True)
+                continue
         url = f"https://huggingface.co/{repo}/{file}"
         asset = mirror.get(url)
         if source == "release" and not asset:

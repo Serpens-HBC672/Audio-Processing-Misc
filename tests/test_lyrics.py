@@ -1,12 +1,13 @@
 """Local fixtures only. No model downloads or reference recordings."""
 import contextlib
 import io
+import hashlib
 from pathlib import Path
 import tempfile
 import unittest
 from unittest.mock import patch
 
-from tools import choose, lyrics_plan, lyrics_review, model_setup
+from tools import model_fetch, choose, lyrics_plan, lyrics_review, model_setup
 
 
 class LyricsTests(unittest.TestCase):
@@ -19,6 +20,24 @@ class LyricsTests(unittest.TestCase):
         path = self.root / ("words." + ext)
         path.write_text(data, encoding="utf8")
         return path
+
+    def test_reuse_verified_rmvpe(self):
+        old = self.root / "ROSVOT/checkpoints/rmvpe/model.pt"
+        old.parent.mkdir(parents=True)
+        old.write_bytes(b"verified fixture")
+        digest = hashlib.sha256(old.read_bytes()).hexdigest()
+        sources = {"rmvpe": ("upstream", "lyrics", {"rmvpe/model.pt": digest})}
+        with patch.object(model_fetch, "HOME", self.root), patch.dict(model_fetch.SOURCES, sources), \
+             patch.object(model_fetch, "download") as download:
+            model_fetch.fetch("rmvpe", source="upstream")
+            download.assert_not_called()
+            dest = self.root / "lyrics/rmvpe/model.pt"
+            self.assertEqual(dest.read_bytes(), old.read_bytes())
+            dest.unlink()
+            old.write_bytes(b"damaged")
+            with self.assertRaisesRegex(ValueError, "SHA256"):
+                model_fetch.fetch("rmvpe", source="upstream")
+            self.assertFalse(dest.exists())
 
     def test_timing(self):
         path = self.file("\ufeff[offset:100]\n[00:00.2][00:05.20]<00:00.25>Hello\n[00:03.000]\n")
