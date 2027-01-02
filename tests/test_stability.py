@@ -147,7 +147,14 @@ class ResumeTests(unittest.TestCase):
             for name, data in files.items():
                 path = folder / name
                 path.parent.mkdir(exist_ok=True)
-                path.write_text(data)
+                if path.suffix == ".mid" and data in ("notes","cover worker output"):
+                    from symusic import Score, Track, Note
+                    fixture = Score(480)
+                    fixture.tracks.append(Track(name="fixture"))
+                    fixture.tracks[0].notes.append(Note(0,240,69,72))
+                    fixture.dump_midi(str(path))
+                else:
+                    path.write_text(data)
             return [sys.executable, "-c", "import os; assert os.environ['CUDA_VISIBLE_DEVICES']=='-1'"]
         return self.real_launch(stage, folder, policy, env, execute, None, **kw)
 
@@ -185,7 +192,7 @@ class ResumeTests(unittest.TestCase):
         replay = self.attempt("third","second")
         self.assertEqual(self.ran, [])
         self.assertTrue(json.loads((replay/"run.json").read_text())["restored_cover"])
-        self.assertEqual((replay/"source.mid").read_text(), "cover worker output")
+        self.assertEqual((replay/"source.mid").read_bytes(), (done/"source.mid").read_bytes())
         self.assertEqual((replay/"multitrack-original.mid").read_text(), "original")
         self.assertEqual((replay/"multitrack.mid").read_text(), "modified")
         self.assertEqual((done/"run.json").read_text(),"interrupted during export")

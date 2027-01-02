@@ -16,7 +16,20 @@ cargo build --release --locked
 
 省略 `--install --run` 只预览，完成安装后用 `--run`。默认完整演奏，`--playable` 开启双手简化。可选语言有 `ja`、`zh`、`yue`、`en`、`auto`，仅用于 GAME 的切分。无需 LRC。复用已有 RMVPE 安装和推理环境，所以日志、文件名与设备阶段中保留 `lyrics`，会安装 STARS 仓库中的 RMVPE 代码，不加载 STARS 双语模型。GAME、ROSVOT 仍用各自的上游权重，遵守各模型的非商用等许可限制。
 
-初次实验建议关闭额外的器乐验证，保留默认参数。可以单独改变 `--game-steps 8|16|32`、`--game-boundary 0.2` 或 `--game-voicing 0.2`。默认 8 次迭代，两个阈值均为 0.2，范围为开区间 (0, 1)。大步数和不同阈值的听感尚未验证。可用 `--device auto` 配合现有设备调度，例如 `--device-map lyrics=cpu`。不支持复用旧的分析目录或断点续跑。
+初次实验建议关闭额外的器乐验证，保留默认参数。可以单独改变 `--game-steps 8|16|32`、`--game-boundary 0.2` 或 `--game-voicing 0.2`。默认 8 次迭代，两个阈值均为 0.2，范围为开区间 (0, 1)。大步数和不同阈值的听感尚未验证。可用 `--device auto` 配合现有设备调度，例如 `--device-map lyrics=cpu`。支持下述 `--resume-stages`，不支持 `--reuse-analysis`。
+
+## 失败后恢复
+
+在本版用 `choose --preset audio-fidelity --run` 启动即可，CPU 和自动调度都将已完成阶段写入 `stages.json`。若上例在 `listen-1` 中断，保留整个目录并换一个新的输出目录。
+
+```sh
+./target/release/piano choose input.wav --preset audio-fidelity --language ja --device cpu --playable --sound lite --export midi,mp4 --resume-stages listen-1 --run -o listen-2
+```
+
+- 仅使用可信的本地运行目录。保留同一构建、录音、截取长度、语言、GAME 设置、编排参数和验证组合。恢复会校验录音、模型版本、代码、CLI 二进制及阶段文件哈希。旧版没有这些记录的结果不能直接恢复。请保留原来的模型安装和运行环境。
+- 恢复粒度为完整阶段。可复用 SheetSage2 人声分析、Tsumugi 分轨和多轨转录、RMVPE、GAME、ROSVOT、可选器乐检查、编排特征及 Cover V2 输出。阶段内部中断需重算该阶段。原始 `multitrack-original.mid` 和两份 `raw-notes.json` 都参与校验。导出时崩溃且 Cover 已完成的情况下，不用再做 Cover 推理。
+- 空闲显存变化不影响 Audio-Fidelity 已完成阶段的恢复。查看 `device-events.jsonl` 的 `restored` 记录，设备名表示缓存产生时所用设备。仅缺失阶段使用当前设备计划。最终导出与 Rust 复核重新执行。恢复过 Cover 时 `run.json` 中 `restored_cover` 为真，旧阶段耗时在 `original_seconds` 中。
+- Cover 写 MIDI 时把零秒前的控制事件折叠为零秒初始状态，保留每个控制器的最后一个值。跨零音符保留结束时间，完全在零秒前的音符计数后移除。每次写出后回读确认，处理数量见 `run.json` 的 `takes.fidelity.pickup`。已有 MIDI 输入仍走原有校验。
 
 ## 融合和防误改
 
