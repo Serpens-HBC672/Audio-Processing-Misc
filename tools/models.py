@@ -80,7 +80,8 @@ def execute(name, out, device, *, vocal_stem=None, options=None):
     env = os.environ.copy()
     env.setdefault("OMP_NUM_THREADS", "3")
     if device == "cpu":
-        env["CUDA_VISIBLE_DEVICES"] = ""
+        env["CUDA_VISIBLE_DEVICES"] = "-1"
+        env["PIANO_STAGE_DEVICE"] = "cpu"
 
     policy = gpu_plan.scheduled()
     def run(*cmd, cwd=ROOT, engine=name, stage=None):
@@ -123,7 +124,7 @@ def execute(name, out, device, *, vocal_stem=None, options=None):
         for component in ("tsumugi", "cover", "sheet"):
             fetch(component, offline=True)
         if device == "cuda":
-            run("-c", "import torch; assert torch.cuda.is_available(), 'CUDA not found'")
+            run("-c", "import torch; assert torch.cuda.is_available() and torch.cuda.device_count()>0, 'CUDA not found'")
     elif name in SOURCES:
         fetch(name, offline=True)
 

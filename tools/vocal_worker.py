@@ -23,12 +23,23 @@ def chunks(audio, sr):
         start = end
 
 
+def cuda_ready(torch, device):
+    return (device != "cpu" and os.getenv("PIANO_STAGE_DEVICE") != "cpu"
+            and torch.cuda.is_available() and torch.cuda.device_count() > 0)
+
+
 def game(home, pieces, sr, device):
     import numpy as np
-    if device == "cuda" and os.getenv("PIANO_FIDELITY_SCHEDULE"):
-        # Resolve the matching CUDA/cuDNN DLLs from the managed PyTorch wheel first.
-        import torch
     import onnxruntime as ort
+    if os.getenv("PIANO_STAGE_DEVICE") == "cpu":
+        device = "cpu"
+    if device == "cuda" and hasattr(ort, "preload_dlls"):
+        # ORT 1.22 can locate system, NVIDIA-package or PyTorch CUDA libraries.
+        # A custom GAME interpreter does not have to install torch.
+        try:
+            ort.preload_dlls()
+        except (ImportError, OSError, RuntimeError) as exc:
+            print(f"GAME optional DLL preload failed: {exc}", file=sys.stderr)
 
     root = home / "game/GAME-1.0.3-large-onnx"
     config = json.loads((root / "config.json").read_text())
@@ -85,7 +96,7 @@ def rosvot(home, pieces, sr, device):
     sys.path.insert(0, str(root))
     from inference import rosvot as upstream
 
-    if not torch.cuda.is_available():
+    if not cuda_ready(torch, device):
         if device == "cuda":
             raise RuntimeError("ROSVOT requires a CUDA-enabled torch for --device cuda")
         # The pinned worker hardcodes cuda:rank and moves CPU batches there.
@@ -144,7 +155,7 @@ def vocalparse(home, pieces, sr, device):
     from vocalparse.prompts import build_prefix_text
     from vocalparse.evaluation import parse_transcription_text, NOTE_DUR_MAP
 
-    cuda = torch.cuda.is_available()
+    cuda = cuda_ready(torch, device)
     if device == "cuda" and not cuda:
         raise RuntimeError("VocalParse CUDA unavailable")
     target = "cuda:0" if cuda else "cpu"

@@ -48,7 +48,7 @@ class Scheduler(unittest.TestCase):
         plan = gpu.plan(NAMES,"auto","")
         def command(device):
             return [sys.executable,"-c", "import os,sys; print('CUDA out of memory',file=sys.stderr);sys.exit(1)"
-                    if device=="cuda" else "import os; assert not os.environ['CUDA_VISIBLE_DEVICES']"]
+                    if device=="cuda" else "import os; assert os.environ['CUDA_VISIBLE_DEVICES']=='-1' and os.environ['PIANO_STAGE_DEVICE']=='cpu'"]
         seen = []
         self.assertEqual(gpu.launch("game",self.root,plan,dict(os.environ),command,None,
                                     cleanup=lambda:seen.append(True)),"cpu")

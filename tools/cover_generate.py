@@ -6,6 +6,7 @@ import sys
 import time
 
 from cover_profiles import digest, write_json
+import cover_midi
 
 
 def main(home, out):
@@ -18,9 +19,7 @@ def main(home, out):
 
     job = json.loads((out / "cover-request.json").read_text(encoding="utf-8"))
     timings = job["timings"]
-    device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
-    if os.getenv("PIANO_STAGE_DEVICE") == "cuda" and device.type != "cuda":
-        raise RuntimeError("CUDA unavailable in Cover interpreter")
+    device = torch.device(cover_midi.select_device(torch, os.getenv("PIANO_STAGE_DEVICE")))
     start = time.monotonic()
     analyzing = sys.argv[3:] == ["--features"]
     model = load_cover(home / "v2", device=torch.device("cpu") if analyzing else device)
@@ -74,13 +73,13 @@ def main(home, out):
         take, = generate_covers(model, source, params)
         result = score_for_cover(model.tokenizer, take.events, score)
         set_sheetsage_beats(result, annotation)
-        result.dump_midi(str(target / "source.mid"))
+        pickup = cover_midi.export(result, target / "source.mid")
         if target == out:
             import shutil
             shutil.copyfile(target / "source.mid", folder / "multitrack_0.mid")
         metrics = sync_metrics(take.events, source.rows, model.tokenizer.config.frame_rate)
         timings[style] = time.monotonic()-start
-        report["takes"][style] = dict(params=vars(params), seed=seed, metrics=metrics,
+        report["takes"][style] = dict(params=vars(params), seed=seed, metrics=metrics, pickup=pickup,
                                        sha256=digest(target / "source.mid"))
         if lyrics:
             from lyrics_review import audit

@@ -18,6 +18,7 @@ else:
 # Conservative initial admission thresholds, not claims of measured peak usage.
 FREE_MIB = {"tsumugi": 3000, "sheetsage2": 5600, "cover": 5100,
             "game": 1400, "rosvot": 2200, "lyrics": 2400, "yourmt3": 3000, "perf2score": 3000}
+RMVPE_FREE_MIB = 1800  # 12 s F0 chunks, no STARS checkpoint; provisional.
 STAGE = {"tsumugi-vocal": "cover"}
 PLAN = "PIANO_FIDELITY_SCHEDULE"
 
@@ -83,6 +84,9 @@ def plan(names, device, spec):
         raise ValueError("CUDA unavailable or driver unsupported. Check piano choose --gpu-info")
     if not build and not spec:
         return None
+    limits = dict(FREE_MIB)
+    if "lyrics" in names and "stars" not in names:
+        limits["lyrics"] = RMVPE_FREE_MIB
     targets = {}
     strict = []
     for name in stages:
@@ -91,25 +95,31 @@ def plan(names, device, spec):
             mode = "cpu"
         if mode == "cuda":
             strict.append(name)
-        enabled = build and (mode == "cuda" or mode == "auto" and card["free"] >= FREE_MIB[name])
+        enabled = build and (mode == "cuda" or mode == "auto" and card["free"] >= limits[name])
         targets[name] = "cuda" if enabled else "cpu"
-    return dict(card=card, build=build, targets=targets, strict=strict)
+    return dict(card=card, build=build, targets=targets, strict=strict, limits=limits)
 
 
 def show():
     cards = inventory()
     card = selected(cards)
     print(json.dumps(dict(cards=cards, selected=card, wheel=wheel(card), free_mib_thresholds=FREE_MIB,
+                          rmvpe_only_free_mib=RMVPE_FREE_MIB,
                           python=sys.version.split()[0], platform=platform.platform()), indent=2))
     print("Driver inventory only. --install tests CUDA inside each managed runtime.")
 
 
 def probe(python, card, game=False):
-    code = ("import torch; assert torch.cuda.is_available(), 'CUDA unavailable'; "
-            "x=torch.ones(8,device='cuda'); assert (x+x).sum().item()==16; "
-            "print(torch.__version__,torch.cuda.get_device_name(0))")
     if game:
-        code += "; import onnxruntime as ort; assert 'CUDAExecutionProvider' in ort.get_available_providers()"
+        # A registered provider is necessary but not sufficient. Every actual
+        # GAME session checks its provider again after the DLLs are loaded.
+        code = ("import onnxruntime as ort; "
+                "assert 'CUDAExecutionProvider' in ort.get_available_providers(), "
+                "'GAME CUDA requires onnxruntime-gpu with CUDAExecutionProvider'")
+    else:
+        code = ("import torch; assert torch.cuda.is_available() and torch.cuda.device_count()>0, "
+                "'CUDA unavailable'; x=torch.ones(8,device='cuda'); assert (x+x).sum().item()==16; "
+                "print(torch.__version__,torch.cuda.get_device_name(0))")
     subprocess.run([python, "-I", "-c", code], env={**os.environ, "CUDA_VISIBLE_DEVICES":card["uuid"]},
                    check=True, timeout=90)
 
@@ -165,11 +175,13 @@ def launch(stage, folder, policy, env, command, cwd, *, cleanup=None):
     device = requested
     if device == "cuda" and not strict:
         live = next((g for g in inventory() if g["uuid"] == card["uuid"]), None)
-        if not live or live["free"] < FREE_MIB[key]:
-            record(folder,dict(stage=stage,action="preflight_cpu",free_mib=live and live["free"]))
+        limit = policy.get("limits", FREE_MIB)[key]
+        if not live or live["free"] < limit:
+            record(folder,dict(stage=stage,action="preflight_cpu",free_mib=live and live["free"],
+                               required_mib=limit))
             device = "cpu"
     for attempt in range(2):
-        child = dict(env, CUDA_VISIBLE_DEVICES=card["uuid"] if device=="cuda" else "",
+        child = dict(env, CUDA_VISIBLE_DEVICES=card["uuid"] if device=="cuda" else "-1",
                      PIANO_STAGE_DEVICE=device, PYTHONIOENCODING="utf-8", PYTHONUNBUFFERED="1")
         start = time.monotonic()
         oom = provider_failure = False

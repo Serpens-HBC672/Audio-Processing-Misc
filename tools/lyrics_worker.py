@@ -128,7 +128,7 @@ def run(audio, plan, output, device):
     import librosa
     import torch
     if device == "auto":
-        device = "cuda" if torch.cuda.is_available() else "cpu"
+        device = "cuda" if torch.cuda.is_available() and torch.cuda.device_count() > 0 else "cpu"
     torch.manual_seed(42)
     with torch.no_grad():
         wav, _ = librosa.load(audio, sr=SR, mono=True)

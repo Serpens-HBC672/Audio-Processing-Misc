@@ -1,0 +1,40 @@
+name: Audio stability
+on:
+  workflow_dispatch:
+  push:
+    branches: ['Experiment/TestNew-#1']
+    paths: ['.github/workflows/audio-stability.yml', 'tools/*.py', 'tests/test_*.py']
+permissions:
+  contents: read
+jobs:
+  stability:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, windows-2022]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    env:
+      PYTHONUTF8: '1'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            cli
+            tools
+            tests/assets/JSON
+            desktop
+            src
+            docs
+            samples
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: "3.12"
+      - name: Test scheduler and transactional MIDI export without models
+        shell: bash
+        run: |
+          python -m pip install symusic==0.6.0
+          for name in stability gpu_plan audio_fidelity cover_profiles model_selector lyrics lead; do
+            python -m unittest discover -v -s tests -p "test_${name}.py"
+          done
