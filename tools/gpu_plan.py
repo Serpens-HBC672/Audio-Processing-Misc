@@ -168,7 +168,7 @@ def launch(stage, folder, policy, env, command, cwd, *, cleanup=None):
     if restored:
         record(folder,dict(stage=stage,device=restored,action="restored"))
         return restored
-    key = "sheetsage2" if stage in ("vocal-sheet","features") else stage
+    key = {"vocal-sheet":"sheetsage2", "features":"sheetsage2", "audio-cover":"cover"}.get(stage,stage)
     requested = policy["targets"][key]
     strict = key in policy["strict"]
     card = policy["card"]

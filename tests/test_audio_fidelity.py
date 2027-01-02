@@ -26,6 +26,8 @@ class Routing(unittest.TestCase):
         self.assertEqual(names, {"tsumugi-vocal", "game", "rosvot", "lyrics"})
         self.assertIn("--style=fidelity", log)
         self.assertIn("--playable", log)
+        # Windows list2cmdline escapes the JSON in the printed preview.
+        log = log.replace('\\"', '"')
         self.assertIn('"steps":16', log)
         self.assertIn('"boundary":0.35', log)
         self.assertIn('"voicing":0.2', log)

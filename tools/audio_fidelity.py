@@ -24,7 +24,11 @@ def rebuild(out):
     from symusic import Note, Score, Track
     path = out / "multitrack.mid"
     original = out / "multitrack-original.mid"
-    shutil.copyfile(path, original)
+    if (out / "stages.json").exists() and original.is_file():
+        # A CUDA retry may follow a partially completed first pass.
+        shutil.copyfile(original, path)
+    else:
+        shutil.copyfile(path, original)
     score = Score(str(original))
     tick = seconds_to_ticks(score)
     report_path = out / "vocal-review.json"

@@ -1,4 +1,4 @@
-"""Verified checkpoints for expensive Full-Fidelity workers. Only copy known output paths."""
+"""Verified checkpoints for Full-Fidelity and Audio-Fidelity workers. Only copy known output paths."""
 import hashlib
 import json
 from pathlib import Path
@@ -11,6 +11,10 @@ FILES = {
     "rosvot": ("rosvot/piano.json","rosvot/source.mid"),
     "yourmt3": ("yourmt3/source.mid",),
     "transkun": ("transkun/piano.json",),
+    "lyrics": ("lyrics-observations.json",),
+    "audio-cover": ("multitrack.mid","source.mid","cover/multitrack_0.mid",
+                    "vocal-reference.mid","vocal-review.json","vocal-reference.json",
+                    "lead-guide.json","fidelity-guide.json","analysis.json","cover/worker-run.json"),
     "features": ("cover/input.sheetsage.json","cover/input.frames.npy"),
 }
 
@@ -36,6 +40,11 @@ def begin(out, key, previous):
 
 def names(out, stage, key):
     paths = list(FILES[stage])
+    if key.get("lyrics", {}).get("audio"):
+        if stage in ("game", "rosvot"):
+            paths.append(f"{stage}/raw-notes.json")
+        if stage == "tsumugi":
+            paths[0] = "multitrack-original.mid"
     if stage=="tsumugi":
         if "transkun" in key.get("checks",()):
             paths.append("piano-stem.wav")
@@ -60,6 +69,12 @@ def complete(out, stage, device):
     if stage not in FILES:
         return
     manifest = json.loads((out/"stages.json").read_text(encoding="utf8"))
+    if stage == "tsumugi" and manifest["key"].get("lyrics", {}).get("audio"):
+        # The Cover worker will edit multitrack.mid in place.
+        shutil.copyfile(out/"multitrack.mid", out/"multitrack-original.mid")
+    if stage == "audio-cover":
+        # Rust updates run.json after the export. Keep the worker's immutable copy.
+        shutil.copyfile(out/"run.json", out/"cover/worker-run.json")
     manifest["completed"][stage] = dict(device=device,files=hashes(out,stage,manifest["key"]))
     save(out,manifest)
 
@@ -81,5 +96,14 @@ def restore(out, stage, previous):
         target = out/name
         target.parent.mkdir(exist_ok=True)
         shutil.copyfile(src/name,target)
+    if stage == "tsumugi" and current["key"].get("lyrics", {}).get("audio"):
+        shutil.copyfile(out/"multitrack-original.mid", out/"multitrack.mid")
+    if stage == "audio-cover":
+        report = json.loads((out/"cover/worker-run.json").read_text(encoding="utf8"))
+        report["cache_hit"] = True
+        report["restored_cover"] = True
+        report.setdefault("original_seconds", report["seconds"])
+        report["seconds"] = {}
+        (out/"run.json").write_text(json.dumps(report, indent=2), encoding="utf8")
     complete(out,stage,entry["device"])
     return entry["device"]

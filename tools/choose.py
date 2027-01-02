@@ -50,7 +50,7 @@ def parse(argv):
     style.add_argument("--compare-styles", type=lambda s:s.split(","), metavar="legacy,fidelity")
     p.add_argument("--verify-with", type=lambda s:s.split(","), metavar="yourmt3,transkun",
                    help="双线复核可选器乐检查，lyrics-fidelity 另可加 rosvot")
-    p.add_argument("--resume-stages", type=Path, help="Full-Fidelity 从中断目录校验、恢复各阶段到新目录")
+    p.add_argument("--resume-stages", type=Path, help="Full-Fidelity / Audio-Fidelity 从中断目录校验、恢复各阶段到新目录")
     p.add_argument("--reuse-analysis", type=Path, help="从上次输出目录复用相同录音的分析")
     for key in profiles.KEYS:
         p.add_argument("--" + key.replace("_", "-"), type=int if key == "seed" else float)
@@ -205,9 +205,9 @@ def main(argv=None):
     elif a.lyrics or a.language:
         raise ValueError("--lyrics 仅适用于 lyrics-fidelity，--language 也支持 audio-fidelity")
     dual = selected == "full-fidelity" or bool(a.lyrics_config)
-    if a.resume_stages and (a.reuse_analysis or selected != "full-fidelity" or not a.run
+    if a.resume_stages and (a.reuse_analysis or selected not in ("full-fidelity","audio-fidelity") or not a.run
                             or not (a.resume_stages / "stages.json").is_file()):
-        raise ValueError("--resume-stages needs full-fidelity --run, an existing stages.json and no --reuse-analysis")
+        raise ValueError("--resume-stages needs full-fidelity or audio-fidelity --run, an existing stages.json and no --reuse-analysis")
     if a.device_map and not dual:
         raise ValueError("--device-map requires a vocal fidelity preset")
     score = a.score or route.score
@@ -284,9 +284,10 @@ def main(argv=None):
     policy = None
     if dual and (a.install or a.run or a.device_map or not a.fetch):
         policy = setup.gpu_plan.plan(names, a.device, a.device_map)
+        if not policy and (a.resume_stages or selected == "audio-fidelity"):
+            # CPU runs also need durable checkpoints from the first attempt.
+            policy = setup.gpu_plan.plan(names,"cpu","sheetsage2=cpu")
         if a.resume_stages:
-            if not policy:
-                policy = setup.gpu_plan.plan(names,"cpu","sheetsage2=cpu")
             policy["resume"] = str(a.resume_stages.resolve())
         if policy:
             print(selected, policy["build"], policy["targets"], "strict:", policy["strict"])

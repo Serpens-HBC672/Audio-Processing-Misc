@@ -131,8 +131,16 @@ def generate(model, out, device, opts, run, home, repo):
             key["adapters"]["transkun_piano.py"] = digest(Path(__file__).with_name("transkun_piano.py"))
         paths.append("fidelity-guide.json")
     schedule = json.loads(os.environ.get("PIANO_FIDELITY_SCHEDULE", "null"))
+    audio = bool(lyrics and lyrics.get("audio"))
     if schedule:
-        key["devices"] = schedule["targets"]
+        if audio:
+            # An auto plan can change with free VRAM. Cache the actual device
+            # per completed stage, not the transient target map in the key.
+            key["cover_settings"] = settings
+            for script in ("cover_midi.py","cover_profiles.py","stage_cache.py","models.py"):
+                key["adapters"][script] = digest(Path(__file__).with_name(script))
+        else:
+            key["devices"] = schedule["targets"]
         for adapter in ("gpu_plan.py","sheet_stage.py","cover_generate.py"):
             key["adapters"][adapter] = digest(Path(__file__).with_name(adapter))
     cache = opts.get("reuse_analysis")
@@ -179,4 +187,5 @@ def generate(model, out, device, opts, run, home, repo):
         timings["features"] = time.monotonic()-start
         request["features_ready"] = True
         write_json(out / "cover-request.json", request)
-    run(Path(__file__).with_name("cover_generate.py").resolve(), home, out, cwd=repo)
+    run(Path(__file__).with_name("cover_generate.py").resolve(), home, out, cwd=repo,
+        stage="audio-cover" if audio and schedule else None)
